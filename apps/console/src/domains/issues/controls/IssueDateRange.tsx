@@ -2,7 +2,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
+import { ISSUES_SEARCH_DEFAULTS, type IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
   Combobox,
@@ -20,6 +20,7 @@ import {
   filterRelativeRangeOptions,
   formatRangeTriggerLabel,
   parseRelativeRangeInput,
+  type IssueDateRangeSearch,
 } from "./date-range.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 
@@ -37,7 +38,7 @@ export function IssueDateRange({
   search,
   onChange,
 }: {
-  readonly search: IssuesSearch
+  readonly search: IssueDateRangeSearch
   readonly onChange: (value: IssuesSearchPatch) => void
 }) {
   const { t, i18n } = useTranslation("issues")
@@ -45,7 +46,7 @@ export function IssueDateRange({
   const absolute = panel.kind === "absolute"
   const query = panel.kind === "relative" ? panel.query : ""
   const relativeOption = parseRelativeRangeInput(query, t)
-  const selectedRange = search.range ?? "7d"
+  const selectedRange = search.range ?? ISSUES_SEARCH_DEFAULTS.range
   const label = formatRangeTriggerLabel(search, i18n.language)
   const items: readonly RangeChoice[] = filterRelativeRangeOptions(query, relativeOption, t).map(
     ([value, text]) => ({ value, label: text }),

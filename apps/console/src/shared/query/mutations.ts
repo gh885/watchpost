@@ -1,22 +1,44 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query"
-import { Option, Schema } from "effect"
+import type { Effect } from "effect"
 
+import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { toast } from "@/components/ui/toast.tsx"
 
-const decodeProblemDetail = Schema.decodeUnknownOption(Schema.Struct({ detail: Schema.String }))
+export type ApiMutation<TData, TError, TVariables> = (
+  variables: TVariables,
+  api: ApiClient["Service"],
+) => Effect.Effect<TData, TError>
 
-export function useInvalidatingMutation<TData, TVariables>(
-  mutationFn: (variables: TVariables) => Promise<TData>,
+export function useApiMutation<TData, TError, TVariables>({
+  mutation,
+  onSuccess,
+}: {
+  readonly mutation: ApiMutation<TData, TError, TVariables>
+  readonly onSuccess: (data: TData, variables: TVariables) => void | Promise<unknown>
+}) {
+  return useMutation<TData, TError, TVariables>({
+    mutationFn: (variables) => runApi((api) => mutation(variables, api)),
+    onSuccess,
+  })
+}
+
+export function useInvalidatingMutation<TData, TError, TVariables>(
+  mutation: ApiMutation<TData, TError, TVariables>,
   invalidate: (data: TData, variables: TVariables) => readonly QueryKey[],
 ) {
   const client = useQueryClient()
-  return useMutation({
-    mutationFn,
+  return useApiMutation({
+    mutation,
     onSuccess: (data, variables) =>
       Promise.all(
         invalidate(data, variables).map((queryKey) => client.invalidateQueries({ queryKey })),
       ),
   })
+}
+
+const errorDetail = (error: unknown): string | undefined => {
+  if (typeof error !== "object" || error === null || !("detail" in error)) return undefined
+  return typeof error.detail === "string" ? error.detail : undefined
 }
 
 export function mutationToast<TData = unknown>(options: {
@@ -32,7 +54,7 @@ export function mutationToast<TData = unknown>(options: {
   }
   if (options.error === undefined) return { onSuccess }
   const onError = (error: unknown) => {
-    const detail = Option.getOrUndefined(decodeProblemDetail(error))?.detail
+    const detail = errorDetail(error)
     toast.add({
       title: options.error,
       description: detail === "" ? undefined : detail,

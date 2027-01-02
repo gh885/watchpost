@@ -7,6 +7,7 @@ import {
   CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card.tsx"
@@ -16,11 +17,13 @@ export function SettingsCard({
   title,
   description,
   action,
+  footer,
   children,
 }: {
   readonly title: string
   readonly description?: ReactNode
   readonly action?: ReactNode
+  readonly footer?: ReactNode
   readonly children: ReactNode
 }) {
   return (
@@ -38,6 +41,7 @@ export function SettingsCard({
       </CardHeader>
       <Separator />
       <CardContent className="px-0">{children}</CardContent>
+      {footer === undefined ? null : <CardFooter className="justify-end">{footer}</CardFooter>}
     </Card>
   )
 }

@@ -14,6 +14,19 @@ export function ConsoleHotkeys() {
   const { toggleSidebar } = useSidebar()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
+  const navigationShortcuts = [
+    { keys: ["G", "I"], to: "/issues", name: t("shortcuts.actions.goIssues") },
+    { keys: ["G", "E"], to: "/events", name: t("shortcuts.actions.goEvents") },
+    { keys: ["G", "P"], to: "/performance", name: t("shortcuts.actions.goPerformance") },
+    { keys: ["G", "D"], to: "/dashboards", name: t("shortcuts.actions.goDashboards") },
+    { keys: ["G", "M"], to: "/monitors", name: t("shortcuts.actions.goMonitors") },
+    {
+      keys: ["G", "S"],
+      to: "/settings/organization/projects",
+      name: t("shortcuts.actions.goSettings"),
+    },
+  ] as const
+
   useHotkeys([
     {
       hotkey: "/",
@@ -44,66 +57,13 @@ export function ConsoleHotkeys() {
         },
       },
     },
-    {
-      hotkey: ["G", "I"],
+    ...navigationShortcuts.map(({ keys, to, name }) => ({
+      hotkey: keys,
       callback: () => {
-        void navigate({ to: "/issues" })
+        void navigate({ to })
       },
-      options: {
-        meta: { name: t("shortcuts.actions.goIssues"), group: t("shortcuts.groups.navigation") },
-      },
-    },
-    {
-      hotkey: ["G", "E"],
-      callback: () => {
-        void navigate({ to: "/events" })
-      },
-      options: {
-        meta: { name: t("shortcuts.actions.goEvents"), group: t("shortcuts.groups.navigation") },
-      },
-    },
-    {
-      hotkey: ["G", "P"],
-      callback: () => {
-        void navigate({ to: "/performance" })
-      },
-      options: {
-        meta: {
-          name: t("shortcuts.actions.goPerformance"),
-          group: t("shortcuts.groups.navigation"),
-        },
-      },
-    },
-    {
-      hotkey: ["G", "D"],
-      callback: () => {
-        void navigate({ to: "/dashboards" })
-      },
-      options: {
-        meta: {
-          name: t("shortcuts.actions.goDashboards"),
-          group: t("shortcuts.groups.navigation"),
-        },
-      },
-    },
-    {
-      hotkey: ["G", "M"],
-      callback: () => {
-        void navigate({ to: "/monitors" })
-      },
-      options: {
-        meta: { name: t("shortcuts.actions.goMonitors"), group: t("shortcuts.groups.navigation") },
-      },
-    },
-    {
-      hotkey: ["G", "S"],
-      callback: () => {
-        void navigate({ to: "/settings/organization/projects" })
-      },
-      options: {
-        meta: { name: t("shortcuts.actions.goSettings"), group: t("shortcuts.groups.navigation") },
-      },
-    },
+      options: { meta: { name, group: t("shortcuts.groups.navigation") } },
+    })),
   ])
 
   return <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />

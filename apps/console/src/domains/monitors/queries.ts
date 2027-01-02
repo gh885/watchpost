@@ -1,4 +1,3 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type {
   CheckInStatus,
   CronMonitor,
@@ -10,29 +9,29 @@ import type {
   UptimeCheckStatus,
   UptimeMonitorId,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { Effect } from "effect"
 
-import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { initialCursor, projectScope } from "#/shared/query/queries.ts"
+import {
+  apiInfinitePagesQuery,
+  apiInfiniteQuery,
+  apiQuery,
+  projectScope,
+} from "#/shared/query/queries.ts"
 
 export const monitorQueries = {
   all: (projectId: ProjectId) => [...projectScope(projectId), "monitors"] as const,
   crons: (projectId: ProjectId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "crons"] as const,
-      queryFn: ({ signal }) =>
-        runApi((api) => api.monitors.listCronMonitors({ params: { projectId } }), signal).then(
-          (res) => res.monitors,
-        ),
-    }),
+    apiQuery([...monitorQueries.all(projectId), "crons"] as const, (api) =>
+      api.monitors
+        .listCronMonitors({ params: { projectId } })
+        .pipe(Effect.map((res) => res.monitors)),
+    ),
   cron: (projectId: ProjectId, monitorId: CronMonitorId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "cron", monitorId] as const,
-      queryFn: ({ signal }) =>
-        runApi((api) => api.monitors.getCronMonitor({ params: { projectId, monitorId } }), signal),
-    }),
+    apiQuery([...monitorQueries.all(projectId), "cron", monitorId] as const, (api) =>
+      api.monitors.getCronMonitor({ params: { projectId, monitorId } }),
+    ),
   checkInsPrefix: (projectId: ProjectId, monitorId: CronMonitorId) =>
     [...monitorQueries.all(projectId), "cron", monitorId, "checkins"] as const,
   checkIns: (
@@ -40,150 +39,82 @@ export const monitorQueries = {
     monitorId: CronMonitorId,
     filters?: { readonly environment?: string; readonly status?: CheckInStatus },
   ) =>
-    infiniteQueryOptions({
-      queryKey: [...monitorQueries.checkInsPrefix(projectId, monitorId), filters ?? {}] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listCronCheckIns({
-              params: { projectId, monitorId },
-              query: compact({
-                environment: filters?.environment,
-                status: filters?.status,
-                limit: 30,
-                cursor: pageParam,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: ({ pages }) => pages.flatMap((page) => page.checkins),
-    }),
+    apiInfinitePagesQuery(
+      [...monitorQueries.checkInsPrefix(projectId, monitorId), filters ?? {}] as const,
+      (api, cursor) =>
+        api.monitors.listCronCheckIns({
+          params: { projectId, monitorId },
+          query: compact({
+            environment: filters?.environment,
+            status: filters?.status,
+            limit: 30,
+            cursor,
+          }),
+        }),
+      (pages) => pages.flatMap((page) => page.checkins),
+    ),
   incidents: (projectId: ProjectId, monitorId: CronMonitorId, environment?: string) =>
-    infiniteQueryOptions({
-      queryKey: [
-        ...monitorQueries.all(projectId),
-        "cron",
-        monitorId,
-        "incidents",
-        { environment },
-      ] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listCronIncidents({
-              params: { projectId, monitorId },
-              query: compact({
-                environment,
-                limit: 25,
-                cursor: pageParam,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: ({ pages }) => pages.flatMap((page) => page.incidents),
-    }),
+    apiInfinitePagesQuery(
+      [...monitorQueries.all(projectId), "cron", monitorId, "incidents", { environment }] as const,
+      (api, cursor) =>
+        api.monitors.listCronIncidents({
+          params: { projectId, monitorId },
+          query: compact({ environment, limit: 25, cursor }),
+        }),
+      (pages) => pages.flatMap((page) => page.incidents),
+    ),
   deliveries: (projectId: ProjectId, monitorId: CronMonitorId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "cron", monitorId, "deliveries"] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listCronDeliveries({
-              params: { projectId, monitorId },
-              query: { limit: 30 },
-            }),
-          signal,
-        ).then((res) => res.deliveries),
-    }),
+    apiQuery([...monitorQueries.all(projectId), "cron", monitorId, "deliveries"] as const, (api) =>
+      api.monitors
+        .listCronDeliveries({ params: { projectId, monitorId }, query: { limit: 30 } })
+        .pipe(Effect.map((res) => res.deliveries)),
+    ),
   uptimes: (projectId: ProjectId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "uptimes"] as const,
-      queryFn: ({ signal }) =>
-        runApi((api) => api.monitors.listUptimeMonitors({ params: { projectId } }), signal).then(
-          (res) => res.monitors,
-        ),
-    }),
+    apiQuery([...monitorQueries.all(projectId), "uptimes"] as const, (api) =>
+      api.monitors
+        .listUptimeMonitors({ params: { projectId } })
+        .pipe(Effect.map((res) => res.monitors)),
+    ),
   uptime: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) => api.monitors.getUptimeMonitor({ params: { projectId, monitorId } }),
-          signal,
-        ),
-    }),
+    apiQuery([...monitorQueries.all(projectId), "uptime", monitorId] as const, (api) =>
+      api.monitors.getUptimeMonitor({ params: { projectId, monitorId } }),
+    ),
   uptimeChecks: (projectId: ProjectId, monitorId: UptimeMonitorId, status?: UptimeCheckStatus) =>
-    infiniteQueryOptions({
-      queryKey: [
-        ...monitorQueries.all(projectId),
-        "uptime",
-        monitorId,
-        "checks",
-        { status },
-      ] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listUptimeChecks({
-              params: { projectId, monitorId },
-              query: compact({
-                status,
-                limit: 30,
-                cursor: pageParam,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-    }),
+    apiInfiniteQuery(
+      [...monitorQueries.all(projectId), "uptime", monitorId, "checks", { status }] as const,
+      (api, cursor) =>
+        api.monitors.listUptimeChecks({
+          params: { projectId, monitorId },
+          query: compact({ status, limit: 30, cursor }),
+        }),
+    ),
   uptimeIncidents: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
-    infiniteQueryOptions({
-      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId, "incidents"] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listUptimeIncidents({
-              params: { projectId, monitorId },
-              query: compact({
-                limit: 25,
-                cursor: pageParam,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: ({ pages }) => pages.flatMap((page) => page.incidents),
-    }),
+    apiInfinitePagesQuery(
+      [...monitorQueries.all(projectId), "uptime", monitorId, "incidents"] as const,
+      (api, cursor) =>
+        api.monitors.listUptimeIncidents({
+          params: { projectId, monitorId },
+          query: compact({ limit: 25, cursor }),
+        }),
+      (pages) => pages.flatMap((page) => page.incidents),
+    ),
   uptimeDeliveries: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
-    queryOptions({
-      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId, "deliveries"] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.monitors.listUptimeDeliveries({
-              params: { projectId, monitorId },
-              query: { limit: 30 },
-            }),
-          signal,
-        ).then((res) => res.deliveries),
-    }),
+    apiQuery(
+      [...monitorQueries.all(projectId), "uptime", monitorId, "deliveries"] as const,
+      (api) =>
+        api.monitors
+          .listUptimeDeliveries({ params: { projectId, monitorId }, query: { limit: 30 } })
+          .pipe(Effect.map((res) => res.deliveries)),
+    ),
 }
 
 export const useSetCronMonitorEnvMuted = (projectId: ProjectId, monitorId: CronMonitorId) =>
   useInvalidatingMutation(
-    (input: { readonly environment: string; readonly is_muted: boolean }) =>
-      runApi((api) =>
-        api.monitors.setCronMonitorEnvMuted({
-          params: { projectId, monitorId, environment: input.environment },
-          payload: { is_muted: input.is_muted },
-        }),
-      ),
+    (input: { readonly environment: string; readonly is_muted: boolean }, api) =>
+      api.monitors.setCronMonitorEnvMuted({
+        params: { projectId, monitorId, environment: input.environment },
+        payload: { is_muted: input.is_muted },
+      }),
     () => [
       monitorQueries.crons(projectId).queryKey,
       monitorQueries.cron(projectId, monitorId).queryKey,
@@ -204,19 +135,18 @@ export type SaveMonitor =
 
 export const useSaveMonitor = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    ({ kind, monitorId, payload }: SaveMonitor): Promise<CronMonitor | UptimeMonitor> => {
+    (
+      { kind, monitorId, payload }: SaveMonitor,
+      api,
+    ): Effect.Effect<CronMonitor | UptimeMonitor, Error> => {
       if (kind === "cron") {
         if (monitorId === undefined)
-          return runApi((api) => api.monitors.createCronMonitor({ params: { projectId }, payload }))
-        return runApi((api) =>
-          api.monitors.updateCronMonitor({ params: { projectId, monitorId }, payload }),
-        )
+          return api.monitors.createCronMonitor({ params: { projectId }, payload })
+        return api.monitors.updateCronMonitor({ params: { projectId, monitorId }, payload })
       }
       if (monitorId === undefined)
-        return runApi((api) => api.monitors.createUptimeMonitor({ params: { projectId }, payload }))
-      return runApi((api) =>
-        api.monitors.updateUptimeMonitor({ params: { projectId, monitorId }, payload }),
-      )
+        return api.monitors.createUptimeMonitor({ params: { projectId }, payload })
+      return api.monitors.updateUptimeMonitor({ params: { projectId, monitorId }, payload })
     },
     (monitor) =>
       "slug" in monitor
@@ -232,14 +162,10 @@ export const useSaveMonitor = (projectId: ProjectId) =>
 
 export const useDeleteMonitor = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (monitor: CronMonitor | UptimeMonitor) =>
+    (monitor: CronMonitor | UptimeMonitor, api) =>
       "slug" in monitor
-        ? runApi((api) =>
-            api.monitors.deleteCronMonitor({ params: { projectId, monitorId: monitor.id } }),
-          )
-        : runApi((api) =>
-            api.monitors.deleteUptimeMonitor({ params: { projectId, monitorId: monitor.id } }),
-          ),
+        ? api.monitors.deleteCronMonitor({ params: { projectId, monitorId: monitor.id } })
+        : api.monitors.deleteUptimeMonitor({ params: { projectId, monitorId: monitor.id } }),
     (_, monitor) => [
       "slug" in monitor
         ? monitorQueries.crons(projectId).queryKey

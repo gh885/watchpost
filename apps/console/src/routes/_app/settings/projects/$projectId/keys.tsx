@@ -19,12 +19,12 @@ import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { CopyableInput } from "@/components/copyable-input.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SettingsPage, SettingsToolbar } from "@/components/settings-card.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Separator } from "@/components/ui/separator.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/keys")({
@@ -78,12 +78,7 @@ function ProjectKeysRoute() {
           <p className="text-sm text-muted-foreground">{t("keys.description")}</p>
         </SettingsToolbar>
         {keys.data.keys.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("keys.empty")}</EmptyTitle>
-              <EmptyDescription>{t("keys.emptyDescription")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState title={t("keys.empty")} description={t("keys.emptyDescription")} />
         ) : (
           keys.data.keys.map((key) => (
             <Card key={key.publicKey} size="sm">

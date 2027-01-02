@@ -93,7 +93,7 @@ const quoteKey = (key: string): string => (/^[A-Za-z0-9_.-]+$/u.test(key) ? key 
 
 const isListValue = (value: string): boolean => value.startsWith("[") && value.endsWith("]")
 
-export function serializeSearchToken(token: SearchToken): string {
+function serializeSearchToken(token: SearchToken): string {
   if (token.type === "raw") return token.value
   if (token.type === "text") {
     return FILTER_TOKEN_PATTERN.test(token.value)

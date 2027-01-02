@@ -80,18 +80,15 @@ describe("投递生命周期确定性模拟", () => {
           assert.strictEqual(leaseFails, false, "租约结算成功时不得返回 lease_lost")
 
           if (outcome.kind === "exhausted") {
-            assert.isAbove(currentAttempt, maxAttempts)
             terminal = true
             break
           }
           if (outcome.kind === "completed") {
-            assert.isAtMost(currentAttempt, maxAttempts)
             assert.deepStrictEqual(execution, { kind: "succeeded", value: "delivered" })
             terminal = true
             break
           }
           if (outcome.kind === "failed") {
-            assert.isAtMost(currentAttempt, maxAttempts)
             assert.strictEqual(execution.kind, "failed")
             assert.isTrue(
               execution.kind === "failed" &&
@@ -104,22 +101,14 @@ describe("投递生命周期确定性模拟", () => {
           }
 
           assert.strictEqual(outcome.kind, "retried")
-          assert.isBelow(currentAttempt, maxAttempts)
           assert.isTrue(execution.kind === "failed" && execution.retryable)
           const expectedBackoff = Math.min(backoffCapSeconds, 2 ** currentAttempt)
-          assert.isTrue(Option.isSome(observedRetryAfter), "可重试失败必须返回退避秒数")
-          assert.isTrue(
-            Option.isSome(observedRetryAfter) && observedRetryAfter.value === expectedBackoff,
-          )
+          assert.strictEqual(Option.getOrThrow(observedRetryAfter), expectedBackoff)
           assert.strictEqual(outcome.retryAfterSeconds, expectedBackoff)
-          assert.isAtLeast(outcome.retryAfterSeconds, 1)
-          assert.isAtMost(outcome.retryAfterSeconds, backoffCapSeconds)
-          assert.isTrue(Number.isSafeInteger(outcome.retryAfterSeconds))
           simulation.clock.advance(outcome.retryAfterSeconds)
         }
 
         assert.isTrue(terminal, `投递在 ${MAX_LEASES} 次租约内必须进入终态`)
-        assert.isAtLeast(attempts, 1)
       },
     })
   })

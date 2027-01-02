@@ -57,9 +57,30 @@ export function QuotaConfigCard({
       form.reset(formatQuotas(parsed))
     },
   })
+  const footer = (
+    <form.Subscribe
+      selector={(state) => ({
+        unchanged: quotaForm.unchanged(state.values, current),
+        submitting: state.isSubmitting,
+      })}
+    >
+      {({ unchanged, submitting }) => (
+        <>
+          <UnsavedChangesBlocker when={canAdmin && !unchanged && !submitting} />
+          <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
+            {t("quotas.save")}
+          </form.SubmitButton>
+        </>
+      )}
+    </form.Subscribe>
+  )
   return (
-    <SettingsCard title={t("quotas.config.title")} description={t("quotas.config.description")}>
-      <AppForm form={form}>
+    <AppForm form={form}>
+      <SettingsCard
+        title={t("quotas.config.title")}
+        description={t("quotas.config.description")}
+        footer={footer}
+      >
         <SettingsRow
           label={t("quotas.config.error")}
           description={t("quotas.config.errorDescription")}
@@ -94,24 +115,7 @@ export function QuotaConfigCard({
             )}
           </form.AppField>
         </SettingsRow>
-        <div className="flex justify-end border-t px-4 py-3">
-          <form.Subscribe
-            selector={(state) => ({
-              unchanged: quotaForm.unchanged(state.values, current),
-              submitting: state.isSubmitting,
-            })}
-          >
-            {({ unchanged, submitting }) => (
-              <>
-                <UnsavedChangesBlocker when={canAdmin && !unchanged && !submitting} />
-                <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
-                  {t("quotas.save")}
-                </form.SubmitButton>
-              </>
-            )}
-          </form.Subscribe>
-        </div>
-      </AppForm>
-    </SettingsCard>
+      </SettingsCard>
+    </AppForm>
   )
 }

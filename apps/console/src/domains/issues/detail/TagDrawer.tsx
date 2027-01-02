@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
 import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import {
   Breadcrumb,
@@ -19,7 +20,6 @@ import {
 } from "@/components/ui/breadcrumb.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { ScrollArea } from "@/components/ui/scroll-area.tsx"
 
 import { TagOverviewGrid, TagValuesTable } from "./TagDrawerViews.tsx"
@@ -95,12 +95,7 @@ export function IssueTagDrawer({
     results = <QueryFallback query={query} />
   } else if (tags.length === 0) {
     results = (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
-          <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState title={t("detail.tags.empty")} description={t("detail.tags.emptyDescription")} />
     )
   } else if (tagKey === undefined) {
     results = <TagOverviewGrid tags={tags} onSelectTag={onTagKeyChange} />

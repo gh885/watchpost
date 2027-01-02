@@ -7,9 +7,9 @@ import { AuditLogTable } from "#/domains/audit/AuditLogTable.tsx"
 import { auditQueries } from "#/domains/audit/queries.ts"
 import { LoadMoreButton, QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SettingsCard, SettingsPage } from "@/components/settings-card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/organization/audit-log")({
   loader: ({ context }) =>
@@ -34,12 +34,7 @@ function AuditLogRoute() {
     content = <QueryFallback query={query} />
   } else if (entries.length === 0) {
     content = (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("audit.empty.title")}</EmptyTitle>
-          <EmptyDescription>{t("audit.empty.description")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState title={t("audit.empty.title")} description={t("audit.empty.description")} />
     )
   } else {
     content = (

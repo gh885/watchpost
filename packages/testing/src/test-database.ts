@@ -7,7 +7,7 @@ import { layer as vitestLayer, type Vitest } from "@effect/vitest"
 import { Database, Db, live, migrate, type Queryable } from "@watchpost/postgres"
 import { configProvider } from "@watchpost/runtime/provider"
 import { sql, type SQL } from "drizzle-orm"
-import { Config, Context, Effect, Exit, Layer, Option, Redacted, Schema } from "effect"
+import { Config, Context, Effect, Exit, Layer, Option, Redacted, References, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
 
 const TEMPLATE_DATABASE = "watchpost_test_template"
@@ -82,7 +82,8 @@ const databaseUrlFor = (base: URL, name: string): Redacted.Redacted => {
   return Redacted.make(next.toString())
 }
 
-const execSql = (query: SQL) => Effect.flatMap(Db, (db) => db.execute(query).pipe(Effect.orDie))
+export const execSql = (query: SQL) =>
+  Effect.flatMap(Db, (db) => db.execute(query).pipe(Effect.orDie))
 
 const runOnAdmin = <A>(
   base: URL,
@@ -141,6 +142,24 @@ export function queryRows<S extends Schema.Top>(
     return yield* Schema.decodeUnknownEffect(Schema.Array(schema))(rows).pipe(Effect.orDie)
   })
 }
+
+const CountRowSchema = Schema.Struct({ count: Schema.Int })
+
+export const countRows = (query: SQL): Effect.Effect<number, never, Db> =>
+  Effect.map(
+    queryRows(sql`SELECT count(*)::int AS "count" FROM (${query}) AS "counted"`, CountRowSchema),
+    (rows) => Option.getOrThrow(Option.fromUndefinedOr(rows[0]?.count)),
+  )
+
+const EpochRowSchema = Schema.Struct({ epochSeconds: Schema.Finite })
+
+export const postgresNowSeconds: Effect.Effect<number, never, Db> = Effect.map(
+  queryRows(
+    sql`SELECT EXTRACT(EPOCH FROM clock_timestamp())::double precision AS "epochSeconds"`,
+    EpochRowSchema,
+  ),
+  (rows) => Option.getOrThrow(Option.fromUndefinedOr(rows[0]?.epochSeconds)),
+)
 
 const cleanupLingeringOnAdmin = Effect.fnUntraced(function* () {
   const rows = yield* queryRows(
@@ -308,6 +327,8 @@ export const cleanDatabaseLayer: Layer.Layer<never, never, TestDatabase> = Layer
   Effect.flatMap(TestDatabase, (db) => db.truncate),
 )
 
+export const silentLoggingLayer = Layer.succeed(References.MinimumLogLevel, "Error")
+
 export interface TestPostgresOptions {
   readonly clock?: "live" | "test"
   readonly truncateEach?: boolean
@@ -319,7 +340,7 @@ export const withTestPostgresLayer = <R, E>(
   body: (it: Vitest.MethodsNonLive<TestPostgresServices | R>) => void,
   options?: TestPostgresOptions,
 ): void => {
-  const combined = Layer.provideMerge(extend, testPostgresLayer)
+  const combined = Layer.provideMerge(extend, Layer.merge(silentLoggingLayer, testPostgresLayer))
   const excludeTestServices = (options?.clock ?? "live") === "live"
   vitestLayer(combined, { excludeTestServices })(name, (outerIt) => {
     if (options?.truncateEach ?? true)

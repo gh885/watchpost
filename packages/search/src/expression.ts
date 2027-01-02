@@ -14,7 +14,9 @@ export const rawExpressionTag = (
   return null
 }
 
-export type SearchComparisonOperator = "=" | "!=" | ">" | ">=" | "<" | "<="
+export const SEARCH_COMPARISON_OPERATORS = ["=", "!=", ">", ">=", "<", "<="] as const
+
+export type SearchComparisonOperator = (typeof SEARCH_COMPARISON_OPERATORS)[number]
 
 const NEGATED_SEARCH_OPERATOR: Readonly<Record<string, SearchComparisonOperator>> = {
   "=": "!=",

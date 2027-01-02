@@ -3,8 +3,8 @@ import type { AlertHitView, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { SettingsCard } from "@/components/settings-card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Table,
   TableBody,
@@ -31,12 +31,10 @@ export function AlertHitsCard({
       description={t("alerts.hits.description", { limit: RECENT_ALERT_LIMIT })}
     >
       {hits.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("alerts.hits.empty")}</EmptyTitle>
-            <EmptyDescription>{t("alerts.hits.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          title={t("alerts.hits.empty")}
+          description={t("alerts.hits.emptyDescription")}
+        />
       ) : (
         <Table data-density="compact">
           <TableHeader>

@@ -17,6 +17,7 @@ import { IssuesToolbar } from "#/domains/issues/list/IssuesToolbar.tsx"
 import { SavedIssueViews } from "#/domains/issues/list/SavedIssueViews.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import {
+  ISSUES_SEARCH_DEFAULTS,
   issueListFilters,
   parseIssuesSearch,
   type IssueFeedView,
@@ -27,10 +28,10 @@ import { issueViewLabel } from "#/layout/nav.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 const VIEW_KIND = {
   feed: "live",
@@ -45,7 +46,7 @@ const VIEW_KIND = {
 
 export const Route = createFileRoute("/_app/_project/issues/")({
   validateSearch: parseIssuesSearch,
-  search: { middlewares: [stripSearchParams({ view: "feed", trend: "auto", status: "all" })] },
+  search: { middlewares: [stripSearchParams(ISSUES_SEARCH_DEFAULTS)] },
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) => {
     const { project } = context
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/_app/_project/issues/")({
     if (context.organizationId !== undefined) {
       prefetch(context.queryClient.query(organizationQueries.members(context.organizationId)))
     }
-    const kind = VIEW_KIND[deps.view ?? "feed"]
+    const kind = VIEW_KIND[deps.view]
     if (kind === "views") {
       prefetch(context.queryClient.query(issueQueries.views(project.projectId)))
       return
@@ -79,7 +80,7 @@ function IssuesRoute() {
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
   const queryParse = parseIssueSearch(Option.some(deferredQuery))
   const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
-  const view = search.view ?? "feed"
+  const view = search.view
   const kind = VIEW_KIND[view]
   const filters = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({
@@ -157,12 +158,7 @@ function IssuesRoute() {
             />
           )}
           {kind === "preview" && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{tn("preview.unavailable")}</EmptyTitle>
-                <EmptyDescription>{tn("preview.description")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState title={tn("preview.unavailable")} description={tn("preview.description")} />
           )}
           {kind === "live" && (
             <IssuesFeedBody

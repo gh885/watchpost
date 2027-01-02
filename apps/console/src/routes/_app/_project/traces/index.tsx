@@ -16,6 +16,7 @@ import { TracePagination } from "#/domains/traces/list/TracePagination.tsx"
 import { TracesTable } from "#/domains/traces/list/TracesTable.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
+  TRACES_SEARCH_DEFAULTS,
   parseTracesSearch,
   tracePagingDeps,
   traceWindowDeps,
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_app/_project/traces/")({
   staticData: { section: "performance" },
   validateSearch: parseTracesSearch,
   search: {
-    middlewares: [stripSearchParams({ range: "14d", direction: "desc", offset: 0 })],
+    middlewares: [stripSearchParams(TRACES_SEARCH_DEFAULTS)],
   },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
@@ -56,8 +57,8 @@ export const Route = createFileRoute("/_app/_project/traces/")({
             ...traceWindowFilters(deps, now),
             projectId: deps.scope === "all" ? undefined : context.project?.projectId,
             query: deps.query,
-            direction: deps.direction ?? "desc",
-            offset: deps.offset ?? 0,
+            direction: deps.direction,
+            offset: deps.offset,
           }),
         ),
       )
@@ -69,11 +70,13 @@ export const Route = createFileRoute("/_app/_project/traces/")({
 })
 
 function TracesRoute() {
-  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } = useTraceRoute<TracesSearch>(Route, {
+    allProjects: true,
+  })
   const { t } = useTranslation("traces")
   const projectSlugs = projectSlugMap(projects)
   if (project === undefined) return null
-  const direction = search.direction ?? "desc"
+  const direction = search.direction
   const allProjectsSelected = search.scope === "all"
   const patch = createTracePatch(navigate, parseTracesSearch, now)
 
@@ -150,13 +153,13 @@ function TracesContent({
   readonly patch: (next: TracesSearchPatch, keepOffset?: boolean) => void
 }) {
   const filters = traceWindowFilters(search, now)
-  const offset = search.offset ?? 0
+  const offset = search.offset
   const query = useQuery({
     ...traceQueries.organizationList(organizationId, {
       ...filters,
       projectId: filterProjectId,
       query: search.query,
-      direction: search.direction ?? "desc",
+      direction: search.direction,
       offset,
     }),
     placeholderData: keepPreviousData,

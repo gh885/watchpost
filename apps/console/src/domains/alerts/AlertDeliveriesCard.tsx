@@ -12,10 +12,10 @@ import { useTranslation } from "react-i18next"
 import { formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { SettingsCard } from "@/components/settings-card.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Select,
   SelectContent,
@@ -109,12 +109,10 @@ function AlertDeliveriesList({
 
   if (deliveries.data.deliveries.length === 0) {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("alerts.delivery.empty")}</EmptyTitle>
-          <EmptyDescription>{t("alerts.delivery.emptyDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        title={t("alerts.delivery.empty")}
+        description={t("alerts.delivery.emptyDescription")}
+      />
     )
   }
 

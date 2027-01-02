@@ -13,6 +13,7 @@ import { releaseQueries } from "#/domains/releases/queries.ts"
 import { formatRelativeTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import {
   Accordion,
   AccordionContent,
@@ -20,7 +21,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Item, ItemActions, ItemTitle } from "@/components/ui/item.tsx"
 import { Separator } from "@/components/ui/separator.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
@@ -122,13 +122,7 @@ function ActivitySection({
       <QueryFallback query={activities} pendingFallback={<Skeleton className="h-12 w-full" />} />
     )
   } else if (records.length === 0) {
-    content = (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("detail.activity.empty")}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
+    content = <EmptyState title={t("detail.activity.empty")} />
   } else {
     const memberById = new Map(members.map((member) => [member.id, member.name] as const))
     const memberName = (id: string) => memberById.get(id) ?? id

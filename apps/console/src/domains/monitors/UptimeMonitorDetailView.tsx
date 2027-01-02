@@ -14,28 +14,16 @@ import { formatDurationMs, formatTime } from "#/shared/format.ts"
 import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table.tsx"
+import { TableCell, TableRow } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 import { uptimeCheckStatusLabel, uptimeFailureReasonLabel, uptimeIntervalLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
+  MonitorFilterSelect,
   MonitorHistory,
   MonitorIncidentsTable,
+  MonitorTable,
   RecentMonitorTimeline,
 } from "./MonitorTables.tsx"
 import { monitorQueries } from "./queries.ts"
@@ -50,58 +38,48 @@ function SummaryCards({
   const { t, i18n } = useTranslation("monitors")
   const total = checks.length
   const succeeded = checks.filter((item) => item.status === "success").length
-  const availability = total > 0 ? `${((succeeded / total) * 100).toFixed(1)}%` : "—"
-  const avgLatency =
-    total > 0
-      ? formatDurationMs(
-          Math.round(checks.reduce((sum, item) => sum + item.duration_ms, 0) / total),
-        )
-      : "—"
+  const cards = [
+    {
+      title: t("uptime.detail.availability"),
+      value: total > 0 ? `${((succeeded / total) * 100).toFixed(1)}%` : "—",
+    },
+    {
+      title: t("uptime.detail.avgLatency"),
+      value:
+        total > 0
+          ? formatDurationMs(
+              Math.round(checks.reduce((sum, item) => sum + item.duration_ms, 0) / total),
+            )
+          : "—",
+    },
+    {
+      title: t("uptime.detail.lastLatency"),
+      value: Option.match(monitor.last_duration_ms, {
+        onNone: () => "—",
+        onSome: formatDurationMs,
+      }),
+    },
+    {
+      title: t("uptime.detail.nextCheck"),
+      value: Option.match(monitor.next_check_at, {
+        onNone: () => "—",
+        onSome: (ts) => formatTime(ts, i18n.language),
+      }),
+    },
+  ]
 
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("uptime.detail.availability")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <span className="font-mono text-lg font-medium">{availability}</span>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("uptime.detail.avgLatency")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <span className="font-mono text-lg font-medium">{avgLatency}</span>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("uptime.detail.lastLatency")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <span className="font-mono text-lg font-medium">
-            {Option.match(monitor.last_duration_ms, {
-              onNone: () => "—",
-              onSome: formatDurationMs,
-            })}
-          </span>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("uptime.detail.nextCheck")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <span className="text-sm text-foreground">
-            {Option.match(monitor.next_check_at, {
-              onNone: () => "—",
-              onSome: (ts) => formatTime(ts, i18n.language),
-            })}
-          </span>
-        </CardContent>
-      </Card>
+      {cards.map((card) => (
+        <Card key={card.title}>
+          <CardHeader>
+            <CardTitle>{card.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <span className="font-mono text-lg font-medium">{card.value}</span>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   )
 }
@@ -150,87 +128,71 @@ function ChecksTab({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Select<UptimeCheckStatus>
-          value={status ?? null}
-          onValueChange={(value) => {
-            onStatusChange(value ?? undefined)
-          }}
-        >
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder={t("filter.allStatuses")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={null}>{t("filter.allStatuses")}</SelectItem>
-            {UPTIME_CHECK_STATUS_VALUES.map((item) => (
-              <SelectItem key={item} value={item}>
-                {uptimeCheckStatusLabel(t, item)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <MonitorFilterSelect
+          value={status}
+          onChange={onStatusChange}
+          options={UPTIME_CHECK_STATUS_VALUES}
+          labelOf={(item) => uptimeCheckStatusLabel(t, item)}
+          placeholder={t("filter.allStatuses")}
+        />
       </div>
 
       <MonitorHistory query={query} emptyTitle={t("uptime.empty.checks")}>
         {items !== undefined && <RecentChecksTimeline checks={items} />}
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.status")}</TableHead>
-                <TableHead>{t("uptime.table.httpCode")}</TableHead>
-                <TableHead>{t("table.duration")}</TableHead>
-                <TableHead>{t("uptime.table.reason")}</TableHead>
-                <TableHead>{t("uptime.table.checkedAt")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items?.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant={item.status === "success" ? "secondary" : "destructive"}>
-                      {uptimeCheckStatusLabel(t, item.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {Option.match(item.http_status_code, {
-                        onNone: () => "—",
-                        onSome: (code) => String(code),
-                      })}
+        <MonitorTable
+          headers={[
+            t("table.status"),
+            t("uptime.table.httpCode"),
+            t("table.duration"),
+            t("uptime.table.reason"),
+            t("uptime.table.checkedAt"),
+          ]}
+        >
+          {items?.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={item.status === "success" ? "secondary" : "destructive"}>
+                  {uptimeCheckStatusLabel(t, item.status)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {Option.match(item.http_status_code, {
+                    onNone: () => "—",
+                    onSome: (code) => String(code),
+                  })}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {formatDurationMs(item.duration_ms)}
+                </span>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  {Option.isSome(item.reason) && (
+                    <span className="text-xs text-destructive">
+                      {uptimeFailureReasonLabel(t, item.reason.value)}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {formatDurationMs(item.duration_ms)}
+                  )}
+                  {Option.isSome(item.error_message) && (
+                    <span className="max-w-md truncate text-xs text-muted-foreground">
+                      {item.error_message.value}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      {Option.isSome(item.reason) && (
-                        <span className="text-xs text-destructive">
-                          {uptimeFailureReasonLabel(t, item.reason.value)}
-                        </span>
-                      )}
-                      {Option.isSome(item.error_message) && (
-                        <span className="max-w-md truncate text-xs text-muted-foreground">
-                          {item.error_message.value}
-                        </span>
-                      )}
-                      {Option.isNone(item.reason) && Option.isNone(item.error_message) && (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.checked_at, i18n.language)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                  )}
+                  {Option.isNone(item.reason) && Option.isNone(item.error_message) && (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.checked_at, i18n.language)}
+                </span>
+              </TableCell>
+            </TableRow>
+          ))}
+        </MonitorTable>
       </MonitorHistory>
     </div>
   )

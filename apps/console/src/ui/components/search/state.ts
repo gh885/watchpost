@@ -7,6 +7,13 @@ import {
   type SnapshotFrom,
 } from "xstate"
 
+export const SEARCH_BAR_FOCUSED_STATES = [
+  "browsing",
+  "suggesting",
+  "editingToken",
+  "dismissed",
+] as const
+
 export type SearchBarEvent =
   | { readonly type: "FOCUS_INPUT" }
   | { readonly type: "CLICK_INPUT" }

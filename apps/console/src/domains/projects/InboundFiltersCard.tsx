@@ -190,9 +190,30 @@ export function CustomFiltersCard({
     },
   ]
 
+  const footer = (
+    <form.Subscribe
+      selector={(state) => ({
+        unchanged: customRules.unchanged(state.values, current),
+        submitting: state.isSubmitting,
+      })}
+    >
+      {({ unchanged, submitting }) => (
+        <>
+          <UnsavedChangesBlocker when={canAdmin && !unchanged && !submitting} />
+          <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
+            {t("filters.save")}
+          </form.SubmitButton>
+        </>
+      )}
+    </form.Subscribe>
+  )
   return (
-    <SettingsCard title={t("filters.custom.title")} description={t("filters.custom.description")}>
-      <AppForm form={form}>
+    <AppForm form={form}>
+      <SettingsCard
+        title={t("filters.custom.title")}
+        description={t("filters.custom.description")}
+        footer={footer}
+      >
         {fields.map((item) => (
           <SettingsRow key={item.name} label={item.label} description={item.description}>
             <form.AppField name={item.name}>
@@ -209,24 +230,7 @@ export function CustomFiltersCard({
             </form.AppField>
           </SettingsRow>
         ))}
-        <div className="flex justify-end border-t px-4 py-3">
-          <form.Subscribe
-            selector={(state) => ({
-              unchanged: customRules.unchanged(state.values, current),
-              submitting: state.isSubmitting,
-            })}
-          >
-            {({ unchanged, submitting }) => (
-              <>
-                <UnsavedChangesBlocker when={canAdmin && !unchanged && !submitting} />
-                <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
-                  {t("filters.save")}
-                </form.SubmitButton>
-              </>
-            )}
-          </form.Subscribe>
-        </div>
-      </AppForm>
-    </SettingsCard>
+      </SettingsCard>
+    </AppForm>
   )
 }

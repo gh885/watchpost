@@ -1,8 +1,6 @@
 import {
   infiniteQueryOptions,
-  queryOptions,
   skipToken,
-  useMutation,
   useQueryClient,
   type QueryKey,
 } from "@tanstack/react-query"
@@ -27,8 +25,10 @@ import { Option, type Effect } from "effect"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
-import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { useApiMutation, useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import {
+  apiQuery,
+  apiQueryWhen,
   dedupePages,
   hasId,
   initialCursor,
@@ -127,14 +127,9 @@ export const issueQueries = {
   overviewPrefix: (projectId?: ProjectId, issueId?: IssueId) =>
     [...issueQueries.detailScope(projectId, issueId), "overview"] as const,
   detail: (projectId: ProjectId, issueId: IssueId, filters: IssueDetailFilters = {}) =>
-    queryOptions({
-      queryKey: [...issueQueries.overviewPrefix(projectId, issueId), filters] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) => api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
-          signal,
-        ),
-    }),
+    apiQuery([...issueQueries.overviewPrefix(projectId, issueId), filters] as const, (api) =>
+      api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
+    ),
   event: (
     projectId?: ProjectId,
     issueId?: IssueId,
@@ -146,25 +141,20 @@ export const issueQueries = {
     enabled = true,
   ) => {
     const search = compact({ ...filters, query, eventId })
-    return queryOptions({
-      queryKey: [...issueQueries.detailScope(projectId, issueId), "event", search] as const,
-      queryFn:
-        enabled && hasId(projectId) && hasId(issueId)
-          ? ({ signal }) =>
-              runApi(
-                (api) =>
-                  api.issues.selectIssueEvent({
-                    params: issueParams(projectId, issueId),
-                    query: compact({
-                      ...filters,
-                      query,
-                      eventId,
-                    }),
-                  }),
-                signal,
-              )
-          : skipToken,
-    })
+    return apiQueryWhen(
+      [...issueQueries.detailScope(projectId, issueId), "event", search] as const,
+      enabled && hasId(projectId) && hasId(issueId)
+        ? (api) =>
+            api.issues.selectIssueEvent({
+              params: issueParams(projectId, issueId),
+              query: compact({
+                ...filters,
+                query,
+                eventId,
+              }),
+            })
+        : undefined,
+    )
   },
   tags: (
     projectId?: ProjectId,
@@ -172,30 +162,25 @@ export const issueQueries = {
     filters: IssueTagsFilters = { sort: "-count", offset: 0 },
   ) => {
     const { environment, start, end, key, search, sort, offset } = filters
-    return queryOptions({
-      queryKey: [...issueQueries.detailScope(projectId, issueId), "tags", filters] as const,
-      queryFn:
-        hasId(projectId) && hasId(issueId)
-          ? ({ signal }) =>
-              runApi(
-                (api) =>
-                  api.issues.listIssueTags({
-                    params: issueParams(projectId, issueId),
-                    query: compact({
-                      environment,
-                      start,
-                      end,
-                      key,
-                      search,
-                      sort,
-                      limit: 50,
-                      offset,
-                    }),
-                  }),
-                signal,
-              )
-          : skipToken,
-    })
+    return apiQueryWhen(
+      [...issueQueries.detailScope(projectId, issueId), "tags", filters] as const,
+      hasId(projectId) && hasId(issueId)
+        ? (api) =>
+            api.issues.listIssueTags({
+              params: issueParams(projectId, issueId),
+              query: compact({
+                environment,
+                start,
+                end,
+                key,
+                search,
+                sort,
+                limit: 50,
+                offset,
+              }),
+            })
+        : undefined,
+    )
   },
   activities: (projectId?: ProjectId, issueId?: IssueId) =>
     infiniteQueryOptions({
@@ -231,60 +216,43 @@ export const issueQueries = {
       api.issues.listIssueFeedback({ params, query: compact({ cursor, limit: 25 }) }),
     ),
   merges: (projectId?: ProjectId, issueId?: IssueId) =>
-    queryOptions({
-      queryKey: [...issueQueries.detailScope(projectId, issueId), "merges"] as const,
-      queryFn:
-        hasId(projectId) && hasId(issueId)
-          ? ({ signal }) =>
-              runApi(
-                (api) => api.issues.listMergedIssues({ params: issueParams(projectId, issueId) }),
-                signal,
-              )
-          : skipToken,
-    }),
+    apiQueryWhen(
+      [...issueQueries.detailScope(projectId, issueId), "merges"] as const,
+      hasId(projectId) && hasId(issueId)
+        ? (api) => api.issues.listMergedIssues({ params: issueParams(projectId, issueId) })
+        : undefined,
+    ),
   tagValues: (projectId?: ProjectId, key?: string, search?: string) => {
     const normalizedSearch = search === "" ? undefined : search
-    return queryOptions({
-      queryKey: [...issueQueries.all(projectId), "tag-values", key, normalizedSearch] as const,
-      queryFn:
-        hasId(projectId) && hasId(key)
-          ? ({ signal }) =>
-              runApi(
-                (api) =>
-                  api.issues.getIssueTagValues({
-                    params: { projectId },
-                    query: compact({ key, search: normalizedSearch, limit: 20 }),
-                  }),
-                signal,
-              )
-          : skipToken,
-    })
+    return apiQueryWhen(
+      [...issueQueries.all(projectId), "tag-values", key, normalizedSearch] as const,
+      hasId(projectId) && hasId(key)
+        ? (api) =>
+            api.issues.getIssueTagValues({
+              params: { projectId },
+              query: compact({ key, search: normalizedSearch, limit: 20 }),
+            })
+        : undefined,
+    )
   },
   tagKeys: (projectId?: ProjectId, search?: string, limit = 50) => {
     const normalizedSearch = search === "" ? undefined : search
-    return queryOptions({
-      queryKey: [...issueQueries.all(projectId), "tag-keys", normalizedSearch, limit] as const,
-      queryFn: hasId(projectId)
-        ? ({ signal }) =>
-            runApi(
-              (api) =>
-                api.issues.getIssueTagKeys({
-                  params: { projectId },
-                  query: compact({ search: normalizedSearch, limit }),
-                }),
-              signal,
-            )
-        : skipToken,
-    })
+    return apiQueryWhen(
+      [...issueQueries.all(projectId), "tag-keys", normalizedSearch, limit] as const,
+      hasId(projectId)
+        ? (api) =>
+            api.issues.getIssueTagKeys({
+              params: { projectId },
+              query: compact({ search: normalizedSearch, limit }),
+            })
+        : undefined,
+    )
   },
   views: (projectId?: ProjectId) =>
-    queryOptions({
-      queryKey: [...issueQueries.all(projectId), "views"] as const,
-      queryFn: hasId(projectId)
-        ? ({ signal }) =>
-            runApi((api) => api.issues.listSavedViews({ params: { projectId } }), signal)
-        : skipToken,
-    }),
+    apiQueryWhen(
+      [...issueQueries.all(projectId), "views"] as const,
+      hasId(projectId) ? (api) => api.issues.listSavedViews({ params: { projectId } }) : undefined,
+    ),
 }
 
 const useIssueMutation = <A, E, TVariables>(
@@ -292,7 +260,7 @@ const useIssueMutation = <A, E, TVariables>(
   operation: (api: ApiClient["Service"], variables: TVariables) => Effect.Effect<A, E>,
 ) =>
   useInvalidatingMutation(
-    (variables: TVariables) => runApi((api) => operation(api, variables)),
+    (variables: TVariables, api: ApiClient["Service"]) => operation(api, variables),
     () => keys,
   )
 
@@ -383,14 +351,12 @@ export const useDeleteSavedView = (projectId: ProjectId) =>
 
 export const useIssueStatus = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: IssueStatus | IssueStatusUpdate) =>
-      runApi((api) =>
-        api.issues.setIssueStatus({
-          params: issueParams(projectId, issueId),
-          payload: statusPayload(input),
-        }),
-      ),
+  return useApiMutation({
+    mutation: (input: IssueStatus | IssueStatusUpdate, api) =>
+      api.issues.setIssueStatus({
+        params: issueParams(projectId, issueId),
+        payload: statusPayload(input),
+      }),
     onSuccess: async (issue) => {
       await queryClient.cancelQueries({ queryKey: issueQueries.all(projectId) })
       queryClient.setQueriesData<Issue>(
@@ -420,9 +386,8 @@ export const useIssueStatus = (projectId: ProjectId, issueId: IssueId) => {
 
 export const useDeleteIssue = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      runApi((api) => api.issues.deleteIssue({ params: issueParams(projectId, issueId) })),
+  return useApiMutation({
+    mutation: (_: void, api) => api.issues.deleteIssue({ params: issueParams(projectId, issueId) }),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: issueQueries.detailScope(projectId, issueId) })
       await queryClient.invalidateQueries({ queryKey: issueQueries.lists(projectId) })

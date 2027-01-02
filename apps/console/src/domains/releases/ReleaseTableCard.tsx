@@ -3,8 +3,8 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 
 import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx"
 
 export const DisabledFilter = ({ label }: { readonly label: string }) => (
@@ -49,13 +49,7 @@ export const ReleaseQueryTable = <Item,>({
   if (query.data === undefined) return <QueryFallback query={query} />
   const items = query.data
   if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{emptyTitle}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
+    return <EmptyState title={emptyTitle} />
   }
   return <ReleaseTableCard headers={headers}>{items.map(renderRow)}</ReleaseTableCard>
 }

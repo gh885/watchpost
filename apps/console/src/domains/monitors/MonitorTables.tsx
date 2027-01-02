@@ -15,10 +15,17 @@ import { useTranslation } from "react-i18next"
 
 import { formatRelativeTime, formatTime } from "#/shared/format.ts"
 import { LoadMoreButton, QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
 import {
   Table,
   TableBody,
@@ -37,6 +44,70 @@ export const monitorHealthVariant = (
   if (status === "error" || status === "failed") return "destructive"
   if (status === "ok") return "secondary"
   return "outline"
+}
+
+export function MonitorFilterSelect<T extends string>({
+  value,
+  onChange,
+  options,
+  labelOf,
+  placeholder,
+  width = "w-40",
+}: {
+  readonly value: T | undefined
+  readonly onChange: (value: T | undefined) => void
+  readonly options: readonly T[]
+  readonly labelOf: (value: T) => string
+  readonly placeholder: string
+  readonly width?: string
+}) {
+  return (
+    <Select<T>
+      value={value ?? null}
+      onValueChange={(next) => {
+        onChange(next ?? undefined)
+      }}
+    >
+      <SelectTrigger className={width}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={null}>{placeholder}</SelectItem>
+        {options.map((item) => (
+          <SelectItem key={item} value={item}>
+            {labelOf(item)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function MonitorTable({
+  headers,
+  actions = false,
+  children,
+}: {
+  readonly headers: readonly (string | false)[]
+  readonly actions?: boolean
+  readonly children: ReactNode
+}) {
+  const visibleHeaders = headers.filter((header): header is string => header !== false)
+  return (
+    <div className="overflow-x-auto rounded-md border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {visibleHeaders.map((header) => (
+              <TableHead key={header}>{header}</TableHead>
+            ))}
+            {actions && <TableHead className="w-28" />}
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </div>
+  )
 }
 
 export type TimelineBar = {
@@ -95,64 +166,53 @@ export function MonitorDeliveriesTable({
     <>
       {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
       {items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("empty.deliveries")}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState title={t("empty.deliveries")} />
       ) : (
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.event")}</TableHead>
-                <TableHead>{t("table.status")}</TableHead>
-                <TableHead>{t("table.target")}</TableHead>
-                <TableHead>{t("table.attempts")}</TableHead>
-                <TableHead>{t("table.time")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge
-                      variant={item.event === "incident_resolved" ? "secondary" : "destructive"}
-                    >
-                      {deliveryEventLabel(t, item.event)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={item.state === "failed" ? "destructive" : "outline"}>
-                      {deliveryStateLabel(t, item.state)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-mono text-xs">
-                        {AlertActionSchema.match(item.target, {
-                          webhook: ({ url }) => url,
-                          email: ({ to }) => to,
-                        })}
-                      </span>
-                      {Option.isSome(item.lastError) && (
-                        <span className="text-xs text-destructive">{item.lastError.value}</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">{item.attempts}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.createdAt, i18n.language)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <MonitorTable
+          headers={[
+            t("table.event"),
+            t("table.status"),
+            t("table.target"),
+            t("table.attempts"),
+            t("table.time"),
+          ]}
+        >
+          {items.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={item.event === "incident_resolved" ? "secondary" : "destructive"}>
+                  {deliveryEventLabel(t, item.event)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <Badge variant={item.state === "failed" ? "destructive" : "outline"}>
+                  {deliveryStateLabel(t, item.state)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-mono text-xs">
+                    {AlertActionSchema.match(item.target, {
+                      webhook: ({ url }) => url,
+                      email: ({ to }) => to,
+                    })}
+                  </span>
+                  {Option.isSome(item.lastError) && (
+                    <span className="text-xs text-destructive">{item.lastError.value}</span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">{item.attempts}</span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.createdAt, i18n.language)}
+                </span>
+              </TableCell>
+            </TableRow>
+          ))}
+        </MonitorTable>
       )}
     </>
   )
@@ -168,59 +228,54 @@ export function MonitorIncidentsTable({
   const showEnvironment = first !== undefined && "environment" in first
   return (
     <MonitorHistory query={query} emptyTitle={t("empty.incidents")}>
-      <div className="overflow-x-auto rounded-md border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("table.status")}</TableHead>
-              {showEnvironment && <TableHead>{t("table.environment")}</TableHead>}
-              <TableHead>{t("table.startedAt")}</TableHead>
-              <TableHead>{t("table.resolvedAt")}</TableHead>
-              <TableHead>{t("table.lastOk")}</TableHead>
+      <MonitorTable
+        headers={[
+          t("table.status"),
+          showEnvironment && t("table.environment"),
+          t("table.startedAt"),
+          t("table.resolvedAt"),
+          t("table.lastOk"),
+        ]}
+      >
+        {query.data?.map((item) => {
+          const isResolved = Option.isSome(item.resolved_at)
+          return (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={isResolved ? "secondary" : "destructive"}>
+                  {isResolved ? t("status.resolved") : t("status.open")}
+                </Badge>
+              </TableCell>
+              {"environment" in item && (
+                <TableCell>
+                  <span className="text-xs">{item.environment}</span>
+                </TableCell>
+              )}
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.starting_timestamp, i18n.language)}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {Option.match(item.resolved_at, {
+                    onNone: () => "—",
+                    onSome: (ts) => formatTime(ts, i18n.language),
+                  })}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {Option.match(item.last_successful_timestamp, {
+                    onNone: () => "—",
+                    onSome: (ts) => formatTime(ts, i18n.language),
+                  })}
+                </span>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {query.data?.map((item) => {
-              const isResolved = Option.isSome(item.resolved_at)
-              return (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant={isResolved ? "secondary" : "destructive"}>
-                      {isResolved ? t("status.resolved") : t("status.open")}
-                    </Badge>
-                  </TableCell>
-                  {"environment" in item && (
-                    <TableCell>
-                      <span className="text-xs">{item.environment}</span>
-                    </TableCell>
-                  )}
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.starting_timestamp, i18n.language)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.resolved_at, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.last_successful_timestamp, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
+          )
+        })}
+      </MonitorTable>
     </MonitorHistory>
   )
 }
@@ -292,15 +347,7 @@ export function MonitorHistory({
   return (
     <div className="flex flex-col gap-3">
       {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
-      {query.data.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{emptyTitle}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        children
-      )}
+      {query.data.length === 0 ? <EmptyState title={emptyTitle} /> : children}
       {query.isFetchNextPageError ? (
         <RefetchErrorBanner onRetry={() => query.fetchNextPage()} />
       ) : (

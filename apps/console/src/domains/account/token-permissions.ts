@@ -9,50 +9,43 @@ import { nullableIntStringSchema } from "#/shared/schema.ts"
 
 export const tokenExpiryDaysSchema = nullableIntStringSchema(TokenExpiresInDaysSchema, "invalid")
 
+type SettingsLabel = (t: TFunction<"settings">) => string
+
+const resourceLabels: Readonly<Record<PermissionResourceId, SettingsLabel>> = {
+  project: (t: TFunction<"settings">) => t("tokens.permissions.project"),
+  event: (t: TFunction<"settings">) => t("tokens.permissions.event"),
+  alert: (t: TFunction<"settings">) => t("tokens.permissions.alert"),
+}
+
+const resourceDescriptions: Readonly<Record<PermissionResourceId, SettingsLabel>> = {
+  project: (t: TFunction<"settings">) => t("tokens.permissions.projectDescription"),
+  event: (t: TFunction<"settings">) => t("tokens.permissions.eventDescription"),
+  alert: (t: TFunction<"settings">) => t("tokens.permissions.alertDescription"),
+}
+
 export function permissionResourceLabel(
   t: TFunction<"settings">,
   id: PermissionResourceId,
 ): string {
-  switch (id) {
-    case "project":
-      return t("tokens.permissions.project")
-    case "event":
-      return t("tokens.permissions.event")
-    case "alert":
-      return t("tokens.permissions.alert")
-    default:
-      return id satisfies never
-  }
+  return resourceLabels[id](t)
 }
 
 export function permissionResourceDescription(
   t: TFunction<"settings">,
   id: PermissionResourceId,
 ): string {
-  switch (id) {
-    case "project":
-      return t("tokens.permissions.projectDescription")
-    case "event":
-      return t("tokens.permissions.eventDescription")
-    case "alert":
-      return t("tokens.permissions.alertDescription")
-    default:
-      return id satisfies never
-  }
+  return resourceDescriptions[id](t)
+}
+
+const levelLabels: Readonly<Record<PermissionLevelId | "none", SettingsLabel>> = {
+  none: (t: TFunction<"settings">) => t("tokens.permissions.none"),
+  read: (t: TFunction<"settings">) => t("tokens.permissions.read"),
+  write: (t: TFunction<"settings">) => t("tokens.permissions.write"),
 }
 
 export function permissionLevelLabel(
   t: TFunction<"settings">,
   level: PermissionLevelId | "none",
 ): string {
-  switch (level) {
-    case "none":
-      return t("tokens.permissions.none")
-    case "read":
-      return t("tokens.permissions.read")
-    case "write":
-      return t("tokens.permissions.write")
-    default:
-      return level satisfies never
-  }
+  return levelLabels[level](t)
 }

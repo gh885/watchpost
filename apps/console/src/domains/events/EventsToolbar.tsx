@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select.tsx"
 
-import type { EventsSearch, EventsSearchPatch } from "./search.ts"
+import { EVENTS_SEARCH_DEFAULTS, type EventsSearch, type EventsSearchPatch } from "./search.ts"
 
 export function EventsToolbar({
   search,
@@ -78,9 +78,11 @@ export function EventsToolbar({
       ))}
       <Select
         items={ranges}
-        value={search.range ?? "14d"}
+        value={search.range}
         onValueChange={(next) => {
-          onChange({ range: next === "24h" || next === "all" ? next : "14d" })
+          onChange({
+            range: next === "24h" || next === "all" ? next : EVENTS_SEARCH_DEFAULTS.range,
+          })
         }}
       >
         <SelectTrigger>

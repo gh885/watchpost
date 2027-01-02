@@ -10,8 +10,8 @@ import { decodeSpanIdOption } from "#/shared/api/ids.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Table,
   TableBody,
@@ -216,12 +216,10 @@ export function PerformanceIssueBody({
     occurrenceList = <QueryFallback query={occurrences} />
   } else if (items.length === 0) {
     occurrenceList = (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("detail.performance.noOccurrences")}</EmptyTitle>
-          <EmptyDescription>{t("detail.performance.noOccurrencesDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        title={t("detail.performance.noOccurrences")}
+        description={t("detail.performance.noOccurrencesDescription")}
+      />
     )
   } else {
     occurrenceList = (

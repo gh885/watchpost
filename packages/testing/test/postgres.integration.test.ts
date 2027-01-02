@@ -1,39 +1,41 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Db } from "@watchpost/postgres"
-import { sql, type SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import { DateTime, Effect, Fiber, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
 
 import {
+  countRows,
   isolatedPostgresLayer,
   queryRows,
   TestDatabase,
   withTestPostgresLayer,
 } from "../src/test-database.ts"
 
-const CountRowSchema = Schema.Struct({ count: Schema.Int })
 const DatabaseRowSchema = Schema.Struct({ name: Schema.String })
 const EpochRowSchema = Schema.Struct({ epochMs: Schema.Finite })
 
-const countRows = (table: SQL) =>
-  queryRows(sql`SELECT count(*)::int AS count FROM ${table}`, CountRowSchema).pipe(
-    Effect.map(([row]) => {
-      assert.isDefined(row)
-      return row.count
-    }),
+const organizationCount = countRows(sql`SELECT 1 FROM "organization"`)
+
+const insertOrganization = (id: string, name: string, slug: string) =>
+  Effect.flatMap(Db, (db) =>
+    db
+      .execute(
+        sql`INSERT INTO "organization" ("id", "name", "slug", "created_at") VALUES (${id}, ${name}, ${slug}, NOW())`,
+      )
+      .pipe(Effect.orDie),
   )
 
 withTestPostgresLayer("withTestPostgresLayer 默认真时钟与清表隔离", Layer.empty, (test) => {
   test.effect("克隆已迁移模板、时钟对齐且 truncate 清空业务表并保留迁移账本", () =>
     Effect.gen(function* () {
-      const db = yield* Db
       const testDb = yield* TestDatabase
 
       assert.isTrue(testDb.name.startsWith("watchpost_test_"))
 
       const [dbRow] = yield* queryRows(sql`SELECT current_database() AS name`, DatabaseRowSchema)
       assert.strictEqual(dbRow?.name, testDb.name)
-      const migrationsBefore = yield* countRows(sql`"drizzle"."__drizzle_migrations"`)
+      const migrationsBefore = yield* countRows(sql`SELECT 1 FROM "drizzle"."__drizzle_migrations"`)
       assert.isAbove(migrationsBefore, 0)
 
       const effectNow = yield* DateTime.now
@@ -44,16 +46,15 @@ withTestPostgresLayer("withTestPostgresLayer 默认真时钟与清表隔离", La
       assert.isDefined(pgNowRow, "未读到 PostgreSQL 当前时间")
       assert.isBelow(Math.abs(DateTime.toEpochMillis(effectNow) - pgNowRow.epochMs), 5_000)
 
-      yield* db
-        .execute(
-          sql`INSERT INTO "organization" ("id", "name", "slug", "created_at") VALUES ('019845e1-682f-4b02-a706-3b2422d13aec', 'Test Org', 'test-org', NOW())`,
-        )
-        .pipe(Effect.orDie)
-      assert.strictEqual(yield* countRows(sql`"organization"`), 1)
+      yield* insertOrganization("019845e1-682f-4b02-a706-3b2422d13aec", "Test Org", "test-org")
+      assert.strictEqual(yield* organizationCount, 1)
 
       yield* testDb.truncate
-      assert.strictEqual(yield* countRows(sql`"organization"`), 0)
-      assert.strictEqual(yield* countRows(sql`"drizzle"."__drizzle_migrations"`), migrationsBefore)
+      assert.strictEqual(yield* organizationCount, 0)
+      assert.strictEqual(
+        yield* countRows(sql`SELECT 1 FROM "drizzle"."__drizzle_migrations"`),
+        migrationsBefore,
+      )
     }),
   )
 })
@@ -67,7 +68,7 @@ withTestPostgresLayer(
         const fiber = yield* Effect.forkChild(Effect.sleep("5 seconds").pipe(Effect.as("woken")))
         yield* TestClock.adjust("5 seconds")
         assert.strictEqual(yield* Fiber.join(fiber), "woken")
-        assert.strictEqual(yield* countRows(sql`"organization"`), 0)
+        assert.strictEqual(yield* organizationCount, 0)
       }),
     )
   },
@@ -75,15 +76,10 @@ withTestPostgresLayer(
 )
 
 const probeIsolatedDatabase = Effect.fnUntraced(function* (index: number) {
-  const db = yield* Db
   const testDb = yield* TestDatabase
   const id = `019845e1-682f-4b02-a706-${index.toString(16).padStart(12, "0")}`
-  yield* db
-    .execute(
-      sql`INSERT INTO "organization" ("id", "name", "slug", "created_at") VALUES (${id}, ${`Org ${String(index)}`}, ${`org-${String(index)}`}, NOW())`,
-    )
-    .pipe(Effect.orDie)
-  return { name: testDb.name, count: yield* countRows(sql`"organization"`) }
+  yield* insertOrganization(id, `Org ${String(index)}`, `org-${String(index)}`)
+  return { name: testDb.name, count: yield* organizationCount }
 })
 
 const runIsolatedDatabase = (index: number) =>

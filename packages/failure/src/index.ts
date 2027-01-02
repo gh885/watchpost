@@ -126,6 +126,15 @@ export const FailureSchema = Schema.Struct({
 
 export type FailureRecord = typeof FailureSchema.Type
 
+export const ProblemDetailsSchema = Schema.Struct({
+  type: Schema.String,
+  title: Schema.String,
+  status: Schema.Int,
+  detail: Schema.optionalKey(Schema.String),
+})
+
+export type ProblemDetails = typeof ProblemDetailsSchema.Type
+
 const FAILURE_FACTORIES: {
   readonly [Code in FailureCode]: new (fields?: FailureDetails) => Failure
 } = {

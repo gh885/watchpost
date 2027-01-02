@@ -19,6 +19,7 @@ import {
   ProjectIdParamSchema,
   TimestampParamSchema,
   createSearchParser,
+  searchParamWithDefault,
   type SearchPatch,
 } from "#/shared/router/search.ts"
 
@@ -32,6 +33,27 @@ const OffsetParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString])
   Schema.isGreaterThanOrEqualTo(0),
   Schema.isLessThanOrEqualTo(MAX_PAGE_OFFSET),
 )
+
+export const PERFORMANCE_SEARCH_DEFAULTS = {
+  range: DEFAULT_TRACE_RANGE,
+  sort: "count",
+  direction: "desc",
+  offset: 0,
+} as const
+
+export const TRACES_SEARCH_DEFAULTS = {
+  range: DEFAULT_TRACE_RANGE,
+  direction: "desc",
+  offset: 0,
+} as const
+
+export const SUMMARY_SEARCH_DEFAULTS = {
+  tab: "overview",
+  range: DEFAULT_TRACE_RANGE,
+  sort: "timestamp",
+  direction: "desc",
+  offset: 0,
+} as const
 
 const TraceBaseFields = {
   projectId: Schema.optionalKey(ProjectIdParamSchema),
@@ -47,33 +69,31 @@ const TraceBaseFields = {
 const PerformanceSearchSchema = Schema.Struct({
   ...TraceBaseFields,
   query: Schema.optionalKey(Schema.String),
-  sort: Schema.optionalKey(TransactionSortSchema),
-  direction: Schema.optionalKey(SortDirectionSchema),
-  offset: Schema.optionalKey(OffsetParamSchema),
+  sort: searchParamWithDefault(TransactionSortSchema, PERFORMANCE_SEARCH_DEFAULTS.sort),
+  direction: searchParamWithDefault(SortDirectionSchema, PERFORMANCE_SEARCH_DEFAULTS.direction),
+  offset: searchParamWithDefault(OffsetParamSchema, PERFORMANCE_SEARCH_DEFAULTS.offset),
+  range: searchParamWithDefault(TraceRangeSchema, PERFORMANCE_SEARCH_DEFAULTS.range),
 })
 
 const TracesSearchSchema = Schema.Struct({
   ...TraceBaseFields,
   scope: Schema.optionalKey(Schema.Literals(["all"])),
   query: Schema.optionalKey(Schema.String),
-  direction: Schema.optionalKey(SortDirectionSchema),
-  offset: Schema.optionalKey(OffsetParamSchema),
+  direction: searchParamWithDefault(SortDirectionSchema, TRACES_SEARCH_DEFAULTS.direction),
+  offset: searchParamWithDefault(OffsetParamSchema, TRACES_SEARCH_DEFAULTS.offset),
+  range: searchParamWithDefault(TraceRangeSchema, TRACES_SEARCH_DEFAULTS.range),
 })
-
-export type TracesSearch = typeof TracesSearchSchema.Type
-export type TracesSearchPatch = SearchPatch<TracesSearch>
 
 const TransactionSummarySearchSchema = Schema.Struct({
   ...Struct.omit(TraceBaseFields, ["op"]),
   transaction: Schema.optionalKey(NonEmptyStringSchema),
-  tab: Schema.optionalKey(Schema.Literals(["overview", "events"])),
+  tab: searchParamWithDefault(Schema.Literals(["overview", "events"]), SUMMARY_SEARCH_DEFAULTS.tab),
   status: Schema.optionalKey(NonEmptyStringSchema),
-  sort: Schema.optionalKey(TransactionEventSortSchema),
-  direction: Schema.optionalKey(SortDirectionSchema),
-  offset: Schema.optionalKey(OffsetParamSchema),
+  sort: searchParamWithDefault(TransactionEventSortSchema, SUMMARY_SEARCH_DEFAULTS.sort),
+  direction: searchParamWithDefault(SortDirectionSchema, SUMMARY_SEARCH_DEFAULTS.direction),
+  offset: searchParamWithDefault(OffsetParamSchema, SUMMARY_SEARCH_DEFAULTS.offset),
+  range: searchParamWithDefault(TraceRangeSchema, SUMMARY_SEARCH_DEFAULTS.range),
 })
-
-export type TransactionSummaryTab = NonNullable<(typeof TransactionSummarySearchSchema.Type)["tab"]>
 
 const TraceDetailSearchSchema = Schema.Struct({
   projectId: Schema.optionalKey(ProjectIdParamSchema),
@@ -93,28 +113,27 @@ export const parseTracesSearch = createSearchParser(TracesSearchSchema)
 export const parseTransactionSummarySearch = createSearchParser(TransactionSummarySearchSchema)
 export const parseTraceDetailSearch = createSearchParser(TraceDetailSearchSchema)
 
-export type TraceWindowSearch = SearchPatch<
-  Pick<Schema.Struct.Type<typeof TraceBaseFields>, "range" | "start" | "end">
->
+export type PerformanceSearch = ReturnType<typeof parsePerformanceSearch>
+export type TracesSearch = ReturnType<typeof parseTracesSearch>
+export type TracesSearchPatch = SearchPatch<TracesSearch>
+export type TransactionSummarySearch = ReturnType<typeof parseTransactionSummarySearch>
 
-export type TraceWindowFiltersInput = SearchPatch<
-  Pick<
-    Schema.Struct.Type<typeof TraceBaseFields>,
-    "range" | "start" | "end" | "environment" | "release" | "op" | "pageEnd"
-  >
->
+export type TraceWindowFiltersInput = {
+  readonly range: TraceRange
+  readonly start?: number | undefined
+  readonly end?: number | undefined
+  readonly environment?: string | undefined
+  readonly release?: string | undefined
+  readonly op?: string | undefined
+  readonly pageEnd?: number | undefined
+}
 
 const traceWindow = (
-  search: TraceWindowSearch,
+  search: TraceWindowFiltersInput,
   now: Date = new Date(),
 ): { readonly start: number; readonly end: number } => {
   const end = Math.floor(dateToEpochSeconds(now))
-  const window = resolveRangeWindow(
-    search.range ?? DEFAULT_TRACE_RANGE,
-    search.start,
-    search.end,
-    now,
-  )
+  const window = resolveRangeWindow(search.range, search.start, search.end, now)
   if (window.start !== undefined && window.end !== undefined) {
     return { start: window.start, end: window.end }
   }
@@ -140,7 +159,7 @@ export const traceWindowDeps = (search: Omit<TraceWindowFiltersInput, "op">) => 
   end: search.end,
 })
 
-export const tracePagingDeps = (search: Pick<TracesSearchPatch, "direction" | "offset">) => ({
+export const tracePagingDeps = (search: Pick<PerformanceSearch, "direction" | "offset">) => ({
   direction: search.direction,
   offset: search.offset,
 })

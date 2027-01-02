@@ -1,49 +1,28 @@
 import { assert, describe } from "@effect/vitest"
-import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
-import { EventIdSchema, type EventId } from "@watchpost/events"
-import type { IssueAction } from "@watchpost/issues"
-import { ActionLog } from "@watchpost/issues/db"
+import {
+  AlertStore,
+  NotificationOutbox,
+  alertRules,
+  notificationOutbox,
+} from "@watchpost/alerts/db"
+import type { EventId } from "@watchpost/events"
+import { IssueActionSchema, type IssueAction } from "@watchpost/issues"
+import { ActionLog, issueActionLog } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
-import { makeDecoder, nowSeconds, waitUntil } from "@watchpost/testing/effect"
-import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
-import { sql } from "drizzle-orm"
-import { Effect, Layer, Option, References, Schema } from "effect"
+import { expectDefined, nowSeconds, waitUntil } from "@watchpost/testing/effect"
+import { eventId, issueId, projectId } from "@watchpost/testing/ids"
+import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
+import type { IssueId, ProjectId } from "@watchpost/wire"
+import { eq, sql } from "drizzle-orm"
+import { Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
 import { alertConsumer } from "../src/alerts/alert-consumer.ts"
 import { deliveryConsumer } from "../src/alerts/delivery-consumer.ts"
 import { smtpEmailSenderLayer } from "../src/alerts/email-sender.ts"
-import { workerStoresLayer } from "../src/layer.ts"
+import { workerTestLayer } from "./worker-fixtures.ts"
 
-const storageLayer = Layer.merge(
-  workerStoresLayer({ artifactsRetentionDays: 30 }),
-  Layer.succeed(References.MinimumLogLevel, "Error"),
-)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeIssueId = makeDecoder(IssueIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-
-const issueId = (index: number): IssueId =>
-  decodeIssueId(`019845e1-682f-4b02-a706-${index.toString(16).padStart(12, "0")}`)
-
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
-
-const encodeActionData = Schema.encodeEffect(
-  Schema.fromJsonString(
-    Schema.Struct({
-      issueId: Schema.String,
-      eventId: Schema.String,
-      timestamp: Schema.Finite,
-      resolvedAt: Schema.optionalKey(Schema.Finite),
-    }),
-  ),
-)
-
-const InsertedActionRowSchema = Schema.Struct({
-  id: Schema.FiniteFromString,
-})
+const encodeAction = Schema.encodeEffect(IssueActionSchema)
 
 const insertAction = Effect.fnUntraced(function* (input: {
   readonly projectId: ProjectId
@@ -52,28 +31,24 @@ const insertAction = Effect.fnUntraced(function* (input: {
     | Omit<Extract<IssueAction, { type: "issue_created" | "event_counted" }>, "environment">
     | Omit<Extract<IssueAction, { type: "issue_regressed" }>, "environment">
 }) {
-  const payload = yield* encodeActionData(
-    input.action.type === "issue_regressed"
-      ? {
-          issueId: input.action.issueId,
-          eventId: input.action.eventId,
-          timestamp: input.action.timestamp,
-          resolvedAt: input.action.resolvedAt,
-        }
-      : {
-          issueId: input.action.issueId,
-          eventId: input.action.eventId,
-          timestamp: input.action.timestamp,
-        },
-  ).pipe(Effect.orDie)
-  const [row] = yield* queryRows(
-    sql`INSERT INTO issue_action_log (project_id, issue_id, type, source, data, occurred_at)
-        VALUES (${input.projectId}, ${input.action.issueId}, ${input.action.type}, 'ingest', ${payload}::jsonb, ${toDate(input.occurredAtSec)})
-        RETURNING id::text AS id`,
-    InsertedActionRowSchema,
-  )
-  assert.isDefined(row)
-  return row.id
+  const db = yield* Db
+  const { type, ...data } = yield* encodeAction({
+    ...input.action,
+    environment: Option.none(),
+  }).pipe(Effect.orDie)
+  const [row] = yield* db
+    .insert(issueActionLog)
+    .values({
+      projectId: input.projectId,
+      issueId: input.action.issueId,
+      type,
+      source: "ingest",
+      data,
+      occurredAt: toDate(input.occurredAtSec),
+    })
+    .returning({ id: issueActionLog.id })
+    .pipe(Effect.orDie)
+  return expectDefined(row, "插入操作日志失败").id
 })
 
 const makeMockHttpClient = (responses: readonly (number | "transport_error")[]) => {
@@ -131,6 +106,13 @@ const seedDeliveryRuleAndHit = Effect.fnUntraced(function* (options: {
   return rule
 })
 
+const backdateOutbox = Effect.flatMap(Db, (db) =>
+  db
+    .update(notificationOutbox)
+    .set({ availableAt: sql`now() - interval '1 second'` })
+    .pipe(Effect.orDie),
+)
+
 const waitDeliveryByState = (
   pid: ProjectId,
   state: "pending" | "failed",
@@ -148,7 +130,7 @@ const waitDeliveryByState = (
 
 withTestPostgresLayer(
   "Worker alertConsumer 与 deliveryConsumer 集成不变量",
-  storageLayer,
+  workerTestLayer,
   (test) => {
     describe("alertConsumer 规则时间边界、滑动窗口阈值与节流", () => {
       test.effect(
@@ -194,7 +176,8 @@ withTestPostgresLayer(
 
             const ruleCreatedAtSec = nowSec - 30
             yield* db
-              .execute(sql`UPDATE alert_rules SET created_at = ${toDate(ruleCreatedAtSec)}`)
+              .update(alertRules)
+              .set({ createdAt: toDate(ruleCreatedAtSec) })
               .pipe(Effect.orDie)
 
             yield* insertAction({
@@ -305,7 +288,6 @@ withTestPostgresLayer(
         "传输异常与 429 退避重试，达 maxAttempts 遇 503 转终态 failed 并保留最后错误码",
         () =>
           Effect.gen(function* () {
-            const db = yield* Db
             const p1 = projectId("402")
             yield* seedDeliveryRuleAndHit({
               projectId: p1,
@@ -335,11 +317,7 @@ withTestPostgresLayer(
                 )
                 assert.deepStrictEqual(afterTransport.lastError, Option.some("transport_failure"))
 
-                yield* db
-                  .execute(
-                    sql`UPDATE notification_outbox SET available_at = now() - interval '1 second'`,
-                  )
-                  .pipe(Effect.orDie)
+                yield* backdateOutbox
 
                 const after429 = yield* waitDeliveryByState(
                   p1,
@@ -348,11 +326,7 @@ withTestPostgresLayer(
                 )
                 assert.deepStrictEqual(after429.lastError, Option.some("http_429"))
 
-                yield* db
-                  .execute(
-                    sql`UPDATE notification_outbox SET available_at = now() - interval '1 second'`,
-                  )
-                  .pipe(Effect.orDie)
+                yield* backdateOutbox
 
                 const exhausted = yield* waitDeliveryByState(p1, "failed")
                 assert.strictEqual(exhausted.attempts, 3)
@@ -379,11 +353,14 @@ withTestPostgresLayer(
             })
 
             yield* db
-              .execute(
-                sql`UPDATE notification_outbox
-                  SET attempts = 2, last_error = 'http_503', state = 'pending', available_at = now() - interval '1 second'
-                  WHERE rule_id = ${rule.id}::uuid`,
-              )
+              .update(notificationOutbox)
+              .set({
+                attempts: 2,
+                lastError: "http_503",
+                state: "pending",
+                availableAt: sql`now() - interval '1 second'`,
+              })
+              .where(eq(notificationOutbox.ruleId, rule.id))
               .pipe(Effect.orDie)
 
             const mock = makeMockHttpClient([200])

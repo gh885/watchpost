@@ -40,50 +40,77 @@ export function useActiveSection(): SectionId {
   })
 }
 
+export type NavRoute =
+  | "events"
+  | "releases"
+  | "performance"
+  | "traces"
+  | "monitors"
+  | "uptime"
+  | "dashboards"
+
+const NAV_ROUTE_PREFIXES = {
+  events: "/_app/_project/events/",
+  releases: "/_app/_project/events/releases/",
+  performance: "/_app/_project/performance/",
+  traces: "/_app/_project/traces/",
+  monitors: "/_app/_project/monitors/",
+  uptime: "/_app/_project/monitors/uptime/",
+} as const
+
+const isNavRouteActive = (routeId: string | undefined, route: NavRoute): boolean => {
+  if (routeId === undefined) return false
+  if (route === "dashboards") return routeId === "/_app/dashboards"
+  if (route === "events") {
+    return (
+      routeId.startsWith(NAV_ROUTE_PREFIXES.events) &&
+      !routeId.startsWith(NAV_ROUTE_PREFIXES.releases)
+    )
+  }
+  if (route === "monitors") {
+    return (
+      routeId.startsWith(NAV_ROUTE_PREFIXES.monitors) &&
+      !routeId.startsWith(NAV_ROUTE_PREFIXES.uptime)
+    )
+  }
+  return routeId.startsWith(NAV_ROUTE_PREFIXES[route])
+}
+
+export function useNavRoute(): (route: NavRoute) => boolean {
+  const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId })
+  return (route) => isNavRouteActive(routeId, route)
+}
+
 export function useActiveSettingsScope(): SettingsScope {
   return useMatches({
     select: (matches) => findStaticData(matches, (data) => data.settingsScope, "organization"),
   })
 }
 
-export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string => {
-  switch (section) {
-    case "issues":
-      return t("sections.issues")
-    case "events":
-      return t("sections.explore")
-    case "performance":
-      return t("sections.performance")
-    case "dashboards":
-      return t("sections.dashboards")
-    case "monitors":
-      return t("sections.monitors")
-    case "settings":
-      return t("sections.settings")
-    default:
-      return section satisfies never
-  }
+type NavLabel = (t: TFunction<"nav">) => string
+
+const sectionLabels: Readonly<Record<SectionId, NavLabel>> = {
+  issues: (t: TFunction<"nav">) => t("sections.issues"),
+  events: (t: TFunction<"nav">) => t("sections.explore"),
+  performance: (t: TFunction<"nav">) => t("sections.performance"),
+  dashboards: (t: TFunction<"nav">) => t("sections.dashboards"),
+  monitors: (t: TFunction<"nav">) => t("sections.monitors"),
+  settings: (t: TFunction<"nav">) => t("sections.settings"),
 }
 
-export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string => {
-  switch (view) {
-    case "feed":
-      return t("issues.feed")
-    case "errors":
-      return t("issues.errors")
-    case "metrics":
-      return t("issues.metrics")
-    case "warnings":
-      return t("issues.warnings")
-    case "feedback":
-      return t("issues.feedback")
-    case "autofix":
-      return t("issues.overview")
-    case "recent":
-      return t("issues.recent")
-    case "views":
-      return t("issues.views")
-    default:
-      return view satisfies never
-  }
+export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string =>
+  sectionLabels[section](t)
+
+const issueViewLabels: Readonly<Record<IssueFeedView, NavLabel>> = {
+  feed: (t: TFunction<"nav">) => t("issues.feed"),
+  errors: (t: TFunction<"nav">) => t("issues.errors"),
+  metrics: (t: TFunction<"nav">) => t("issues.metrics"),
+  warnings: (t: TFunction<"nav">) => t("issues.warnings"),
+  feedback: (t: TFunction<"nav">) => t("issues.feedback"),
+  autofix: (t: TFunction<"nav">) => t("issues.overview"),
+  recent: (t: TFunction<"nav">) => t("issues.recent"),
+  views: (t: TFunction<"nav">) => t("issues.views"),
 }
+
+export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string =>
+  issueViewLabels[view](t)

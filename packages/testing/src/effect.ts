@@ -43,6 +43,11 @@ export const expectSome = <A>(option: Option.Option<A>, message?: string): A => 
   return option.value
 }
 
+export const expectDefined = <A>(value: A | undefined, message?: string): A => {
+  if (value === undefined) assert.fail(message ?? "期望值已定义")
+  return value
+}
+
 export const collectCursorPages = <Item, Cursor, E = never, R = never>(
   fetchPage: (
     cursor: Option.Option<Cursor>,

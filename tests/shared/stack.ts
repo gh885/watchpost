@@ -1,29 +1,24 @@
-import { createServer } from "node:http"
-
-import { NodeHttpServer } from "@effect/platform-node"
 import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
-import { provisionIdentity, provisionToken, PasswordResetNotifier } from "@watchpost/identity/db"
+import { PasswordResetNotifier, provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import { IngestQueue, IngestItemQueue } from "@watchpost/inbox/db"
 import { ActionLog } from "@watchpost/issues/db"
 import { ConfigPatch, dsnOf } from "@watchpost/projects"
 import { configureProject, provisionProject } from "@watchpost/projects/db"
-import { makeDecoder } from "@watchpost/testing/effect"
-import { acquireLoopbackServer, tcpUrlOf } from "@watchpost/testing/http"
+import { acquireLoopbackHttpServer, acquireLoopbackServer, TestAuth } from "@watchpost/testing/http"
+import {
+  organizationId as decodeOrganizationId,
+  projectId as decodeProjectId,
+  slug,
+  teamId as decodeTeamId,
+} from "@watchpost/testing/ids"
 import type { TestPostgresServices } from "@watchpost/testing/postgres"
-import { OrganizationIdSchema, ProjectIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/wire"
 import { apiServerLayer, apiStoresLayer } from "api/layer"
-import { type Context, Effect, Layer, Option, Redacted, type Scope } from "effect"
-import { HttpServer } from "effect/http"
+import { Context, Effect, Layer, Option, Redacted, type Scope } from "effect"
 import { relayServerLayer } from "relay/layer"
 import { workerConsumersLayer } from "worker/layer"
 
 const AUTH_SECRET = Redacted.make("watchpost-cross-app-test-secret-0123456789abcdef")
 const TEST_PASSWORD = "WatchpostTestPassword!123"
-const SERVER_OPTIONS = { host: "127.0.0.1", port: 0, gracefulShutdownTimeout: "1 second" } as const
-const decodeSlug = makeDecoder(SlugSchema)
-const decodeProjectId = makeDecoder(ProjectIdSchema)
-const decodeOrgId = makeDecoder(OrganizationIdSchema)
-const decodeTeamId = makeDecoder(TeamIdSchema)
 
 export type WebhookRequest = {
   readonly method: string
@@ -100,53 +95,48 @@ const stackStoresLayer = (ingestUrl: string) =>
 export type AppStackContext =
   | TestPostgresServices
   | Layer.Success<ReturnType<typeof stackStoresLayer>>
+  | TestAuth
 
-const makeServer = () => NodeHttpServer.make(() => createServer(), SERVER_OPTIONS)
+const trustedOriginsOf = (apiUrl: string, consoleUrl: string | undefined): readonly string[] =>
+  consoleUrl === undefined ? [apiUrl] : [apiUrl, consoleUrl]
 
 export const acquireAppStack = Effect.fnUntraced(function* (options?: {
   readonly consoleUrl?: string
 }) {
   const postgresContext = yield* Effect.context<TestPostgresServices>()
-  const relayServer = yield* makeServer()
-  const apiServer = yield* makeServer()
+  const relay = yield* acquireLoopbackHttpServer
   const webhook = yield* acquireWebhookController
-  const relayUrl = tcpUrlOf(relayServer.address)
-  const apiUrl = tcpUrlOf(apiServer.address)
-  const trustedOrigins = options?.consoleUrl !== undefined ? [apiUrl, options.consoleUrl] : [apiUrl]
-
-  const storesContext = yield* Layer.build(
-    stackStoresLayer(relayUrl).pipe(Layer.provideMerge(Layer.succeedContext(postgresContext))),
+  const stores = yield* Layer.build(
+    stackStoresLayer(relay.baseUrl).pipe(Layer.provideMerge(Layer.succeedContext(postgresContext))),
   )
-  const sharedLayer = Layer.succeedContext(storesContext)
-  const mountServer = <R, E>(
-    server: HttpServer.HttpServer["Service"],
-    serverLayer: Layer.Layer<never, E, R>,
-  ) =>
-    Layer.build(
-      serverLayer.pipe(
-        Layer.provide([
-          Layer.succeed(HttpServer.HttpServer, server),
-          NodeHttpServer.layerHttpServices,
-          sharedLayer,
-        ]),
-      ),
-    )
+  const shared = Layer.succeedContext(stores)
+  yield* relay.serve(
+    relayServerLayer({ maxBodyBytes: BigInt(1024 * 1024) }).pipe(Layer.provide(shared)),
+  )
 
-  yield* mountServer(relayServer, relayServerLayer({ maxBodyBytes: BigInt(1024 * 1024) }))
-  yield* mountServer(
-    apiServer,
+  const api = yield* acquireLoopbackHttpServer
+  const trustedOrigins = trustedOriginsOf(api.baseUrl, options?.consoleUrl)
+  yield* api.serve(
     apiServerLayer({
       authSecret: AUTH_SECRET,
-      authBaseUrl: apiUrl,
-      authConsoleUrl: options?.consoleUrl ?? apiUrl,
+      authBaseUrl: api.baseUrl,
+      authConsoleUrl: options?.consoleUrl ?? api.baseUrl,
       authTrustedOrigins: trustedOrigins,
       pageSize: 25,
       eventRetentionDays: 30,
       allowPrivateWebhookTargets: true,
-    }),
+    }).pipe(Layer.provide(shared)),
   )
+  const auth = TestAuth.of({ secret: AUTH_SECRET, baseUrl: api.baseUrl, trustedOrigins })
 
-  return { relayUrl, apiUrl, webhook, trustedOrigins, context: storesContext }
+  return {
+    relayUrl: relay.baseUrl,
+    apiUrl: api.baseUrl,
+    webhook,
+    auth,
+    trustedOrigins,
+    context: Context.add(stores, TestAuth, auth),
+  }
 })
 
 export type AppStack = Effect.Success<ReturnType<typeof acquireAppStack>>
@@ -173,30 +163,29 @@ export const provisionBaseTenant = (
   options?: ProvisionTenantOptions,
 ) =>
   Effect.gen(function* () {
-    const organizationSlug = decodeSlug(options?.organizationSlug ?? "acme")
-    const projectSlug = decodeSlug(options?.projectSlug ?? "web")
+    const organizationSlug = slug(options?.organizationSlug ?? "acme")
+    const projectSlug = slug(options?.projectSlug ?? "web")
     const projectId = decodeProjectId(options?.projectId ?? "101")
     const email = `owner@${organizationSlug}.test`
 
     const identity = yield* provisionIdentity({
       email,
       organization: organizationSlug,
-      team: decodeSlug("core"),
+      team: slug("core"),
       password: Option.some(TEST_PASSWORD),
       secret: AUTH_SECRET,
       baseUrl: stack.apiUrl,
       trustedOrigins: stack.trustedOrigins,
-    })
-    const organizationId = decodeOrgId(identity.organizationId)
+    }).pipe(Effect.orDie)
+    const organizationId = decodeOrganizationId(identity.organizationId)
     const teamId = decodeTeamId(identity.teamId)
-    const projectRoot = Option.fromUndefinedOr(options?.projectRoot)
     const project = yield* provisionProject({
       projectId,
       organizationId,
       slug: projectSlug,
       teamIds: [teamId],
       platform: Option.none(),
-      projectRoot,
+      projectRoot: Option.fromUndefinedOr(options?.projectRoot),
     })
 
     if (options?.eventQuotaPerHour !== undefined) {
@@ -215,7 +204,7 @@ export const provisionBaseTenant = (
       scopes: [...AUTH_SCOPE_VALUES],
       projectIds: [projectId],
       expiresInDays: Option.none(),
-    })
+    }).pipe(Effect.orDie)
 
     return {
       email,

@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { createSearchParser } from "#/shared/router/search.ts"
 import { filteredStringSchema, localizedStandardSchema } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -31,13 +32,15 @@ type ResetPasswordView =
 
 export const Route = createFileRoute("/_auth/reset-password")({
   validateSearch: parseResetPasswordSearch,
+  remountDeps: ({ search }) => search.token,
+  head: pageHead("app:auth.resetTitle"),
   component: ResetPasswordPage,
 })
 
 function ResetPasswordPage() {
   const search = Route.useSearch()
   const token = search.token ?? ""
-  return <ResetPasswordContent key={token} token={token} />
+  return <ResetPasswordContent token={token} />
 }
 
 function ResetPasswordContent({ token }: { readonly token: string }) {

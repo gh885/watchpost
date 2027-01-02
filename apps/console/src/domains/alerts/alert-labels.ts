@@ -7,12 +7,13 @@ import {
   MAX_ENVIRONMENT_LENGTH,
   type AlertAction,
   type AlertCondition,
-  type CreateAlertRuleArgs,
   type DeliveryState,
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 import { isAlertRuleFieldErrorKey, type AlertRuleFieldErrorKey } from "./validation.ts"
+
+type SettingsLabel = (t: TFunction<"settings">) => string
 
 export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
   Record<DeliveryState, "default" | "destructive" | "outline">
@@ -23,53 +24,38 @@ export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
   failed: "destructive",
 }
 
-function alertRuleErrorLabel(
-  t: TFunction<"settings">,
-  key: AlertRuleFieldErrorKey | undefined,
-): string | undefined {
-  switch (key) {
-    case undefined:
-      return undefined
-    case "nameRequired":
-      return t("alerts.dialog.nameRequired")
-    case "nameTooLong":
-      return t("alerts.dialog.nameTooLong", { max: MAX_ALERT_RULE_NAME_LENGTH })
-    case "environmentTooLong":
-      return t("alerts.dialog.environmentTooLong", { max: MAX_ENVIRONMENT_LENGTH })
-    case "environmentInvalid":
-      return t("alerts.dialog.environmentInvalid")
-    case "nonNegativeInteger":
-      return t("alerts.dialog.nonNegativeInteger")
-    case "positiveInteger":
-      return t("alerts.dialog.positiveInteger")
-    case "throttleRange":
-      return t("alerts.dialog.throttleRange", { max: MAX_ALERT_THROTTLE_SECONDS })
-    case "webhookInvalid":
-      return t("alerts.dialog.webhookInvalid")
-    case "emailInvalid":
-      return t("alerts.dialog.emailInvalid")
-    case "tooManyActions":
-      return t("alerts.dialog.tooManyActions", { max: MAX_ALERT_ACTIONS })
-    default:
-      return key satisfies never
-  }
+const alertRuleErrorLabels: Readonly<Record<AlertRuleFieldErrorKey, SettingsLabel>> = {
+  nameRequired: (t: TFunction<"settings">) => t("alerts.dialog.nameRequired"),
+  nameTooLong: (t: TFunction<"settings">) =>
+    t("alerts.dialog.nameTooLong", { max: MAX_ALERT_RULE_NAME_LENGTH }),
+  environmentTooLong: (t: TFunction<"settings">) =>
+    t("alerts.dialog.environmentTooLong", { max: MAX_ENVIRONMENT_LENGTH }),
+  environmentInvalid: (t: TFunction<"settings">) => t("alerts.dialog.environmentInvalid"),
+  nonNegativeInteger: (t: TFunction<"settings">) => t("alerts.dialog.nonNegativeInteger"),
+  positiveInteger: (t: TFunction<"settings">) => t("alerts.dialog.positiveInteger"),
+  throttleRange: (t: TFunction<"settings">) =>
+    t("alerts.dialog.throttleRange", { max: MAX_ALERT_THROTTLE_SECONDS }),
+  webhookInvalid: (t: TFunction<"settings">) => t("alerts.dialog.webhookInvalid"),
+  emailInvalid: (t: TFunction<"settings">) => t("alerts.dialog.emailInvalid"),
+  tooManyActions: (t: TFunction<"settings">) =>
+    t("alerts.dialog.tooManyActions", { max: MAX_ALERT_ACTIONS }),
 }
 
-export const alertRuleError = (t: TFunction<"settings">) => (key: string) =>
-  alertRuleErrorLabel(t, isAlertRuleFieldErrorKey(key) ? key : undefined)
+export const alertRuleError = (t: TFunction<"settings">) => (key: string) => {
+  const error = isAlertRuleFieldErrorKey(key) ? key : undefined
+  return error === undefined ? undefined : alertRuleErrorLabels[error](t)
+}
+
+const alertActionChannelLabels: Readonly<Record<AlertAction["type"], SettingsLabel>> = {
+  webhook: (t: TFunction<"settings">) => t("alerts.delivery.channelWebhook"),
+  email: (t: TFunction<"settings">) => t("alerts.delivery.channelEmail"),
+}
 
 export function alertActionChannelLabel(
   t: TFunction<"settings">,
   type: AlertAction["type"],
 ): string {
-  switch (type) {
-    case "webhook":
-      return t("alerts.delivery.channelWebhook")
-    case "email":
-      return t("alerts.delivery.channelEmail")
-    default:
-      return type satisfies never
-  }
+  return alertActionChannelLabels[type](t)
 }
 
 export function alertActionTargetText(target: AlertAction): string {
@@ -96,29 +82,13 @@ export function alertActionsSummary(
   return parts.join(" · ")
 }
 
-function alertConditionLabel(
-  t: TFunction<"settings">,
-  type: CreateAlertRuleArgs["payload"]["condition"]["type"],
-): string {
-  switch (type) {
-    case "new_issue":
-      return t("alerts.condition.newIssue")
-    case "regression":
-      return t("alerts.condition.regression")
-    case "event_frequency":
-      return t("alerts.condition.frequency")
-    default:
-      return type satisfies never
-  }
-}
-
 export const alertConditionSummary = (
   t: TFunction<"settings">,
   condition: AlertCondition,
 ): string =>
   AlertConditionSchema.match(condition, {
-    new_issue: () => alertConditionLabel(t, "new_issue"),
-    regression: () => alertConditionLabel(t, "regression"),
+    new_issue: () => t("alerts.condition.newIssue"),
+    regression: () => t("alerts.condition.regression"),
     event_frequency: ({ threshold, window_seconds }) =>
       t("alerts.condition.frequencySummary", {
         count: threshold,
@@ -126,54 +96,41 @@ export const alertConditionSummary = (
       }),
   })
 
+const throttleDurationLabels: Readonly<Partial<Record<number, SettingsLabel>>> = {
+  0: (t: TFunction<"settings">) => t("alerts.throttle.none"),
+  300: (t: TFunction<"settings">) => t("alerts.throttle.5m"),
+  1800: (t: TFunction<"settings">) => t("alerts.throttle.30m"),
+  3600: (t: TFunction<"settings">) => t("alerts.throttle.1h"),
+  86400: (t: TFunction<"settings">) => t("alerts.throttle.1d"),
+}
+
+const windowDurationLabels: Readonly<Partial<Record<number, SettingsLabel>>> = {
+  300: (t: TFunction<"settings">) => t("alerts.window.5m"),
+  900: (t: TFunction<"settings">) => t("alerts.window.15m"),
+  3600: (t: TFunction<"settings">) => t("alerts.window.1h"),
+  21600: (t: TFunction<"settings">) => t("alerts.window.6h"),
+  86400: (t: TFunction<"settings">) => t("alerts.window.1d"),
+}
+
 export function alertDurationLabel(
   t: TFunction<"settings">,
   kind: "throttle" | "window",
   seconds: number,
 ): string {
-  if (kind === "throttle") {
-    switch (seconds) {
-      case 0:
-        return t("alerts.throttle.none")
-      case 300:
-        return t("alerts.throttle.5m")
-      case 1800:
-        return t("alerts.throttle.30m")
-      case 3600:
-        return t("alerts.throttle.1h")
-      case 86400:
-        return t("alerts.throttle.1d")
-      default:
-        return t("alerts.throttle.seconds", { count: seconds })
-    }
-  }
-  switch (seconds) {
-    case 300:
-      return t("alerts.window.5m")
-    case 900:
-      return t("alerts.window.15m")
-    case 3600:
-      return t("alerts.window.1h")
-    case 21600:
-      return t("alerts.window.6h")
-    case 86400:
-      return t("alerts.window.1d")
-    default:
-      return t("alerts.window.seconds", { count: seconds })
-  }
+  const label = (kind === "throttle" ? throttleDurationLabels : windowDurationLabels)[seconds]
+  if (label !== undefined) return label(t)
+  return kind === "throttle"
+    ? t("alerts.throttle.seconds", { count: seconds })
+    : t("alerts.window.seconds", { count: seconds })
+}
+
+const deliveryStateLabels: Readonly<Record<DeliveryState, SettingsLabel>> = {
+  pending: (t: TFunction<"settings">) => t("alerts.delivery.state.pending"),
+  processing: (t: TFunction<"settings">) => t("alerts.delivery.state.processing"),
+  delivered: (t: TFunction<"settings">) => t("alerts.delivery.state.delivered"),
+  failed: (t: TFunction<"settings">) => t("alerts.delivery.state.failed"),
 }
 
 export function alertDeliveryStateLabel(t: TFunction<"settings">, state: DeliveryState): string {
-  switch (state) {
-    case "pending":
-      return t("alerts.delivery.state.pending")
-    case "processing":
-      return t("alerts.delivery.state.processing")
-    case "delivered":
-      return t("alerts.delivery.state.delivered")
-    case "failed":
-      return t("alerts.delivery.state.failed")
-    default:
-      return state satisfies never
-  }
+  return deliveryStateLabels[state](t)
 }

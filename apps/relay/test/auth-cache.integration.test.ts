@@ -1,21 +1,16 @@
 import { assert } from "@effect/vitest"
 import { Db } from "@watchpost/postgres"
 import { ConfigPatch } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/db"
+import { ProjectStore, projectKeys, projects } from "@watchpost/projects/db"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
-import { makeDecoder } from "@watchpost/testing/effect"
+import { organizationId, projectId as project } from "@watchpost/testing/ids"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
-import { sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 
 import { cachedProjectAuthLayer } from "../src/auth-cache.ts"
 
-const decodeProjectId = makeDecoder(ProjectIdSchema)
-const project = (raw: string): ProjectId => decodeProjectId(raw)
-
-const ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001"
+const ORGANIZATION_ID = organizationId("00000000-0000-4000-8000-000000000001")
 const AUTH_CACHE_TTL_SECONDS = 5
 
 const authCacheLayer = cachedProjectAuthLayer(AUTH_CACHE_TTL_SECONDS).pipe(
@@ -34,15 +29,17 @@ withTestPostgresLayer(
         const p1 = project("101")
         const p2 = project("102")
 
+        const insertKey = (projectId: typeof p1, publicKey: string) =>
+          db.insert(projectKeys).values({ projectId, publicKey }).pipe(Effect.orDie)
+
         yield* db
-          .execute(
-            sql`INSERT INTO projects (id, organization_id, slug)
-                VALUES ('101', ${ORGANIZATION_ID}::uuid, 'web'), ('102', ${ORGANIZATION_ID}::uuid, 'mobile')`,
-          )
+          .insert(projects)
+          .values([
+            { id: p1, organizationId: ORGANIZATION_ID, slug: "web" },
+            { id: p2, organizationId: ORGANIZATION_ID, slug: "mobile" },
+          ])
           .pipe(Effect.orDie)
-        yield* db
-          .execute(sql`INSERT INTO project_keys (project_id, public_key) VALUES ('101', 'key-a')`)
-          .pipe(Effect.orDie)
+        yield* insertKey(p1, "key-a")
 
         const first = yield* store.authorize(p1, "key-a")
         assert.strictEqual(first.revision, 1)
@@ -69,9 +66,7 @@ withTestPostgresLayer(
 
         const missing = yield* Effect.flip(store.authorize(p1, "key-b"))
         assert.strictEqual(missing._tag, "DeniedError")
-        yield* db
-          .execute(sql`INSERT INTO project_keys (project_id, public_key) VALUES ('101', 'key-b')`)
-          .pipe(Effect.orDie)
+        yield* insertKey(p1, "key-b")
         const recovered = yield* store.authorize(p1, "key-b")
         assert.strictEqual(recovered.revision, 2, "失败结果不缓存，新 key 立即可用")
       }),

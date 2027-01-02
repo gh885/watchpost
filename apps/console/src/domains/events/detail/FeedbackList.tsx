@@ -17,11 +17,11 @@ import {
 } from "#/domains/events/queries.ts"
 import { formatBytes, formatTime } from "#/shared/format.ts"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader } from "@/components/ui/card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { VirtualList } from "@/components/virtual/virtual-list.tsx"
 
 const FEEDBACK_CARD_ESTIMATE = 180
@@ -229,14 +229,7 @@ export function FeedbackList({
   const [deleting, setDeleting] = useState<UserFeedback | undefined>(undefined)
 
   if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("feedback.empty")}</EmptyTitle>
-          <EmptyDescription>{t("feedback.emptyDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
+    return <EmptyState title={t("feedback.empty")} description={t("feedback.emptyDescription")} />
   }
 
   return (

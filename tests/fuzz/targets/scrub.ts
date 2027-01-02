@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from "node:util"
 
-import { EventIdSchema, normalize, type Event, type RawEvent } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/wire"
-import { Option, Schema } from "effect"
+import { normalize, type Event, type ProjectEvent, type RawEvent } from "@watchpost/events"
+import { makeProjectEvent } from "@watchpost/testing/events"
+import { decodeEventId, projectId } from "@watchpost/testing/ids"
+import { Option } from "effect"
 
 import type { FuzzTarget } from "../engine/target.ts"
 
@@ -10,17 +11,20 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder("utf-8", { fatal: false })
 const encode = (value: string): Uint8Array => encoder.encode(value)
 
-const PROJECT_ID = Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)("proj-fuzz"))
-const EVENT_ID = Option.getOrThrow(
-  Schema.decodeOption(EventIdSchema)("0123456789abcdef0123456789abcdef"),
-)
+const PROJECT_ID = projectId("proj-fuzz")
+const EVENT_ID = decodeEventId("0123456789abcdef0123456789abcdef")
 
-const BASE_EVENT: Event = {
-  type: "error",
-  event_id: EVENT_ID,
+const BASE_EVENT: Event = makeProjectEvent({
+  projectId: PROJECT_ID,
+  eventId: EVENT_ID,
   timestamp: 1_700_000_000,
-  level: "error",
-}
+}).event
+
+const withRaw = (raw: RawEvent): ProjectEvent => ({
+  project_id: PROJECT_ID,
+  event: BASE_EVENT,
+  raw,
+})
 
 const makeDeepJson = (depth: number): string =>
   `${'{"a":'.repeat(depth)}"Bearer secret"${"}".repeat(depth)}`
@@ -111,7 +115,7 @@ const runScrub = (input: Uint8Array): void => {
     tags: [["custom", text]],
   }
 
-  const first = normalize({ project_id: PROJECT_ID, event: BASE_EVENT, raw: rawFromText }, options)
+  const first = normalize(withRaw(rawFromText), options)
   const second = normalize(first, options)
   if (!isDeepStrictEqual(first.raw, second.raw)) {
     throw new Error("脱敏归一化不满足幂等性")
@@ -120,7 +124,7 @@ const runScrub = (input: Uint8Array): void => {
   try {
     const parsed: unknown = JSON.parse(text)
     if (isPlainRecord(parsed)) {
-      normalize({ project_id: PROJECT_ID, event: BASE_EVENT, raw: parsed }, options)
+      normalize(withRaw(parsed), options)
     }
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
@@ -128,7 +132,7 @@ const runScrub = (input: Uint8Array): void => {
 
   if (input.byteLength >= 2 && (input[0] ?? 0) >= 240) {
     const deep = buildNestedTree(input)
-    normalize({ project_id: PROJECT_ID, event: BASE_EVENT, raw: deep }, options)
+    normalize(withRaw(deep), options)
   }
 }
 

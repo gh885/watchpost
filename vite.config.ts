@@ -107,6 +107,26 @@ const postgresConnectionImportRestriction = {
   message: "仅 @watchpost/postgres 创建数据库连接。",
 }
 
+const baseImportPatterns = [
+  effectImportRestriction,
+  grabBagImportRestriction,
+  postgresConnectionImportRestriction,
+]
+
+const baseImportRestriction = {
+  paths: [configImportRestriction],
+  patterns: baseImportPatterns,
+}
+
+const testCacheInput = (...excludes: readonly string[]) => [
+  { auto: true },
+  "!.fallow/**",
+  "!.vitest/**",
+  "!test-results/**",
+  "!coverage/**",
+  ...excludes,
+]
+
 const iconImportRestriction = {
   name: "@sentry/icons",
   message: "图标从 @sentry/icons 显式子路径导入。",
@@ -287,17 +307,7 @@ export default defineConfig({
         "error",
         { prefer: "type-imports", fixStyle: "inline-type-imports" },
       ],
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [configImportRestriction],
-          patterns: [
-            effectImportRestriction,
-            grabBagImportRestriction,
-            postgresConnectionImportRestriction,
-          ],
-        },
-      ],
+      "no-restricted-imports": ["error", baseImportRestriction],
       "typescript/consistent-type-exports": "error",
       "typescript/array-type": "error",
       "typescript/prefer-readonly": "error",
@@ -455,17 +465,13 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              patterns: [
-                effectImportRestriction,
-                grabBagImportRestriction,
-                postgresConnectionImportRestriction,
-              ],
+              patterns: baseImportPatterns,
             },
           ],
         },
       },
       {
-        files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
+        files: ["packages/testing/src/**", "packages/*/test/**", "apps/*/test/**", "tests/**"],
         rules: {
           "effecttsgo/global-date-in-effect": "off",
           "effecttsgo/global-json-in-effect": "off",
@@ -561,11 +567,7 @@ export default defineConfig({
             "error",
             {
               paths: [{ name: "node:fs", message: "运行时代码使用 FileSystem 服务。" }, "fs"],
-              patterns: [
-                effectImportRestriction,
-                grabBagImportRestriction,
-                postgresConnectionImportRestriction,
-              ],
+              patterns: baseImportPatterns,
             },
           ],
         },
@@ -583,11 +585,7 @@ export default defineConfig({
             "error",
             {
               paths: [configImportRestriction],
-              patterns: [
-                effectImportRestriction,
-                grabBagImportRestriction,
-                purePackageImportRestriction,
-              ],
+              patterns: [...baseImportPatterns, purePackageImportRestriction],
             },
           ],
         },
@@ -612,9 +610,7 @@ export default defineConfig({
             {
               paths: [configImportRestriction],
               patterns: [
-                effectImportRestriction,
-                grabBagImportRestriction,
-                postgresConnectionImportRestriction,
+                ...baseImportPatterns,
                 {
                   group: ["drizzle-orm", "drizzle-orm/*", "effect/sql", "effect/sql/*"],
                   message: "ops 入口不写 SQL，领域操作归领域包。",
@@ -763,19 +759,14 @@ export default defineConfig({
         command: `vp test --project unit${changedTestArgs}`,
         cache: {
           env: ["WATCHPOST_TEST_BASE"],
-          input: [
-            { auto: true },
-            "!.fallow/**",
-            "!.vitest/**",
-            "!test-results/**",
-            "!coverage/**",
+          input: testCacheInput(
             "!tests/e2e/**",
             "!tests/integration/**",
             "!tests/fuzz/**",
             "!docs/**",
             "!specs/**",
             "!apps/console/test/**/*.browser.test.tsx",
-          ],
+          ),
           output: [],
         },
       },
@@ -783,30 +774,20 @@ export default defineConfig({
         command: `vp test --project integration --maxWorkers 6${changedTestArgs}`,
         cache: {
           env: ["TEST_DATABASE_URL", "WATCHPOST_TEST_BASE"],
-          input: [
-            { auto: true },
-            "!.fallow/**",
-            "!.vitest/**",
-            "!test-results/**",
-            "!coverage/**",
+          input: testCacheInput(
             "!tests/e2e/**",
             "!tests/fuzz/**",
             "!docs/**",
             "!specs/**",
             "!apps/console/**",
-          ],
+          ),
           output: [],
         },
       },
       "test:browser": {
         command: "vp test --project browser",
         cache: {
-          input: [
-            { auto: true },
-            "!.fallow/**",
-            "!.vitest/**",
-            "!test-results/**",
-            "!coverage/**",
+          input: testCacheInput(
             "!tests/**",
             "!docs/**",
             "!specs/**",
@@ -816,7 +797,7 @@ export default defineConfig({
             "!apps/worker/**",
             "!apps/ops/**",
             "!tools/demo/**",
-          ],
+          ),
           output: [],
         },
       },
@@ -824,18 +805,14 @@ export default defineConfig({
         command: "playwright test",
         cache: {
           env: ["TEST_DATABASE_URL"],
-          input: [
-            { auto: true },
-            "!.fallow/**",
-            "!.vitest/**",
-            "!test-results/**",
+          input: testCacheInput(
             "!playwright-report/**",
             "!node_modules/.cache/watchpost-e2e-console/**",
             "!tests/integration/**",
             "!tests/fuzz/**",
             "!docs/**",
             "!specs/**",
-          ],
+          ),
           output: [],
         },
       },

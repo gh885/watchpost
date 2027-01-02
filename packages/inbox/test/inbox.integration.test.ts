@@ -1,10 +1,12 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events"
+import type { EventId } from "@watchpost/events"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import { Db, toDate } from "@watchpost/postgres"
-import { decodeJson, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { decodeJson, expectDefined, expectSome } from "@watchpost/testing/effect"
+import { makeProjectEvent } from "@watchpost/testing/events"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import type { ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
@@ -20,10 +22,6 @@ import type { EventPayload } from "../src/queue/model.ts"
 
 const combinedLayer = Layer.mergeAll(IngestQueue.layer, IngestItemQueue.layer, OutcomeStore.layer)
 
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
-
 const makePayload = (options: {
   readonly projectId?: ProjectId
   readonly eventId: EventId
@@ -31,28 +29,18 @@ const makePayload = (options: {
   readonly receivedAt?: number
   readonly message?: string
   readonly configRevision?: number
-}): EventPayload => {
-  const pid = options.projectId ?? projectId("101")
-  const baseEvent = {
-    type: "error" as const,
-    event_id: options.eventId,
+}): EventPayload => ({
+  version: 1,
+  event: makeProjectEvent({
+    projectId: options.projectId ?? projectId("101"),
+    eventId: options.eventId,
     timestamp: options.timestamp ?? 1_700_000_100,
-    level: "error" as const,
-    message: { formatted: options.message ?? "boom" },
-  }
-  const event: ProjectEvent = {
-    project_id: pid,
-    event: baseEvent,
-    raw: baseEvent,
-  }
-  return {
-    version: 1,
-    event,
-    receivedAt: options.receivedAt ?? 1_700_000_200,
-    projectRoot: Option.none(),
-    configRevision: options.configRevision ?? 1,
-  }
-}
+    message: options.message ?? "boom",
+  }),
+  receivedAt: options.receivedAt ?? 1_700_000_200,
+  projectRoot: Option.none(),
+  configRevision: options.configRevision ?? 1,
+})
 
 const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
   const queue = yield* IngestQueue
@@ -102,10 +90,12 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         assert.isTrue(Option.isNone(yield* claimOnce(60)))
 
         const claimed = [first, second]
-        const p1Delivery = claimed.find((item) => item.payload.event.project_id === p1)
-        const p2Delivery = claimed.find((item) => item.payload.event.project_id === p2)
-        assert.isDefined(p1Delivery)
-        assert.isDefined(p2Delivery)
+        const p1Delivery = expectDefined(
+          claimed.find((item) => item.payload.event.project_id === p1),
+        )
+        const p2Delivery = expectDefined(
+          claimed.find((item) => item.payload.event.project_id === p2),
+        )
         assert.strictEqual(p1Delivery.payload.receivedAt, 1_700_000_100)
         assert.strictEqual(p1Delivery.payload.configRevision, 1)
         assert.strictEqual(p1Delivery.payload.event.event.message?.formatted, "首次报文")
@@ -217,12 +207,12 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         assert.isTrue(yield* queue.exhaust("error", second))
 
-        const [row] = yield* db
+        const [rawRow] = yield* db
           .select()
           .from(errorInbox)
           .where(eq(errorInbox.id, second.id))
           .pipe(Effect.orDie)
-        assert.isDefined(row)
+        const row = expectDefined(rawRow)
         assert.strictEqual(row.state, "failed")
         assert.isNull(row.leaseToken)
         assert.isNull(row.leaseUntil)
@@ -255,12 +245,12 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         const claimed = expectSome(yield* claimOnce(60))
         assert.strictEqual(claimed.payload.event.event.event_id, validEventId)
 
-        const [corruptRow] = yield* db
+        const [rawCorruptRow] = yield* db
           .select()
           .from(errorInbox)
           .where(eq(errorInbox.eventId, corruptEventId))
           .pipe(Effect.orDie)
-        assert.isDefined(corruptRow)
+        const corruptRow = expectDefined(rawCorruptRow)
         assert.strictEqual(corruptRow.state, "failed")
         assert.isNull(corruptRow.leaseToken)
         assert.isNotNull(corruptRow.lastError)

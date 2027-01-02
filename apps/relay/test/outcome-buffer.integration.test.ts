@@ -1,16 +1,13 @@
 import { assert } from "@effect/vitest"
 import { UnavailableError } from "@watchpost/failure"
 import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
-import { type Db } from "@watchpost/postgres"
-import { makeDecoder, waitUntil } from "@watchpost/testing/effect"
+import type { Db } from "@watchpost/postgres"
+import { waitUntil } from "@watchpost/testing/effect"
+import { projectId as project } from "@watchpost/testing/ids"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, Option, Ref } from "effect"
 
 import { bufferedOutcomeStoreLayer } from "../src/outcome-buffer.ts"
-
-const decodeProjectId = makeDecoder(ProjectIdSchema)
-const project = (raw: string): ProjectId => decodeProjectId(raw)
 
 const FLUSH_THRESHOLD_BUCKETS = 200
 const MINUTE_SECONDS = 60
@@ -29,8 +26,21 @@ const readBaseStore = <A, E>(
     ),
   )
 
-const bufferedLayer = (flushMilliseconds: number) =>
-  bufferedOutcomeStoreLayer(flushMilliseconds).pipe(Layer.provide(OutcomeStore.layer))
+const withBufferedStore = <A, E>(
+  flushMilliseconds: number,
+  use: (store: OutcomeStore["Service"]) => Effect.Effect<A, E, Db>,
+  base: Layer.Layer<OutcomeStore> = OutcomeStore.layer,
+) =>
+  Effect.scoped(
+    Effect.flatMap(
+      Layer.build(bufferedOutcomeStoreLayer(flushMilliseconds).pipe(Layer.provide(base))),
+      (ctx) =>
+        Effect.gen(function* () {
+          const store = yield* OutcomeStore
+          return yield* use(store)
+        }).pipe(Effect.provide(ctx)),
+    ),
+  )
 
 withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) => {
   test.effect(
@@ -49,67 +59,47 @@ withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) =
           quantity: 3,
         }
 
-        yield* Effect.scoped(
+        yield* withBufferedStore(60_000, (store) =>
           Effect.gen(function* () {
-            const ctx = yield* Layer.build(bufferedLayer(60_000))
-            yield* Effect.gen(function* () {
-              const store = yield* OutcomeStore
-              yield* store.record(p1, base, [
-                { category: "error", outcome: "accepted", reason: Option.none(), quantity: 2 },
-                {
-                  category: "transaction",
-                  outcome: "accepted",
-                  reason: Option.none(),
-                  quantity: 1,
-                },
-                {
-                  category: "error",
-                  outcome: "filtered",
-                  reason: Option.some("noise"),
-                  quantity: 5,
-                },
-              ])
-              yield* store.recordDeltas([delta])
-              yield* store.record(p1, base + MINUTE_SECONDS, [
-                { category: "error", outcome: "accepted", reason: Option.none(), quantity: 4 },
-              ])
-              yield* store.record(p2, base, [
-                { category: "error", outcome: "accepted", reason: Option.none(), quantity: 7 },
-              ])
+            yield* store.record(p1, base, [
+              { category: "error", outcome: "accepted", reason: Option.none(), quantity: 2 },
+              { category: "transaction", outcome: "accepted", reason: Option.none(), quantity: 1 },
+              { category: "error", outcome: "filtered", reason: Option.some("noise"), quantity: 5 },
+            ])
+            yield* store.recordDeltas([delta])
+            yield* store.record(p1, base + MINUTE_SECONDS, [
+              { category: "error", outcome: "accepted", reason: Option.none(), quantity: 4 },
+            ])
+            yield* store.record(p2, base, [
+              { category: "error", outcome: "accepted", reason: Option.none(), quantity: 7 },
+            ])
 
-              assert.strictEqual(
-                yield* store.acceptedCount(p1, base, base + HOUR_SECONDS, Option.none()),
-                10,
-              )
-              assert.strictEqual(
-                yield* store.acceptedCount(p1, base, base + HOUR_SECONDS, Option.some("error")),
-                9,
-              )
-              assert.strictEqual(
-                yield* store.acceptedCount(
-                  p1,
-                  base,
-                  base + HOUR_SECONDS,
-                  Option.some("transaction"),
-                ),
-                1,
-              )
-              assert.strictEqual(
-                yield* store.acceptedCount(p1, base, base + MINUTE_SECONDS, Option.none()),
-                6,
-              )
-              assert.strictEqual(
-                yield* store.acceptedCount(p2, base, base + HOUR_SECONDS, Option.none()),
-                7,
-              )
-              assert.strictEqual(
-                yield* readBaseStore((baseStore) =>
-                  baseStore.acceptedCount(p1, base, base + HOUR_SECONDS, Option.none()),
-                ),
-                0,
-                "刷盘前基础存储不应可见内存增量",
-              )
-            }).pipe(Effect.provide(ctx))
+            assert.strictEqual(
+              yield* store.acceptedCount(p1, base, base + HOUR_SECONDS, Option.none()),
+              10,
+            )
+            assert.strictEqual(
+              yield* store.acceptedCount(p1, base, base + HOUR_SECONDS, Option.some("error")),
+              9,
+            )
+            assert.strictEqual(
+              yield* store.acceptedCount(p1, base, base + HOUR_SECONDS, Option.some("transaction")),
+              1,
+            )
+            assert.strictEqual(
+              yield* store.acceptedCount(p1, base, base + MINUTE_SECONDS, Option.none()),
+              6,
+            )
+            assert.strictEqual(
+              yield* store.acceptedCount(p2, base, base + HOUR_SECONDS, Option.none()),
+              7,
+            )
+            assert.strictEqual(
+              yield* readBaseStore((baseStore) =>
+                baseStore.acceptedCount(p1, base, base + HOUR_SECONDS, Option.none()),
+              ),
+              0,
+            )
           }),
         )
 
@@ -134,44 +124,40 @@ withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) =
       const base = 1_700_203_200
       const end = base + FLUSH_THRESHOLD_BUCKETS * MINUTE_SECONDS
 
-      yield* Effect.scoped(
+      yield* withBufferedStore(60_000, (store) =>
         Effect.gen(function* () {
-          const ctx = yield* Layer.build(bufferedLayer(60_000))
-          yield* Effect.gen(function* () {
-            const store = yield* OutcomeStore
-            for (let index = 0; index < FLUSH_THRESHOLD_BUCKETS - 1; index += 1) {
-              yield* store.record(p, base + index * MINUTE_SECONDS, [
-                { category: "error", outcome: "accepted", reason: Option.none(), quantity: 1 },
-              ])
-            }
-            assert.strictEqual(
-              yield* store.acceptedCount(p, base, end, Option.none()),
-              FLUSH_THRESHOLD_BUCKETS - 1,
-            )
-            assert.strictEqual(
-              yield* readBaseStore((baseStore) =>
-                baseStore.acceptedCount(p, base, end, Option.none()),
-              ),
-              0,
-            )
-
-            yield* store.record(p, base + (FLUSH_THRESHOLD_BUCKETS - 1) * MINUTE_SECONDS, [
+          for (let index = 0; index < FLUSH_THRESHOLD_BUCKETS - 1; index += 1) {
+            yield* store.record(p, base + index * MINUTE_SECONDS, [
               { category: "error", outcome: "accepted", reason: Option.none(), quantity: 1 },
             ])
-            assert.strictEqual(
-              yield* store.acceptedCount(p, base, end, Option.none()),
-              FLUSH_THRESHOLD_BUCKETS,
-            )
-            yield* waitUntil(
-              "达到阈值后后台刷盘落库",
-              Effect.map(
-                readBaseStore((baseStore) => baseStore.acceptedCount(p, base, end, Option.none())),
-                (count) =>
-                  count === FLUSH_THRESHOLD_BUCKETS ? Option.some(undefined) : Option.none(),
-              ),
-              { intervalMs: 10 },
-            )
-          }).pipe(Effect.provide(ctx))
+          }
+          assert.strictEqual(
+            yield* store.acceptedCount(p, base, end, Option.none()),
+            FLUSH_THRESHOLD_BUCKETS - 1,
+          )
+          assert.strictEqual(
+            yield* readBaseStore((baseStore) =>
+              baseStore.acceptedCount(p, base, end, Option.none()),
+            ),
+            0,
+          )
+
+          yield* store.record(p, base + (FLUSH_THRESHOLD_BUCKETS - 1) * MINUTE_SECONDS, [
+            { category: "error", outcome: "accepted", reason: Option.none(), quantity: 1 },
+          ])
+          assert.strictEqual(
+            yield* store.acceptedCount(p, base, end, Option.none()),
+            FLUSH_THRESHOLD_BUCKETS,
+          )
+          yield* waitUntil(
+            "达到阈值后后台刷盘落库",
+            Effect.map(
+              readBaseStore((baseStore) => baseStore.acceptedCount(p, base, end, Option.none())),
+              (count) =>
+                count === FLUSH_THRESHOLD_BUCKETS ? Option.some(undefined) : Option.none(),
+            ),
+            { intervalMs: 10 },
+          )
         }),
       )
     }),
@@ -199,13 +185,10 @@ withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) =
         }),
       )
 
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const ctx = yield* Layer.build(
-            bufferedOutcomeStoreLayer(FLUSH_MS).pipe(Layer.provide(failingStore)),
-          )
-          yield* Effect.gen(function* () {
-            const store = yield* OutcomeStore
+      yield* withBufferedStore(
+        FLUSH_MS,
+        (store) =>
+          Effect.gen(function* () {
             yield* store.record(p, base, [
               { category: "error", outcome: "accepted", reason: Option.none(), quantity: 2 },
             ])
@@ -230,8 +213,8 @@ withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) =
               ),
               { intervalMs: 10 },
             )
-          }).pipe(Effect.provide(ctx))
-        }),
+          }),
+        failingStore,
       )
     }),
   )

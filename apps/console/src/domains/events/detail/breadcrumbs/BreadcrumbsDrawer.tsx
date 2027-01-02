@@ -7,6 +7,7 @@ import { IconTimer } from "@sentry/icons/timer"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
 import {
@@ -16,7 +17,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
-import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { EmptyContent } from "@/components/ui/empty.tsx"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
 import { ScrollArea } from "@/components/ui/scroll-area.tsx"
 import { Separator } from "@/components/ui/separator.tsx"
@@ -217,10 +218,7 @@ export function BreadcrumbsDrawer({
             <ScrollArea className="min-h-0 flex-1">
               <aside className="px-6 py-4">
                 {displayCrumbs.length === 0 ? (
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>{t("detail.breadcrumbs.empty")}</EmptyTitle>
-                    </EmptyHeader>
+                  <EmptyState title={t("detail.breadcrumbs.empty")}>
                     <EmptyContent>
                       <Button
                         variant="link"
@@ -233,7 +231,7 @@ export function BreadcrumbsDrawer({
                         {t("detail.breadcrumbs.clearFilters")}
                       </Button>
                     </EmptyContent>
-                  </Empty>
+                  </EmptyState>
                 ) : (
                   <BreadcrumbTimeline
                     crumbs={displayCrumbs}

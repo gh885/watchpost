@@ -1,43 +1,24 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId } from "@watchpost/events"
 import { IssueStore, groupReleases } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
-import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { expectSome } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import {
-  type Cursor,
-  OrganizationIdSchema,
-  ProjectIdSchema,
-  type OrganizationId,
-  type ProjectId,
-} from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Option } from "effect"
 
 import { ReleaseStore } from "../src/db.ts"
 import { releaseProjectEnvironments, releaseProjects, releases } from "../src/schema.ts"
+import {
+  ORG_A,
+  ORG_B,
+  ensureRelease,
+  listReleasePages,
+  releasesLayer,
+  seedProject,
+} from "./fixtures.ts"
 
-const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const orgId = makeDecoder(OrganizationIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
-
-const seedProject = Effect.fnUntraced(function* (
-  organizationId: OrganizationId,
-  id: ProjectId,
-  slug: string,
-) {
-  const db = yield* Db
-  yield* db.insert(projects).values({ id, organizationId, slug }).pipe(Effect.orDie)
-})
-
-const ORG_A = orgId("019845e1-682f-4b02-a706-3b2422d13c01")
-const ORG_B = orgId("019845e1-682f-4b02-a706-3b2422d13c02")
-
-withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
+withTestPostgresLayer("ReleaseStore 存储不变量", releasesLayer, (test) => {
   describe("组织级唯一、时间范围与版本降级", () => {
     test.effect(
       "同组织多项目共享同一 Release 且 created_at 不可变，跨组织同名独立，乱序上报只扩充首末时间",
@@ -52,61 +33,26 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           yield* seedProject(ORG_A, p2, "api")
           yield* seedProject(ORG_B, pOtherOrg, "web")
 
-          const first = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p1,
-                version: "1.0.0",
-                environment: Option.some("prod"),
-                timestamp: 1_700_010_000,
-              }),
-            ),
-          )
-          const fromSecondProject = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p2,
-                version: "1.0.0",
-                environment: Option.some("prod"),
-                timestamp: 1_700_010_500,
-              }),
-            ),
+          const first = yield* ensureRelease(p1, "1.0.0", 1_700_010_000, Option.some("prod"))
+          const fromSecondProject = yield* ensureRelease(
+            p2,
+            "1.0.0",
+            1_700_010_500,
+            Option.some("prod"),
           )
           assert.strictEqual(fromSecondProject.id, first.id)
           assert.strictEqual(fromSecondProject.createdAt, 1_700_010_000)
 
-          const lateOnP1 = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p1,
-                version: "1.0.0",
-                environment: Option.some("prod"),
-                timestamp: 1_700_009_500,
-              }),
-            ),
-          )
-          const newerOnP1 = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p1,
-                version: "1.0.0",
-                environment: Option.some("prod"),
-                timestamp: 1_700_011_000,
-              }),
-            ),
-          )
+          const lateOnP1 = yield* ensureRelease(p1, "1.0.0", 1_700_009_500, Option.some("prod"))
+          const newerOnP1 = yield* ensureRelease(p1, "1.0.0", 1_700_011_000, Option.some("prod"))
           assert.strictEqual(lateOnP1.createdAt, 1_700_010_000)
           assert.strictEqual(newerOnP1.createdAt, 1_700_010_000)
 
-          const otherOrg = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: pOtherOrg,
-                version: "1.0.0",
-                environment: Option.some("prod"),
-                timestamp: 1_700_012_000,
-              }),
-            ),
+          const otherOrg = yield* ensureRelease(
+            pOtherOrg,
+            "1.0.0",
+            1_700_012_000,
+            Option.some("prod"),
           )
           assert.notStrictEqual(otherOrg.id, first.id)
           assert.strictEqual(otherOrg.createdAt, 1_700_012_000)
@@ -123,19 +69,20 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
 
     test.effect("非法版本跳过关联返回 None 且不写入任何行", () =>
       Effect.gen(function* () {
-        const store = yield* ReleaseStore
         const db = yield* Db
         const p1 = projectId("1003")
         yield* seedProject(ORG_A, p1, "web")
 
         for (const version of ["  ", "latest", "1.0/bad"]) {
           const result = yield* inTx(
-            store.ensure({
-              projectId: p1,
-              version,
-              environment: Option.none(),
-              timestamp: 1_700_010_000,
-            }),
+            Effect.flatMap(ReleaseStore, (store) =>
+              store.ensure({
+                projectId: p1,
+                version,
+                environment: Option.none(),
+                timestamp: 1_700_010_000,
+              }),
+            ),
           )
           assert.isTrue(Option.isNone(result), `预期非法版本返回 None：${version}`)
         }
@@ -153,34 +100,9 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           const p1 = projectId("1004")
           yield* seedProject(ORG_A, p1, "web")
 
-          const first = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p1,
-                version: "2.0.0",
-                environment: Option.none(),
-                timestamp: 1_700_020_000,
-              }),
-            ),
-          )
-          const second = expectSome(
-            yield* inTx(
-              store.ensure({
-                projectId: p1,
-                version: "2.0.0",
-                environment: Option.none(),
-                timestamp: 1_700_020_100,
-              }),
-            ),
-          )
-          yield* inTx(
-            store.ensure({
-              projectId: p1,
-              version: "2.0.0",
-              environment: Option.some("prod"),
-              timestamp: 1_700_020_200,
-            }),
-          )
+          const first = yield* ensureRelease(p1, "2.0.0", 1_700_020_000)
+          const second = yield* ensureRelease(p1, "2.0.0", 1_700_020_100)
+          yield* ensureRelease(p1, "2.0.0", 1_700_020_200, Option.some("prod"))
           assert.strictEqual(second.id, first.id)
 
           yield* inTx(
@@ -235,26 +157,8 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
         const p1 = projectId("3001")
         yield* seedProject(ORG_A, p1, "web")
 
-        const v1 = expectSome(
-          yield* inTx(
-            releaseStore.ensure({
-              projectId: p1,
-              version: "1.0.0",
-              environment: Option.some("prod"),
-              timestamp: 1_700_030_000,
-            }),
-          ),
-        )
-        const v2 = expectSome(
-          yield* inTx(
-            releaseStore.ensure({
-              projectId: p1,
-              version: "2.0.0",
-              environment: Option.some("prod"),
-              timestamp: 1_700_030_100,
-            }),
-          ),
-        )
+        const v1 = yield* ensureRelease(p1, "1.0.0", 1_700_030_000, Option.some("prod"))
+        const v2 = yield* ensureRelease(p1, "2.0.0", 1_700_030_100, Option.some("prod"))
         const { issueId, hashId } = yield* inTx(
           issueStore.record({
             projectId: p1,
@@ -313,14 +217,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           { version: "web@2.0.0", timestamp: 1_700_040_300 },
           { version: "web@2.1.0", timestamp: 1_700_040_400 },
         ]) {
-          yield* inTx(
-            store.ensure({
-              projectId: p1,
-              version: spec.version,
-              environment: Option.none(),
-              timestamp: spec.timestamp,
-            }),
-          )
+          yield* ensureRelease(p1, spec.version, spec.timestamp)
         }
 
         const full = yield* store.list({
@@ -332,12 +229,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
         assert.strictEqual(full.releases.length, 5)
         assert.isTrue(Option.isNone(full.nextCursor))
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
-          Effect.map(
-            store.list({ projectId: p1, query: Option.none(), cursor, limit: 2 }),
-            (page) => ({ items: page.releases, nextCursor: page.nextCursor }),
-          ),
-        )
+        const paged = yield* listReleasePages(p1, 2)
         assert.deepStrictEqual(
           paged.map((item) => item.version),
           full.releases.map((item) => item.version),
@@ -370,54 +262,11 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
 
           const cutoff = 1_700_050_000
 
-          const expiredBoth = expectSome(
-            yield* inTx(
-              releaseStore.ensure({
-                projectId: p1,
-                version: "expired-shared",
-                environment: Option.none(),
-                timestamp: cutoff - 100,
-              }),
-            ),
-          )
-          yield* inTx(
-            releaseStore.ensure({
-              projectId: p2,
-              version: "expired-shared",
-              environment: Option.none(),
-              timestamp: cutoff - 50,
-            }),
-          )
-
-          expectSome(
-            yield* inTx(
-              releaseStore.ensure({
-                projectId: p1,
-                version: "at-boundary",
-                environment: Option.none(),
-                timestamp: cutoff,
-              }),
-            ),
-          )
-
-          const sharedWithActive = expectSome(
-            yield* inTx(
-              releaseStore.ensure({
-                projectId: p1,
-                version: "shared-with-active",
-                environment: Option.none(),
-                timestamp: cutoff - 200,
-              }),
-            ),
-          )
-          yield* inTx(
-            releaseStore.ensure({
-              projectId: p2,
-              version: "shared-with-active",
-              environment: Option.none(),
-              timestamp: cutoff + 200,
-            }),
-          )
+          const expiredBoth = yield* ensureRelease(p1, "expired-shared", cutoff - 100)
+          yield* ensureRelease(p2, "expired-shared", cutoff - 50)
+          yield* ensureRelease(p1, "at-boundary", cutoff)
+          const sharedWithActive = yield* ensureRelease(p1, "shared-with-active", cutoff - 200)
+          yield* ensureRelease(p2, "shared-with-active", cutoff + 200)
 
           const { hashId } = yield* inTx(
             issueStore.record({
@@ -457,10 +306,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
 
           assert.isTrue(Option.isNone(yield* releaseStore.detail(p1, "expired-shared")))
           assert.isTrue(Option.isSome(yield* releaseStore.detail(p1, "at-boundary")))
-          assert.isTrue(
-            Option.isSome(yield* releaseStore.detail(p2, "shared-with-active")),
-            "共享 Release 在其他项目仍活跃时不应被误删",
-          )
+          assert.isTrue(Option.isSome(yield* releaseStore.detail(p2, "shared-with-active")))
 
           const remainingProjectLinks = yield* db
             .select()

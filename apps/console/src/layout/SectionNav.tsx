@@ -3,14 +3,14 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams, useRouterState } from "@tanstack/react-router"
+import { Link, useParams, useSearch } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization } from "#/auth/organization.ts"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import {
-  parseIssuesSearch,
+  ISSUES_SEARCH_DEFAULTS,
   savedViewSearch,
   type IssueFeedView,
   type IssuesSearch,
@@ -36,14 +36,20 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar.tsx"
 
-import { issueViewLabel, sectionLabel, useActiveSettingsScope, type SectionId } from "./nav.ts"
+import {
+  issueViewLabel,
+  sectionLabel,
+  useActiveSettingsScope,
+  useNavRoute,
+  type SectionId,
+} from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 import { settingsGroups, settingsScopeLabel } from "./settings-nav.ts"
 
 export function SectionNav({ section }: { readonly section: SectionId }) {
   const { t } = useTranslation("nav")
   const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const isActive = useNavRoute()
   const nav = (
     <nav
       id="section-navigation"
@@ -77,10 +83,10 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
         {section === "issues" && <IssueNavigation />}
         {section === "events" && (
           <SidebarMenu className="console-section-menu">
-            <NavMenuLink to="/events" isActive={pathname === "/events" || pathname === "/events/"}>
+            <NavMenuLink to="/events" isActive={isActive("events")}>
               <span>{t("explore.errors")}</span>
             </NavMenuLink>
-            <NavMenuLink to="/events/releases" isActive={pathname.startsWith("/events/releases")}>
+            <NavMenuLink to="/events/releases" isActive={isActive("releases")}>
               <span>{t("explore.releases")}</span>
             </NavMenuLink>
           </SidebarMenu>
@@ -88,42 +94,27 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
         {section === "settings" && <SettingsNavigation />}
         {section === "performance" && (
           <SidebarMenu className="console-section-menu">
-            <NavMenuLink
-              to="/performance"
-              isActive={pathname === "/performance" || pathname.startsWith("/performance/")}
-            >
+            <NavMenuLink to="/performance" isActive={isActive("performance")}>
               <span>{t("performance.overview")}</span>
             </NavMenuLink>
-            <NavMenuLink
-              to="/traces"
-              isActive={pathname === "/traces" || pathname.startsWith("/traces/")}
-            >
+            <NavMenuLink to="/traces" isActive={isActive("traces")}>
               <span>{t("performance.traces")}</span>
             </NavMenuLink>
           </SidebarMenu>
         )}
         {section === "monitors" && (
           <SidebarMenu className="console-section-menu">
-            <NavMenuLink
-              to="/monitors"
-              isActive={
-                pathname === "/monitors" ||
-                (pathname.startsWith("/monitors/") && !pathname.startsWith("/monitors/uptime"))
-              }
-            >
+            <NavMenuLink to="/monitors" isActive={isActive("monitors")}>
               <span>{t("monitors.crons")}</span>
             </NavMenuLink>
-            <NavMenuLink
-              to="/monitors/uptime"
-              isActive={pathname === "/monitors/uptime" || pathname.startsWith("/monitors/uptime/")}
-            >
+            <NavMenuLink to="/monitors/uptime" isActive={isActive("uptime")}>
               <span>{t("monitors.uptime")}</span>
             </NavMenuLink>
           </SidebarMenu>
         )}
         {section === "dashboards" && (
           <SidebarMenu className="console-section-menu">
-            <NavMenuLink to="/dashboards" isActive>
+            <NavMenuLink to="/dashboards" isActive={isActive("dashboards")}>
               <span>{sectionLabel(t, section)}</span>
             </NavMenuLink>
           </SidebarMenu>
@@ -170,7 +161,7 @@ function NavMenuLink({
     | "/dashboards"
     | "/monitors"
     | "/monitors/uptime"
-  readonly search?: IssuesSearch
+  readonly search?: Partial<IssuesSearch>
   readonly isActive?: boolean
   readonly children: ReactNode
 }) {
@@ -184,9 +175,14 @@ function NavMenuLink({
         isActive={isActive ?? false}
         render={
           to === "/issues" ? (
-            <Link to="/issues" search={search ?? {}} onClick={close} />
+            <Link
+              to="/issues"
+              search={search ?? {}}
+              aria-current={isActive === true ? "page" : undefined}
+              onClick={close}
+            />
           ) : (
-            <Link to={to} onClick={close} />
+            <Link to={to} aria-current={isActive === true ? "page" : undefined} onClick={close} />
           )
         }
       >
@@ -287,9 +283,9 @@ function SettingsNavigation() {
 
 function IssueNavigation() {
   const { t } = useTranslation("nav")
-  const search = useRouterState({ select: (s) => parseIssuesSearch(s.location.search) })
-  const activeView = search.view ?? "feed"
-  const saved = useQuery(issueQueries.views(search.projectId))
+  const search = useSearch({ from: "/_app/_project/issues/", shouldThrow: false })
+  const activeView = search?.view ?? ISSUES_SEARCH_DEFAULTS.view
+  const saved = useQuery(issueQueries.views(search?.projectId))
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>
       {views.map((view) => (

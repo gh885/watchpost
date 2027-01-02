@@ -1,6 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper, useTable } from "@tanstack/react-table"
-import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type {
   ProjectId,
   SortDirection,
@@ -15,13 +13,13 @@ import { TraceSortHeader } from "#/domains/traces/list/SortHeader.tsx"
 import {
   toggleSortDirection,
   TraceDataTable,
-  traceTableFeatures,
   type TraceTableQuery,
 } from "#/domains/traces/list/TraceDataTable.tsx"
 import { formatUtcDateTime } from "#/shared/format.ts"
+import { createConsoleColumnHelper, useDataTable } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
-const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionEventItem>()
+const columnHelper = createConsoleColumnHelper<TransactionEventItem>()
 
 export function TransactionEventsTable({
   items,
@@ -152,14 +150,12 @@ export function TransactionEventsTable({
     }),
   ])
 
-  const table = useTable({
+  const table = useDataTable({
     key: "transaction-events-table",
-    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => `${item.event_id}\u0000${item.span_id}`,
   })
-  useTanStackTableDevtools(table)
 
   return (
     <TraceDataTable

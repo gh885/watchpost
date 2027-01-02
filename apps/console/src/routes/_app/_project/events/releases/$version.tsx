@@ -9,7 +9,11 @@ import { releaseQueries, useUpdateReleaseStatus } from "#/domains/releases/queri
 import { ReleaseCommitsPanel } from "#/domains/releases/ReleaseCommits.tsx"
 import { ReleaseFilesPanel } from "#/domains/releases/ReleaseFiles.tsx"
 import { ReleaseOverview } from "#/domains/releases/ReleaseOverview.tsx"
-import { parseReleaseDetailSearch, type ReleaseDetailTab } from "#/domains/releases/search.ts"
+import {
+  RELEASE_DETAIL_SEARCH_DEFAULTS,
+  parseReleaseDetailSearch,
+  type ReleaseDetailTab,
+} from "#/domains/releases/search.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
@@ -21,7 +25,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/releases/$version")({
   validateSearch: parseReleaseDetailSearch,
-  search: { middlewares: [stripSearchParams({ tab: "overview" })] },
+  search: { middlewares: [stripSearchParams(RELEASE_DETAIL_SEARCH_DEFAULTS)] },
+  loaderDeps: ({ search }) => ({ projectId: search.projectId }),
   loader: async ({ context, params }) => {
     const { project } = context
     if (project === undefined) return
@@ -32,6 +37,7 @@ export const Route = createFileRoute("/_app/_project/events/releases/$version")(
       context.queryClient.query(releaseQueries.detail(project.projectId, params.version)),
     )
   },
+  remountDeps: ({ params }) => params.version,
   head: pageHead("releases:title"),
   pendingComponent: ReleaseDetailPending,
   component: ReleaseDetailRoute,
@@ -70,7 +76,7 @@ function ReleaseDetailRoute() {
     <ReleaseDetailContent
       project={projects.project}
       version={version}
-      tab={search.tab ?? "overview"}
+      tab={search.tab}
       onTabChange={(tab) => {
         void navigate({
           search: (prev) => ({ ...prev, tab }),

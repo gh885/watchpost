@@ -1,20 +1,10 @@
 import type { UseQueryResult } from "@tanstack/react-query"
-import {
-  columnSizingFeature,
-  tableFeatures,
-  type ReactTable,
-  type RowData,
-} from "@tanstack/react-table"
+import type { ReactTable, RowData } from "@tanstack/react-table"
 import type { SortDirection } from "@watchpost/contract"
 
 import { RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
-
-export const traceTableFeatures = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
+import { type consoleTableFeatures, DataTable } from "@/components/data-table/data-table.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 
 export const toggleSortDirection = <Sort extends string>(
   currentSort: Sort,
@@ -35,7 +25,7 @@ export function TraceDataTable<TData extends RowData>({
   emptyTitle,
   emptyDescription,
 }: {
-  readonly table: ReactTable<typeof traceTableFeatures, TData>
+  readonly table: ReactTable<typeof consoleTableFeatures, TData>
   readonly query: TraceTableQuery
   readonly failedLabel: string
   readonly retryLabel: string
@@ -67,14 +57,7 @@ export function TraceDataTable<TData extends RowData>({
             </div>
           ) : undefined
         }
-        empty={
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{emptyTitle}</EmptyTitle>
-              <EmptyDescription>{emptyDescription}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        }
+        empty={<EmptyState title={emptyTitle} description={emptyDescription} />}
       />
     </>
   )

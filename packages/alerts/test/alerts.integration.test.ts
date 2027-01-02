@@ -1,9 +1,8 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId } from "@watchpost/events"
 import { Db } from "@watchpost/postgres"
-import { expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { expectSome } from "@watchpost/testing/effect"
+import { eventId, issueId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, type IssueId, ProjectIdSchema } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
@@ -14,52 +13,9 @@ import {
   alertRuleStates,
   notificationOutbox,
 } from "../src/db.ts"
-import type { AlertRule } from "../src/rule/model.ts"
+import { claimOnce, createRule, newIssueRule, recordHit, webhookAction } from "./fixtures.ts"
 
 const alertsLayer = Layer.merge(AlertStore.layer, NotificationOutbox.layer)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeIssueId = makeDecoder(IssueIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-
-const issueId = (index: number): IssueId =>
-  decodeIssueId(`019845e1-682f-4b02-a706-${index.toString(16).padStart(12, "0")}`)
-
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
-
-const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
-  const outbox = yield* NotificationOutbox
-  const [first] = yield* outbox.claim(leaseSeconds ?? 60, 1)
-  return Option.fromUndefinedOr(first)
-})
-
-const recordHit = (
-  rule: AlertRule,
-  options: {
-    readonly issueId: IssueId
-    readonly eventId: EventId
-    readonly firedAt: number
-    readonly observed?: number
-    readonly ruleName?: string
-    readonly environment?: string
-  },
-) =>
-  Effect.flatMap(AlertStore, (store) =>
-    inTx(
-      store.record({
-        ruleId: rule.id,
-        ruleName: options.ruleName ?? rule.name,
-        actions: rule.actions,
-        projectId: rule.projectId,
-        issueId: options.issueId,
-        eventId: options.eventId,
-        environment: Option.fromUndefinedOr(options.environment),
-        condition: rule.condition,
-        observed: options.observed ?? 1,
-        firedAt: options.firedAt,
-      }),
-    ),
-  )
 
 withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alertsLayer, (test) => {
   describe("AlertStore 规则启停、整条替换与命中记账", () => {
@@ -72,32 +28,23 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const p1 = projectId("101")
           const p2 = projectId("102")
 
-          const active = yield* store.createRule({
+          const active = yield* createRule({
             projectId: p1,
             name: "初始新问题规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
             throttleSeconds: 300,
-            enabled: true,
-            actions: [{ type: "webhook", url: "https://hook.example.invalid/a" }],
+            actions: [webhookAction("https://hook.example.invalid/a")],
           })
-          const disabled = yield* store.createRule({
+          const disabled = yield* createRule({
             projectId: p1,
             name: "停用规则",
-            environment: Option.none(),
             condition: { type: "regression" },
             throttleSeconds: 60,
             enabled: false,
-            actions: [],
           })
-          const otherProjectRule = yield* store.createRule({
+          const otherProjectRule = yield* createRule({
             projectId: p2,
             name: "他项目规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
             throttleSeconds: 120,
-            enabled: true,
-            actions: [],
           })
 
           const enabledOnly = yield* store.rules(p1)
@@ -181,35 +128,21 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const e1 = eventId(10)
           const e2 = eventId(11)
 
-          const multiActionRule = yield* store.createRule({
+          const multiActionRule = yield* createRule({
             projectId: p1,
             name: "双目标告警",
-            environment: Option.none(),
             condition: { type: "event_frequency", threshold: 2, window_seconds: 60 },
             throttleSeconds: 300,
-            enabled: true,
             actions: [
-              { type: "webhook", url: "https://hook.example.invalid/one" },
-              { type: "webhook", url: "https://hook.example.invalid/two" },
+              webhookAction("https://hook.example.invalid/one"),
+              webhookAction("https://hook.example.invalid/two"),
             ],
           })
-          const noActionRule = yield* store.createRule({
-            projectId: p1,
-            name: "无动作规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
-            throttleSeconds: 0,
-            enabled: true,
-            actions: [],
-          })
-          const otherRule = yield* store.createRule({
+          const noActionRule = yield* createRule({ projectId: p1, name: "无动作规则" })
+          const otherRule = yield* createRule({
             projectId: p2,
             name: "另一项目规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
-            throttleSeconds: 0,
-            enabled: true,
-            actions: [{ type: "webhook", url: "https://hook.example.invalid/other" }],
+            actions: [webhookAction("https://hook.example.invalid/other")],
           })
 
           yield* recordHit(multiActionRule, {
@@ -276,16 +209,14 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
         const store = yield* AlertStore
         const p1 = projectId("101")
 
-        const rule = yield* store.createRule({
+        const rule = yield* createRule({
           projectId: p1,
           name: "双目标告警",
-          environment: Option.none(),
           condition: { type: "event_frequency", threshold: 2, window_seconds: 60 },
           throttleSeconds: 300,
-          enabled: true,
           actions: [
-            { type: "webhook", url: "https://hook.example.invalid/one" },
-            { type: "webhook", url: "https://hook.example.invalid/two" },
+            webhookAction("https://hook.example.invalid/one"),
+            webhookAction("https://hook.example.invalid/two"),
           ],
         })
 
@@ -329,17 +260,12 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
   describe("NotificationOutbox 并发租约、令牌隔离、退避与手动重试", () => {
     test.effect("6 个并发消费者抢占 5 条通知不重复领取，多余消费者返回 None", () =>
       Effect.gen(function* () {
-        const store = yield* AlertStore
         const p1 = projectId("201")
-        const rule = yield* store.createRule({
-          projectId: p1,
-          name: "并发抢占规则",
-          environment: Option.none(),
-          condition: { type: "new_issue" },
-          throttleSeconds: 0,
-          enabled: true,
-          actions: [{ type: "webhook", url: "https://hook.example.invalid/concurrent" }],
-        })
+        const rule = yield* newIssueRule(
+          p1,
+          "并发抢占规则",
+          "https://hook.example.invalid/concurrent",
+        )
 
         for (const index of [1, 2, 3, 4, 5]) {
           yield* recordHit(rule, {
@@ -365,19 +291,10 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
       "租约过期后旧令牌无法 complete 或破坏新接管租约，新令牌可正常完成并记 deliveredAt",
       () =>
         Effect.gen(function* () {
-          const store = yield* AlertStore
           const outbox = yield* NotificationOutbox
           const db = yield* Db
           const p1 = projectId("202")
-          const rule = yield* store.createRule({
-            projectId: p1,
-            name: "租约接管规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
-            throttleSeconds: 0,
-            enabled: true,
-            actions: [{ type: "webhook", url: "https://hook.example.invalid/lease" }],
-          })
+          const rule = yield* newIssueRule(p1, "租约接管规则", "https://hook.example.invalid/lease")
 
           yield* recordHit(rule, {
             issueId: issueId(30),
@@ -440,20 +357,11 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
       "退避期内不可重复领取，终态 failed 才允许手动 retry 且归零 attempts，其他状态及跨项目 retry 一律拒绝",
       () =>
         Effect.gen(function* () {
-          const store = yield* AlertStore
           const outbox = yield* NotificationOutbox
           const db = yield* Db
           const p1 = projectId("203")
           const p2 = projectId("204")
-          const rule = yield* store.createRule({
-            projectId: p1,
-            name: "重试规则",
-            environment: Option.none(),
-            condition: { type: "new_issue" },
-            throttleSeconds: 0,
-            enabled: true,
-            actions: [{ type: "webhook", url: "https://hook.example.invalid/retry" }],
-          })
+          const rule = yield* newIssueRule(p1, "重试规则", "https://hook.example.invalid/retry")
 
           yield* recordHit(rule, {
             issueId: issueId(40),

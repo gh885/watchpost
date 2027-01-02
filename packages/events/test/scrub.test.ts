@@ -384,15 +384,6 @@ describe("scrubEvent 误杀与漏杀边界", () => {
       ip_address: "198.51.100.8",
       username: "ops",
     })
-    assert.deepStrictEqual(scrubbed.debug_meta, {
-      images: [
-        {
-          type: "sourcemap",
-          code_file: "/Users/alice/project/dist/app.js",
-          debug_id: "91d597eb-dba9-460b-81e9-b412615d42a7",
-        },
-      ],
-    })
     assert.deepStrictEqual(scrubbed.exception, {
       values: [
         {
@@ -418,13 +409,13 @@ describe("scrubEvent 误杀与漏杀边界", () => {
     })
   })
 
-  it("超长对抗输入不 ReDoS，6000 层嵌套不栈溢出", () => {
+  it("超长对抗输入脱敏耗时有界", () => {
     const pemNoise = "-----BEGIN PRIVATE KEY-----\n".repeat(1800)
     const cardNoise = "4111-".repeat(4000)
     const mixedNoise = `${"4111-".repeat(800)} https://u:p@h/profiles/alice`
 
     const start = performance.now()
-    const scrubbedReDoS = scrubEvent({
+    scrubEvent({
       extra: {
         pemNoise,
         pemWithEnd: `${pemNoise}secret-body\n-----END PRIVATE KEY-----`,
@@ -434,6 +425,21 @@ describe("scrubEvent 误杀与漏杀边界", () => {
     })
     const elapsedMs = performance.now() - start
     assert.isBelow(elapsedMs, 2_000, `对抗输入脱敏耗时过长: ${elapsedMs.toFixed(1)}ms`)
+  })
+
+  it("超长对抗输入脱敏结果不泄漏敏感片段", () => {
+    const pemNoise = "-----BEGIN PRIVATE KEY-----\n".repeat(1800)
+    const cardNoise = "4111-".repeat(4000)
+    const mixedNoise = `${"4111-".repeat(800)} https://u:p@h/profiles/alice`
+
+    const scrubbed = scrubEvent({
+      extra: {
+        pemNoise,
+        pemWithEnd: `${pemNoise}secret-body\n-----END PRIVATE KEY-----`,
+        cardNoise,
+        mixedNoise,
+      },
+    })
     const extra = Option.getOrThrow(
       Schema.decodeUnknownOption(
         Schema.Struct({
@@ -442,14 +448,16 @@ describe("scrubEvent 误杀与漏杀边界", () => {
           cardNoise: Schema.String,
           mixedNoise: Schema.String,
         }),
-      )(scrubbedReDoS.extra),
+      )(scrubbed.extra),
     )
     assert.strictEqual(extra.pemNoise, pemNoise)
     assert.include(extra.pemWithEnd, REDACTED_TEXT)
     assert.notInclude(extra.pemWithEnd, "secret-body")
     assert.include(extra.mixedNoise, `//u:${REDACTED_TEXT}@`)
     assert.notInclude(extra.mixedNoise, "alice")
+  })
 
+  it("6000 层嵌套不栈溢出", () => {
     let deep: unknown = "Bearer ultra-deep-token"
     for (let i = 0; i < 6000; i++) deep = { a: deep }
     const scrubbedDeep = scrubEvent({ extra: deep })

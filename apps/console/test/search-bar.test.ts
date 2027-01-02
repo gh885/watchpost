@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 
 import {
+  SEARCH_BAR_FOCUSED_STATES,
   initialSearchBarSnapshot,
   transitionSearchBar,
   type SearchBarEvent,
@@ -11,7 +12,7 @@ import {
 const run = (events: readonly SearchBarEvent[]) =>
   events.reduce<SearchBarSnapshot>(transitionSearchBar, initialSearchBarSnapshot())
 
-const FOCUSED_STATES = new Set(["browsing", "suggesting", "editingToken", "dismissed"])
+const FOCUSED_STATES = new Set<string>(SEARCH_BAR_FOCUSED_STATES)
 
 const TabIdSchema = Schema.Literals(["recent", "all", "section-0", "section-1"])
 const DraftValueSchema = Schema.Literals(["", "is:", "!env", "   ", "level:error", "timeout"])
@@ -19,7 +20,7 @@ const FilterKeySchema = Schema.Literals(["is", "level", "environment", "priority
 const CountSchema = Schema.Int.check(Schema.isBetween({ minimum: -2, maximum: 12 }))
 const IndexSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }))
 
-const SearchBarEventSchema: Schema.Schema<SearchBarEvent> = Schema.Union([
+const SearchBarEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("FOCUS_INPUT") }),
   Schema.Struct({ type: Schema.Literal("CLICK_INPUT") }),
   Schema.Struct({ type: Schema.Literal("BLUR"), clearDraft: Schema.Boolean }),
@@ -53,7 +54,7 @@ const SearchBarEventSchema: Schema.Schema<SearchBarEvent> = Schema.Union([
     activeTab: TabIdSchema,
   }),
   Schema.Struct({ type: Schema.Literal("CLEAR_ALL") }),
-])
+]) satisfies Schema.Schema<SearchBarEvent>
 
 describe("SearchBar 交互状态不变量", () => {
   it.prop(
@@ -89,7 +90,7 @@ describe("SearchBar 交互状态不变量", () => {
 
         if (event.type === "MOVE_TAB" && event.tabIds.length > 0) {
           assert.isTrue(
-            current.context.tab !== null && event.tabIds.includes(current.context.tab),
+            current.context.tab !== null && event.tabIds.some((tab) => tab === current.context.tab),
             "非空 tabIds 旋转后 tab 必须落在 tabIds 内",
           )
         }

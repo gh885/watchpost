@@ -8,7 +8,12 @@ import { useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { ProjectsUsageTable, UsageSummaryCards } from "#/domains/usage/ProjectsUsageTable.tsx"
 import { usageQueries, type UsageCategory, type UsageRange } from "#/domains/usage/queries.ts"
-import { parseStatsSearch, type StatsSearch, type UsageTransform } from "#/domains/usage/search.ts"
+import {
+  STATS_SEARCH_DEFAULTS,
+  parseStatsSearch,
+  type StatsSearchPatch,
+  type UsageTransform,
+} from "#/domains/usage/search.ts"
 import {
   categoryLabel,
   collectProjectRows,
@@ -31,18 +36,11 @@ const UsageChart = lazy(() =>
 export const Route = createFileRoute("/_app/settings/organization/stats")({
   validateSearch: parseStatsSearch,
   search: {
-    middlewares: [
-      stripSearchParams({
-        range: "24h",
-        transform: "periodic",
-        clientDiscard: false,
-        category: "error",
-      }),
-    ],
+    middlewares: [stripSearchParams(STATS_SEARCH_DEFAULTS)],
   },
   loaderDeps: ({ search }) => ({
-    range: search.range ?? "24h",
-    category: search.category ?? "error",
+    range: search.range,
+    category: search.category,
   }),
   loader: async ({ context, deps }) => {
     if (context.organizationId === undefined) return
@@ -87,11 +85,11 @@ function OrganizationStatsRoute() {
   const { organizationId } = useActiveOrganization()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const range = search.range ?? "24h"
-  const transform = search.transform ?? "periodic"
-  const clientDiscard = search.clientDiscard ?? false
-  const category = search.category ?? "error"
-  const update = (patch: StatsSearch) =>
+  const range = search.range
+  const transform = search.transform
+  const clientDiscard = search.clientDiscard
+  const category = search.category
+  const update = (patch: StatsSearchPatch) =>
     void navigate({ search: (prev) => parseStatsSearch({ ...prev, ...patch }), resetScroll: false })
 
   return (

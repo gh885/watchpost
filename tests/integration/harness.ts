@@ -1,16 +1,23 @@
 import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
 import { api, type EventId, type Issue, type IssueId } from "@watchpost/contract"
 import { decodeJson, waitUntil, type SyncSchema } from "@watchpost/testing/effect"
-import { extractCookie, fetchHttp, type HttpResult } from "@watchpost/testing/http"
+import {
+  fetchHttp,
+  signInCookie,
+  TestAuth,
+  withAuth,
+  type HttpResult,
+} from "@watchpost/testing/http"
 import {
   cleanDatabaseLayer,
   queryRows,
+  silentLoggingLayer,
   testPostgresLayer,
   type TestPostgresServices,
 } from "@watchpost/testing/postgres"
 import { sql } from "drizzle-orm"
-import { Context, Effect, Layer, Option, References, Schema, type Scope } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { Context, Effect, Layer, Option, Schema, type Scope } from "effect"
+import { FetchHttpClient, HttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 
 import { sendEnvelope } from "../shared/envelope.ts"
@@ -227,33 +234,19 @@ const buildServersLayer = Layer.effect(
     const provisionTenant = (options?: ProvisionTenantOptions) =>
       provisionBaseTenant(stack, options)
 
-    const signIn = Effect.fnUntraced(function* (tenant: Pick<Tenant, "email" | "password">) {
-      const response = yield* apiFetch("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: stack.apiUrl },
-        body: JSON.stringify({ email: tenant.email, password: tenant.password }),
-      })
-      if (response.status < 200 || response.status >= 300) {
-        return yield* Effect.die(
-          new Error(`测试账号登录失败：HTTP ${response.status} ${response.text}`),
-        )
-      }
-      return extractCookie(response.headers)
-    })
+    const signIn = (tenant: Pick<Tenant, "email" | "password">) =>
+      signInCookie(tenant.email, tenant.password).pipe(Effect.provideService(TestAuth, stack.auth))
 
     const apiForCookie = (cookie: string) =>
       HttpApiClient.makeWith(api, {
         baseUrl: stack.apiUrl,
-        httpClient: HttpClient.mapRequest(
-          httpClient,
-          HttpClientRequest.setHeader("cookie", cookie),
-        ),
+        httpClient: withAuth({ cookie })(httpClient),
       })
 
     const forTenant = Effect.fnUntraced(function* (tenant: Tenant) {
       const tenantApi = yield* HttpApiClient.makeWith(api, {
         baseUrl: stack.apiUrl,
-        httpClient: HttpClient.mapRequest(httpClient, HttpClientRequest.bearerToken(tenant.token)),
+        httpClient: withAuth({ bearer: tenant.token })(httpClient),
       })
       return makeTenantClient(stack.relayUrl, apiFetch, tenantApi, tenant)
     })
@@ -287,7 +280,7 @@ const perTestWorkersLayer = Layer.effectDiscard(
 )
 
 const suiteLayer = Layer.provideMerge(buildServersLayer, testPostgresLayer).pipe(
-  Layer.provideMerge(Layer.succeed(References.MinimumLogLevel, "Error")),
+  Layer.provideMerge(silentLoggingLayer),
 )
 const perTestLayer = Layer.provideMerge(perTestWorkersLayer, cleanDatabaseLayer)
 

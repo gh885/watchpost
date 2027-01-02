@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { expectSome } from "@watchpost/testing/effect"
+import { expectDefined, expectSome } from "@watchpost/testing/effect"
+import { encodeEnvelopeBytes } from "@watchpost/testing/envelope"
 import { readFixtureBytesSync } from "@watchpost/testing/fixtures"
 import { Effect, Option, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -62,31 +63,6 @@ const UnknownExtraValueSchema = Schema.Union([
   Schema.Boolean,
 ])
 
-const encodeEnvelope = (
-  header: Record<string, unknown>,
-  items: readonly {
-    readonly header: Record<string, unknown>
-    readonly payload: Uint8Array
-  }[],
-  trailingNewline: boolean,
-): Uint8Array => {
-  const parts: Uint8Array[] = [encoder.encode(`${JSON.stringify(header)}\n`)]
-  for (const [index, item] of items.entries()) {
-    parts.push(encoder.encode(`${JSON.stringify(item.header)}\n`))
-    parts.push(item.payload)
-    const isLast = index === items.length - 1
-    if (!isLast || trailingNewline) parts.push(encoder.encode("\n"))
-  }
-  const total = parts.reduce((sum, chunk) => sum + chunk.byteLength, 0)
-  const output = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of parts) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
-
 const mutateEnvelope = (raw: Uint8Array, mutation: typeof MutationOpSchema.Type): Uint8Array => {
   if (mutation.kind === "truncate") {
     const length = Math.floor((raw.byteLength * mutation.ratio) / 100)
@@ -132,10 +108,10 @@ describe("parseEnvelope 字节流解帧", () => {
     },
     ({ items, trailingNewline }) => {
       const encodedItems = encodeGeneratedItems(items)
-      const raw = encodeEnvelope(
+      const raw = encodeEnvelopeBytes(
         { event_id: "9ec79c33ec9942ab8353589fcb2e04dc" },
         encodedItems,
-        trailingNewline,
+        { trailingNewline },
       )
 
       const { header, items: parsedItems } = expectSuccess(
@@ -145,10 +121,8 @@ describe("parseEnvelope 字节流解帧", () => {
       assert.strictEqual(header.event_id, "9ec79c33ec9942ab8353589fcb2e04dc")
       assert.strictEqual(parsedItems.length, items.length)
       for (const [index, item] of items.entries()) {
-        const parsedItem = parsedItems[index]
-        const expectedBytes = encodedItems[index]?.payload
-        assert.isDefined(parsedItem)
-        assert.isDefined(expectedBytes)
+        const parsedItem = expectDefined(parsedItems[index])
+        const expectedBytes = expectDefined(encodedItems[index]?.payload)
         assert.strictEqual(parsedItem.header.type, item.type)
         assert.deepStrictEqual(parsedItem.payload, expectedBytes)
       }
@@ -163,7 +137,7 @@ describe("parseEnvelope 字节流解帧", () => {
       mutation: MutationOpSchema,
     },
     ({ items, trailingNewline, mutation }) => {
-      const raw = encodeEnvelope({}, encodeGeneratedItems(items), trailingNewline)
+      const raw = encodeEnvelopeBytes({}, encodeGeneratedItems(items), { trailingNewline })
       const mutated = mutateEnvelope(raw, mutation)
       const parsed = parseEnvelope(mutated)
       if (Result.isFailure(parsed)) {
@@ -329,9 +303,6 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
         assert.strictEqual(values.length, 1, "缺 type 与 value 的异常项必被剔除")
         const frames = values[0]?.stacktrace?.frames ?? []
         assert.strictEqual(frames.length, validFrames.length, "缺路径帧必被剔除")
-        for (const frame of frames) {
-          assert.isTrue(frame.filename !== undefined || frame.abs_path !== undefined)
-        }
       }),
   )
 

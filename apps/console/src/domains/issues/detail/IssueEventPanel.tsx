@@ -20,7 +20,7 @@ import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
 import { compact } from "#/shared/object.ts"
 import { QueryError, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 
 import { IssueCopyAsMenu } from "./CopyAsMenu.tsx"
 import { IssueEventsTable } from "./EventsTable.tsx"
@@ -50,12 +50,10 @@ function SelectedEventView({
   if (eventQuery.data === undefined) return <QueryFallback query={eventQuery} />
   if (eventQuery.data.selected === undefined) {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
-          <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        title={t("detail.body.noEvent")}
+        description={t("detail.body.noEventDescription")}
+      />
     )
   }
   return (

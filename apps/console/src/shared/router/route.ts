@@ -21,12 +21,11 @@ export async function queryOrNotFound<T>(promise: Promise<T>): Promise<T> {
   }
 }
 
+export const pageHeadTitle = (i18n: I18nInstance, page: string) => ({
+  meta: [{ title: pageTitle(i18n, page) }],
+})
+
 export function pageHead(key: string) {
-  return ({
-    match,
-  }: {
-    readonly match: { readonly context: { readonly i18n: I18nInstance } }
-  }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t(key)) }],
-  })
+  return ({ match }: { readonly match: { readonly context: { readonly i18n: I18nInstance } } }) =>
+    pageHeadTitle(match.context.i18n, match.context.i18n.t(key))
 }

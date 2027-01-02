@@ -14,11 +14,11 @@ import { useTranslation } from "react-i18next"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { CronMonitorDialog } from "./CronMonitorDialog.tsx"
 import { CronMonitorList } from "./CronMonitorList.tsx"
@@ -157,14 +157,10 @@ export function MonitorListScreen({
     content = <QueryFallback query={query} />
   } else if (query.data.length === 0) {
     content = (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{cron ? t("empty.title") : t("uptime.empty.title")}</EmptyTitle>
-          <EmptyDescription>
-            {cron ? t("empty.description") : t("uptime.empty.description")}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        title={cron ? t("empty.title") : t("uptime.empty.title")}
+        description={cron ? t("empty.description") : t("uptime.empty.description")}
+      />
     )
   } else {
     const actions = { canWrite, onEdit, onDelete }
@@ -184,15 +180,7 @@ export function MonitorListScreen({
           placeholder={cron ? t("filter.searchPlaceholder") : t("uptime.filter.searchPlaceholder")}
           className="max-w-xs"
         />
-        {rows === undefined ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{cron ? t("empty.filtered") : t("uptime.empty.filtered")}</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className="overflow-x-auto rounded-md border bg-card">{rows}</div>
-        )}
+        {rows ?? <EmptyState title={cron ? t("empty.filtered") : t("uptime.empty.filtered")} />}
       </div>
     )
   }
@@ -355,11 +343,7 @@ export function MonitorNotFound({
   return (
     <>
       <PageHeader title={pageTitle} />
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{notFoundTitle}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState title={notFoundTitle} />
     </>
   )
 }

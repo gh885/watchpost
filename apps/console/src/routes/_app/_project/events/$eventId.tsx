@@ -24,6 +24,7 @@ import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
   params: { parse: ({ eventId }) => parseEventIdParam(eventId) },
+  loaderDeps: ({ search }) => ({ projectId: search.projectId }),
   loader: async ({ context, params }) => {
     const { project } = context
     if (project === undefined) return
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/_app/_project/events/$eventId")({
       context.queryClient.query(eventQueries.detail(project.projectId, params.eventId)),
     )
   },
+  remountDeps: ({ params }) => params.eventId,
   head: pageHead("events:title"),
   component: EventDetailRoute,
 })

@@ -16,6 +16,7 @@ import {
   ProjectIdParamSchema,
   TimestampParamSchema,
   createSearchParser,
+  searchParamWithDefault,
   type SearchPatch,
 } from "#/shared/router/search.ts"
 
@@ -32,6 +33,18 @@ const IssueFeedViewSchema = Schema.Literals([
 
 export type IssueFeedView = typeof IssueFeedViewSchema.Type
 
+export const ISSUES_SEARCH_DEFAULTS = {
+  view: "feed",
+  trend: "auto",
+  status: "all",
+  range: "7d",
+} as const
+
+export const ISSUE_DETAIL_SEARCH_DEFAULTS = {
+  panel: "event",
+  tagSort: "-count",
+} as const
+
 const issueBaseFields = {
   projectId: Schema.optionalKey(ProjectIdParamSchema),
   environment: Schema.optionalKey(NonEmptyStringSchema),
@@ -42,29 +55,27 @@ const issueBaseFields = {
 
 const IssuesSearchSchema = Schema.Struct({
   ...issueBaseFields,
-  status: Schema.optionalKey(IssueViewStatusSchema),
-  view: Schema.optionalKey(IssueFeedViewSchema),
+  status: searchParamWithDefault(IssueViewStatusSchema, ISSUES_SEARCH_DEFAULTS.status),
+  view: searchParamWithDefault(IssueFeedViewSchema, ISSUES_SEARCH_DEFAULTS.view),
   query: Schema.optionalKey(Schema.String),
   sort: Schema.optionalKey(IssueSortSchema),
-  trend: Schema.optionalKey(IssueTrendRangeSchema),
+  trend: searchParamWithDefault(IssueTrendRangeSchema, ISSUES_SEARCH_DEFAULTS.trend),
   release: Schema.optionalKey(NonEmptyStringSchema),
+  range: searchParamWithDefault(IssueRangeSchema, ISSUES_SEARCH_DEFAULTS.range),
 })
-
-export type IssuesSearch = typeof IssuesSearchSchema.Type
-export type IssuesSearchPatch = SearchPatch<IssuesSearch>
 
 const IssueDetailSearchSchema = Schema.Struct({
   ...issueBaseFields,
   query: Schema.optionalKey(NonEmptyStringSchema),
   eventId: Schema.optionalKey(EventIdSchema),
-  panel: Schema.optionalKey(Schema.Literals(["event", "events", "attachments", "feedback"])),
+  panel: searchParamWithDefault(
+    Schema.Literals(["event", "events", "attachments", "feedback"]),
+    ISSUE_DETAIL_SEARCH_DEFAULTS.panel,
+  ),
   drawer: Schema.optionalKey(Schema.Literal("distributions")),
   tagKey: Schema.optionalKey(NonEmptyStringSchema),
-  tagSort: Schema.optionalKey(IssueTagSortSchema),
+  tagSort: searchParamWithDefault(IssueTagSortSchema, ISSUE_DETAIL_SEARCH_DEFAULTS.tagSort),
 })
-
-export type IssueDetailSearch = typeof IssueDetailSearchSchema.Type
-export type IssueDetailSearchPatch = SearchPatch<IssueDetailSearch>
 
 const withValidCustomRange = <
   T extends { readonly range?: string; readonly start?: number; readonly end?: number },
@@ -77,11 +88,17 @@ const withValidCustomRange = <
     : rest
 }
 
-export const parseIssuesSearch = createSearchParser(IssuesSearchSchema, withValidCustomRange)
-export const parseIssueDetailSearch = createSearchParser(
-  IssueDetailSearchSchema,
-  withValidCustomRange,
-)
+export const parseIssuesSearch = createSearchParser(IssuesSearchSchema, {
+  transform: withValidCustomRange,
+})
+export const parseIssueDetailSearch = createSearchParser(IssueDetailSearchSchema, {
+  transform: withValidCustomRange,
+})
+
+export type IssuesSearch = ReturnType<typeof parseIssuesSearch>
+export type IssuesSearchPatch = SearchPatch<IssuesSearch>
+export type IssueDetailSearch = ReturnType<typeof parseIssueDetailSearch>
+export type IssueDetailSearchPatch = SearchPatch<IssueDetailSearch>
 
 export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
   parseIssuesSearch({
@@ -107,14 +124,14 @@ export function issueListFilters(search: IssuesSearch, query: string): IssueList
       ? undefined
       : search.range
   return compact({
-    status: search.status === undefined || search.status === "all" ? undefined : search.status,
+    status: search.status === "all" ? undefined : search.status,
     search: query,
     level,
     environments: environments.length > 0 ? environments : undefined,
     release: search.release,
     sort: search.sort,
     trend: search.trend,
-    range: range ?? "7d",
+    range: range ?? ISSUES_SEARCH_DEFAULTS.range,
     start: search.start,
     end: search.end,
   })

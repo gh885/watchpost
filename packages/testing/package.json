@@ -7,14 +7,19 @@
     "./postgres": "./src/test-database.ts",
     "./fixtures": "./src/fixtures.ts",
     "./http": "./src/http.ts",
+    "./envelope": "./src/envelope.ts",
+    "./events": "./src/events.ts",
     "./effect": "./src/effect.ts",
+    "./ids": "./src/ids.ts",
     "./simulation": "./src/simulation.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@watchpost/events": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/runtime": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

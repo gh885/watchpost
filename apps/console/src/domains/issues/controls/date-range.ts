@@ -2,8 +2,12 @@ import { epochSecondsToDate, parseRelativeRange } from "@watchpost/contract"
 import { format, getUnixTime, startOfDay } from "date-fns"
 import type { TFunction } from "i18next"
 
-import type { IssuesSearch } from "#/domains/issues/search/params.ts"
+import { ISSUES_SEARCH_DEFAULTS, type IssuesSearch } from "#/domains/issues/search/params.ts"
 import { dateFormat } from "#/shared/format.ts"
+
+export type IssueDateRangeSearch = Pick<IssuesSearch, "start" | "end"> & {
+  readonly range?: IssuesSearch["range"] | undefined
+}
 
 export type RelativeRangeOption = readonly [value: string, label: string]
 
@@ -68,8 +72,8 @@ export function filterRelativeRangeOptions(
   return matches
 }
 
-export function formatRangeTriggerLabel(search: IssuesSearch, language: string): string {
-  const selectedRange = search.range ?? "7d"
+export function formatRangeTriggerLabel(search: IssueDateRangeSearch, language: string): string {
+  const selectedRange = search.range ?? ISSUES_SEARCH_DEFAULTS.range
   if (search.range === "custom" && search.start !== undefined && search.end !== undefined) {
     const fmt = dateFormat(language, { month: "short", day: "numeric", timeZone: "UTC" })
     return `${fmt.format(epochSecondsToDate(search.start))} – ${fmt.format(epochSecondsToDate(search.end))}`

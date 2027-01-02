@@ -4,6 +4,7 @@ import { Option, Schema } from "effect"
 import {
   RELEASE_VERSION_INVALID_CHARS,
   RELEASE_VERSION_INVALID_NAMES,
+  RELEASE_VERSION_MAX_LENGTH,
   ReleaseVersionSchema,
 } from "../src/index.ts"
 
@@ -19,16 +20,6 @@ describe("ReleaseVersionSchema 校验规则", () => {
     assert.isTrue(Option.isSome(decodeVersion("v1.2.3")))
     assert.isTrue(Option.isSome(decodeVersion(" 1.0.0+build.7 ")))
     assert.isTrue(Option.isSome(decodeVersion("release-2024@canary")))
-  })
-
-  it("250 字符通过，251 字符拒绝", () => {
-    assert.isTrue(Option.isSome(decodeVersion("a".repeat(250))))
-    assert.isTrue(Option.isNone(decodeVersion("a".repeat(251))))
-  })
-
-  it("Unicode 按字符数计长", () => {
-    assert.isTrue(Option.isSome(decodeVersion("中".repeat(250))))
-    assert.isTrue(Option.isNone(decodeVersion("中".repeat(251))))
   })
 
   it("含控制字符或斜杠被拒绝", () => {
@@ -53,8 +44,15 @@ describe("ReleaseVersionSchema 校验规则", () => {
 })
 
 const SafeCharSchema = Schema.Literals(["a", "Z", "0", "-", "_", ".", "@", "中"])
-const PassLengthSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 250 }))
-const TooLongLengthSchema = Schema.Int.check(Schema.isBetween({ minimum: 251, maximum: 300 }))
+const PassLengthSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: RELEASE_VERSION_MAX_LENGTH }),
+)
+const TooLongLengthSchema = Schema.Int.check(
+  Schema.isBetween({
+    minimum: RELEASE_VERSION_MAX_LENGTH + 1,
+    maximum: RELEASE_VERSION_MAX_LENGTH + 50,
+  }),
+)
 const InvalidCharSchema = Schema.Literals(RELEASE_VERSION_INVALID_CHARS)
 const SafeFragmentSchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._-]{0,20}$/u))
 

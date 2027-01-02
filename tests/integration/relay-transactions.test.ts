@@ -10,22 +10,17 @@ import { decodeJson, makeDecoder, nowSeconds, waitUntil } from "@watchpost/testi
 import { Effect, Option } from "effect"
 
 import {
-  buildEnvelope,
   buildEventEnvelope,
+  buildTransactionEnvelope,
   makeEventId,
   messagePayload,
 } from "../shared/envelope.ts"
+import { outcomeQuantity, readOutcomeRows } from "../shared/outcomes.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, type TenantClient, withEndToEnd } from "./harness.ts"
-import { outcomeQuantity, readOutcomeRows } from "./outcomes.ts"
 
 const TRACE_ID = makeDecoder(TraceIdSchema)("1391e2e599eb4dc79d7a13112db3be2a")
 const SPAN_ID = "a1b2c3d4e5f60718"
-
-const buildTransactionEnvelope = (
-  eventId: string,
-  payload: Readonly<Record<string, unknown>>,
-): string => buildEnvelope({ event_id: eventId }, [{ header: { type: "transaction" }, payload }])
 
 const transactionPayload = (eventId: string, now: number): Record<string, unknown> => ({
   event_id: eventId,

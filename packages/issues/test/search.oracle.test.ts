@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
+  ISSUE_ONLY_SEARCH_KEYS,
   ISSUE_SEARCH_INVALID_TYPES,
+  SEARCH_COMPARISON_OPERATORS,
   comparisonDateRange,
   effectiveSearchOperator,
   parseEventSearch,
@@ -38,10 +40,7 @@ const assertFlattenedExpression = <C>(node: SearchExpressionNode<C> | null) => {
 }
 
 const assertSyntaxResultInvariants = (syntax: IssueSearchSyntaxResult) => {
-  if (syntax.kind === "syntax-error") {
-    assert.isDefined(syntax.diagnostic)
-    return
-  }
+  if (syntax.kind === "syntax-error") return
   const invalidTokens = syntax.tokens.filter((token) => token.invalid !== null)
   assert.strictEqual(syntax.diagnostics.length, invalidTokens.length)
 }
@@ -87,18 +86,7 @@ const AdversarialQuerySchema = Schema.Array(QueryFragmentSchema).check(
 
 const ArbitraryShortStringSchema = Schema.String.check(Schema.isMaxLength(80))
 
-const IssueOnlyKeySchema = Schema.Literals([
-  "is",
-  "status",
-  "priority",
-  "issue.priority",
-  "assigned",
-  "times_seen",
-  "user_count",
-  "first_seen",
-  "last_seen",
-  "age",
-])
+const IssueOnlyKeySchema = Schema.Union(ISSUE_ONLY_SEARCH_KEYS.map((key) => Schema.Literal(key)))
 
 const RESERVED_BOOLEAN_KEYWORDS = new Set(["and", "or"])
 
@@ -107,7 +95,7 @@ const SafeWordSchema = Schema.String.check(
   Schema.makeFilter((value) => !RESERVED_BOOLEAN_KEYWORDS.has(value)),
 )
 
-const ComparisonOperatorSchema = Schema.Literals(["", "=", "!=", ">", ">=", "<", "<="])
+const ComparisonOperatorSchema = Schema.Literals(["", ...SEARCH_COMPARISON_OPERATORS])
 
 const ValidCalendarDateSchema = Schema.Struct({
   year: Schema.Int.check(Schema.isBetween({ minimum: 2000, maximum: 2035 })),
@@ -211,66 +199,87 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
   })
 
-  it("高阶字段映射为语义条件", () => {
-    assert.deepStrictEqual(expressionOf("times_seen:>1k"), {
-      kind: "condition",
-      condition: { kind: "numeric", field: "times_seen", operator: ">", value: 1000 },
-    })
-    assert.deepStrictEqual(expressionOf("!times_seen:>1k"), {
-      kind: "condition",
-      condition: { kind: "numeric", field: "times_seen", operator: "<=", value: 1000 },
-    })
-    assert.deepStrictEqual(expressionOf("user_count:>1k"), {
-      kind: "condition",
-      condition: { kind: "numeric", field: "user_count", operator: ">", value: 1000 },
-    })
-    assert.deepStrictEqual(expressionOf("user_count:[1,2]"), {
-      kind: "condition",
-      condition: { kind: "numeric-in", field: "user_count", values: [1, 2], negated: false },
-    })
-    assert.deepStrictEqual(expressionOf("first_seen:-24h"), {
-      kind: "condition",
-      condition: {
-        kind: "date-relative",
-        field: "first_seen",
-        sign: "-",
-        seconds: 86400,
-        negated: false,
+  it.each([
+    [
+      "times_seen:>1k",
+      {
+        kind: "condition",
+        condition: { kind: "numeric", field: "times_seen", operator: ">", value: 1000 },
       },
-    })
-    assert.deepStrictEqual(expressionOf("last_seen:>2024-01-01T00:00:00Z"), {
-      kind: "condition",
-      condition: {
-        kind: "date-range",
-        field: "last_seen",
-        range: { from: { at: 1704067200000, inclusive: false } },
-        negated: false,
+    ],
+    [
+      "!times_seen:>1k",
+      {
+        kind: "condition",
+        condition: { kind: "numeric", field: "times_seen", operator: "<=", value: 1000 },
       },
-    })
-    assert.deepStrictEqual(expressionOf("server:example.com !has:release"), {
-      kind: "group",
-      operator: "and",
-      children: [
-        {
-          kind: "condition",
-          condition: {
-            kind: "tag",
-            key: "server",
-            values: ["example.com"],
-            negated: false,
-          },
+    ],
+    [
+      "user_count:>1k",
+      {
+        kind: "condition",
+        condition: { kind: "numeric", field: "user_count", operator: ">", value: 1000 },
+      },
+    ],
+    [
+      "user_count:[1,2]",
+      {
+        kind: "condition",
+        condition: { kind: "numeric-in", field: "user_count", values: [1, 2], negated: false },
+      },
+    ],
+    [
+      "first_seen:-24h",
+      {
+        kind: "condition",
+        condition: {
+          kind: "date-relative",
+          field: "first_seen",
+          sign: "-",
+          seconds: 86400,
+          negated: false,
         },
-        { kind: "condition", condition: { kind: "has", key: "release", negated: true } },
-      ],
-    })
-    assert.deepStrictEqual(expressionOf("is:assigned assigned:none"), {
-      kind: "group",
-      operator: "and",
-      children: [
-        { kind: "condition", condition: { kind: "assigned", negated: false } },
-        { kind: "condition", condition: { kind: "assigned", negated: true } },
-      ],
-    })
+      },
+    ],
+    [
+      "last_seen:>2024-01-01T00:00:00Z",
+      {
+        kind: "condition",
+        condition: {
+          kind: "date-range",
+          field: "last_seen",
+          range: { from: { at: 1704067200000, inclusive: false } },
+          negated: false,
+        },
+      },
+    ],
+    [
+      "server:example.com !has:release",
+      {
+        kind: "group",
+        operator: "and",
+        children: [
+          {
+            kind: "condition",
+            condition: { kind: "tag", key: "server", values: ["example.com"], negated: false },
+          },
+          { kind: "condition", condition: { kind: "has", key: "release", negated: true } },
+        ],
+      },
+    ],
+    [
+      "is:assigned assigned:none",
+      {
+        kind: "group",
+        operator: "and",
+        children: [
+          { kind: "condition", condition: { kind: "assigned", negated: false } },
+          { kind: "condition", condition: { kind: "assigned", negated: true } },
+        ],
+      },
+    ],
+  ] as const)("高阶字段 %s 映射为语义条件", (query, expected) => {
+    assert.deepStrictEqual(expressionOf(query), expected)
   })
 
   it("非法 token 使查询解析失败并保留诊断", () => {

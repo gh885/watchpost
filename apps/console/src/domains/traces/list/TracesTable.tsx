@@ -1,7 +1,5 @@
 import { IconWarning } from "@sentry/icons/warning"
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper, useTable } from "@tanstack/react-table"
-import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { ProjectId, TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -13,11 +11,12 @@ import {
 } from "#/domains/traces/format.ts"
 import { spanBarColor } from "#/domains/traces/palette.ts"
 import { formatUtcDateTime } from "#/shared/format.ts"
+import { createConsoleColumnHelper, useDataTable } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
-import { TraceDataTable, traceTableFeatures, type TraceTableQuery } from "./TraceDataTable.tsx"
+import { TraceDataTable, type TraceTableQuery } from "./TraceDataTable.tsx"
 
-const columnHelper = createColumnHelper<typeof traceTableFeatures, TraceSummaryItem>()
+const columnHelper = createConsoleColumnHelper<TraceSummaryItem>()
 
 function TraceBreakdownBar({
   breakdowns,
@@ -180,14 +179,12 @@ export function TracesTable({
     }),
   ])
 
-  const table = useTable({
+  const table = useDataTable({
     key: "traces-table",
-    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => item.trace_id,
   })
-  useTanStackTableDevtools(table)
 
   return (
     <TraceDataTable

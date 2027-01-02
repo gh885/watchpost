@@ -1,25 +1,17 @@
 import { Link } from "@tanstack/react-router"
-import {
-  columnSizingFeature,
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table"
-import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { EventSummary, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
+import {
+  createConsoleColumnHelper,
+  DataTable,
+  useDataTable,
+} from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
-const features = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
-
-const columnHelper = createColumnHelper<typeof features, EventSummary>()
+const columnHelper = createConsoleColumnHelper<EventSummary>()
 
 export function EventsTable({
   events,
@@ -73,14 +65,12 @@ export function EventsTable({
     }),
   ])
 
-  const table = useTable({
+  const table = useDataTable({
     key: "events-table",
-    features,
     columns,
     data: events,
     getRowId: (event) => event.event_id,
   })
-  useTanStackTableDevtools(table)
 
   return <DataTable table={table} density="compact" virtualize={{ estimateRowHeight: 65 }} />
 }
