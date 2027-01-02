@@ -55,7 +55,7 @@ export const listTransactionsQuery = Effect.fn("TraceStore.listTransactions")(fu
   projectId: ProjectId,
   query: ListTransactionsQuery,
 ) {
-  const windowSeconds = Math.max(1, query.end - query.start)
+  const windowSeconds = query.end - query.start
   const db = yield* Db
   const rows = yield* db
     .select({

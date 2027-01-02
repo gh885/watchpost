@@ -1,5 +1,5 @@
-import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
+import type { CorruptError, InvalidError, UnavailableError } from "@watchpost/failure"
+import { Db, atDatabase, deleteInBatches, epochBuckets, toDate } from "@watchpost/postgres"
 import { type ProjectId, ProjectIdSchema } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Context, Effect, Option, Order, Layer, Schema } from "effect"
@@ -58,13 +58,8 @@ export type UsageSeriesQuery = {
 const UPSERT_BATCH_SIZE = 500
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 
-type MutableGroup = {
-  category: Option.Option<DataCategory>
-  outcome: Option.Option<Outcome>
-  reason: Option.Option<string>
-  projectId: Option.Option<ProjectId>
-  counts: Map<number, number>
-  totals: number
+type MutableGroup = Omit<UsageGroup, "series" | "totals"> & {
+  readonly counts: Map<number, number>
 }
 
 export const mergeOutcomeDeltas = (
@@ -141,10 +136,14 @@ const recordDeltas = Effect.fn("OutcomeStore.recordDeltas")(function* (
 })
 
 const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQuery) {
-  const intervals = epochIntervals(query.start, query.end, query.intervalSeconds)
+  const { intervals, timestamp } = yield* epochBuckets(
+    ingestOutcomes.bucket,
+    query.start,
+    query.end,
+    query.intervalSeconds,
+  )
   const groups = new Map<string, MutableGroup>()
   if (query.projectIds.length > 0 && intervals.length > 0) {
-    const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.bucket}, to_timestamp(0))`
     const expandedCategories = expandDataCategories(query.categories)
     const conditions = [
       inArray(ingestOutcomes.projectId, [...query.projectIds]),
@@ -157,7 +156,7 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     const db = yield* Db
     const rows = yield* db
       .select({
-        start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
+        start: timestamp,
         projectId: ingestOutcomes.projectId,
         category: ingestOutcomes.category,
         outcome: ingestOutcomes.outcome,
@@ -199,12 +198,10 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
           reason: hasReason && row.reason.length > 0 ? Option.some(row.reason) : Option.none(),
           projectId: hasProject ? decodeProjectId(row.projectId) : Option.none(),
           counts: new Map<number, number>(),
-          totals: 0,
         }
         groups.set(key, group)
       }
       group.counts.set(row.start, (group.counts.get(row.start) ?? 0) + row.value)
-      group.totals += row.value
     }
   }
 
@@ -213,14 +210,17 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     end: query.end,
     intervalSeconds: query.intervalSeconds,
     intervals,
-    groups: [...groups.values()].map((group) => ({
-      category: group.category,
-      outcome: group.outcome,
-      reason: group.reason,
-      projectId: group.projectId,
-      series: intervals.map((interval) => group.counts.get(interval) ?? 0),
-      totals: group.totals,
-    })),
+    groups: [...groups.values()].map(({ counts, category, outcome, reason, projectId }) => {
+      const values = intervals.map((interval) => counts.get(interval) ?? 0)
+      return {
+        category,
+        outcome,
+        reason,
+        projectId,
+        series: values,
+        totals: values.reduce((sum, value) => sum + value, 0),
+      }
+    }),
   } satisfies UsageSeries
 })
 
@@ -245,8 +245,10 @@ export class OutcomeStore extends Context.Service<
     readonly usage: (
       projectId: ProjectId,
       window: UsageWindow,
-    ) => Effect.Effect<readonly UsageBucket[], OutcomeError, Db>
-    readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, OutcomeError, Db>
+    ) => Effect.Effect<readonly UsageBucket[], OutcomeError | InvalidError, Db>
+    readonly series: (
+      query: UsageSeriesQuery,
+    ) => Effect.Effect<UsageSeries, OutcomeError | InvalidError, Db>
     readonly prune: (before: Date, batchSize?: number) => Effect.Effect<number, OutcomeError, Db>
   }
 >()("watchpost/inbox/OutcomeStore") {

@@ -1,6 +1,6 @@
 export { Database, Db, TxDb, live, type Connection, type Queryable } from "./client.ts"
 export {
-  epochIntervals,
+  epochBuckets,
   epochMillis,
   epochOf,
   epochOfNullable,

@@ -22,6 +22,12 @@
 
 持久化以 `(project_id, event_id)` 为共享身份。错误索引、事务根 Span 任一存在时，重放不能再生成另一份业务事实；根 Span 冲突必须回滚整批子 Span。重放只能补缺失正文，不能覆盖已有内容或延长保留期。清理先删过期索引与 Span，再确认两类引用均不存在才删正文，避免清理过程中晚提交的任务留下空索引。
 
+## 时间序列统计
+
+参考 Sentry `src/sentry/snuba/metrics/query.py` 对时间范围和粒度的联合校验。这里按 PostgreSQL `date_bin` 的 Unix 纪元对齐，首尾不满整桶也占一个点；超限明确拒绝，不向下取整或截断尾部。用量源数据按分钟预聚合，以分钟桶起点归属窗口，只支持整分钟倍数的粒度。
+
+事务概览、Web Vitals 和序列共用一个只读快照。吞吐率的分母是当前桶和查询窗口的交集时长；不完整标记只提示边界和上报延迟，不补齐未查询的时间。
+
 ## Cron 签到与时钟
 
 参考 Sentry `src/sentry/monitors/consumers/monitor_consumer.py`、`validators.py` 与 `logic/monitor_environment.py`。同步 Ping 与队列签到没有共同的 Kafka 顺序；显式 GUID 先按项目与 GUID 加事务锁，再锁定监控。配置变更、签到和时钟扫描以监控行为互斥边界，扫描跳过在写的监控。已结束或归属不符的签到不创建环境、不写 SDK 配置；SDK 配置仅接受比当前版本更新的接收时间。监控和环境独立静音，不复制开关。
