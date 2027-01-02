@@ -97,19 +97,16 @@ export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
     end: Option.getOrUndefined(view.end),
   })
 
-export function issueListFilters(
-  search: IssuesSearch,
-  query: string,
-): { readonly range: string; readonly filters: IssueListFilters } {
-  const level =
-    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
+export function issueListFilters(search: IssuesSearch, query: string): IssueListFilters {
+  let level: IssueListFilters["level"]
+  if (search.view === "errors") level = "error"
+  if (search.view === "warnings") level = "warning"
   const environments = search.environment?.split(",").filter(Boolean) ?? []
-  const range = search.range ?? "7d"
-  const customRange =
-    search.range === "custom" && search.start !== undefined && search.end !== undefined
-      ? { start: search.start, end: search.end }
-      : undefined
-  const filters: IssueListFilters = compact({
+  const range =
+    search.range === "custom" && (search.start === undefined || search.end === undefined)
+      ? undefined
+      : search.range
+  return compact({
     status: search.status === undefined || search.status === "all" ? undefined : search.status,
     search: query,
     level,
@@ -117,9 +114,8 @@ export function issueListFilters(
     release: search.release,
     sort: search.sort,
     trend: search.trend,
-    range,
-    start: customRange?.start,
-    end: customRange?.end,
+    range: range ?? "7d",
+    start: search.start,
+    end: search.end,
   })
-  return { range, filters }
 }

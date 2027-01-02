@@ -14,7 +14,7 @@ import {
   formatTraceCount,
   isNonFailureStatus,
 } from "#/domains/traces/format.ts"
-import { traceBoundsOf } from "#/domains/traces/waterfall/layout.ts"
+import { traceBoundsOf, type TraceLayoutNode } from "#/domains/traces/waterfall/layout.ts"
 import { copyWithToast } from "#/shared/clipboard.ts"
 import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
@@ -22,20 +22,15 @@ import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
 import { Separator } from "@/components/ui/separator.tsx"
 
-const rootSpanOf = (spans: readonly TraceSpan[]): TraceSpan | undefined => {
-  const top = spans.find((span) => span.is_transaction && Option.isNone(span.parent_span_id))
-  if (top !== undefined) return top
-  const spanIds = new Set(spans.map((span) => span.span_id))
-  const orphan = spans.find(
-    (span) =>
-      span.is_transaction &&
-      Option.exists(span.parent_span_id, (parentId) => !spanIds.has(parentId)),
-  )
-  return orphan ?? spans.find((span) => span.is_transaction) ?? spans[0]
+const rootSpanOf = (nodes: readonly TraceLayoutNode[]): TraceSpan | undefined => {
+  const top = nodes.find(({ span }) => span.is_transaction && Option.isNone(span.parent_span_id))
+  const root = nodes.find((node) => node.parentKey === undefined && node.span.is_transaction)
+  return (top ?? root ?? nodes.find(({ span }) => span.is_transaction) ?? nodes[0])?.span
 }
 
 const traceProjectLabels = (
   trace: TraceResponse,
+  root: TraceSpan | undefined,
   projectSlugs: ReadonlyMap<ProjectId, string> | undefined,
   fallbackSlug: string | undefined,
 ): readonly string[] => {
@@ -46,7 +41,6 @@ const traceProjectLabels = (
     seen.add(id)
     labels.push(projectSlugs?.get(id) ?? id)
   }
-  const root = rootSpanOf(trace.spans)
   if (root !== undefined) add(root.project_id)
   for (const span of trace.spans) add(span.project_id)
   for (const error of trace.errors) add(error.project_id)
@@ -68,14 +62,19 @@ export type TraceHeaderProps = {
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
 }
 
-function traceHeaderData(trace: TraceResponse) {
-  return { root: rootSpanOf(trace.spans), bounds: traceBoundsOf(trace) }
-}
-
-function TraceMetadata({ trace, traceId, projectSlug, projectSlugs }: TraceHeaderProps) {
+function TraceMetadata({
+  trace,
+  traceId,
+  projectSlug,
+  projectSlugs,
+  root,
+  start,
+}: TraceHeaderProps & {
+  readonly root: TraceSpan | undefined
+  readonly start: number
+}) {
   const { t, i18n } = useTranslation("traces")
-  const { root, bounds } = traceHeaderData(trace)
-  const projects = traceProjectLabels(trace, projectSlugs, projectSlug)
+  const projects = traceProjectLabels(trace, root, projectSlugs, projectSlug)
   const items: MetadataItem[] = [
     {
       key: "traceId",
@@ -87,7 +86,7 @@ function TraceMetadata({ trace, traceId, projectSlug, projectSlugs }: TraceHeade
       key: "startedAt",
       icon: <IconCalendar aria-hidden="true" size="xs" />,
       label: t("detail.metadata.startedAt"),
-      value: formatUtcDateTime(bounds.start, i18n.language),
+      value: formatUtcDateTime(start, i18n.language),
     },
   ]
   if (projects.length > 0) {
@@ -152,9 +151,14 @@ function TraceMetadata({ trace, traceId, projectSlug, projectSlugs }: TraceHeade
   )
 }
 
-export function TraceDetailHeader({ trace, traceId, projectSlug, projectSlugs }: TraceHeaderProps) {
+export function TraceDetailHeader({
+  nodes,
+  ...props
+}: TraceHeaderProps & { readonly nodes: readonly TraceLayoutNode[] }) {
   const { t, i18n } = useTranslation("traces")
-  const { root, bounds } = traceHeaderData(trace)
+  const { trace, traceId } = props
+  const root = rootSpanOf(nodes)
+  const bounds = traceBoundsOf(trace)
   const title = Option.getOrElse(
     Option.orElse(root?.description ?? Option.none(), () => root?.op ?? Option.none()),
     () => traceId,
@@ -186,12 +190,7 @@ export function TraceDetailHeader({ trace, traceId, projectSlug, projectSlugs }:
               </Badge>
             )}
           </div>
-          <TraceMetadata
-            trace={trace}
-            traceId={traceId}
-            projectSlug={projectSlug}
-            projectSlugs={projectSlugs}
-          />
+          <TraceMetadata {...props} root={root} start={bounds.start} />
         </div>
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
           {stats.map(([label, value]) => (

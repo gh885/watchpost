@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { useActiveOrganization } from "#/auth/organization.ts"
 import { AuditLogTable } from "#/domains/audit/AuditLogTable.tsx"
 import { auditQueries } from "#/domains/audit/queries.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SettingsCard, SettingsPage } from "@/components/settings-card.tsx"
@@ -23,34 +23,45 @@ export const Route = createFileRoute("/_app/settings/organization/audit-log")({
 function AuditLogRoute() {
   const { t } = useTranslation("settings")
   const { organizationId } = useActiveOrganization()
-  const query = useInfiniteQuery(auditQueries.list(organizationId))
+  const query = useInfiniteQuery({
+    ...auditQueries.list(organizationId),
+    select: ({ pages }) => pages.flatMap((page) => page.entries),
+  })
   if (organizationId === undefined) return null
-  const entries = query.data?.pages.flatMap((page) => page.entries) ?? []
+  const entries = query.data
+  let content
+  if (entries === undefined) {
+    content = <QueryFallback query={query} />
+  } else if (entries.length === 0) {
+    content = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("audit.empty.title")}</EmptyTitle>
+          <EmptyDescription>{t("audit.empty.description")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else {
+    content = (
+      <>
+        <AuditLogTable entries={entries} />
+        <div className="p-4">
+          <LoadMoreButton query={query} label={t("audit.loadMore")} />
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
       <PageHeader title={t("audit.title")} />
       <SettingsPage>
         <SettingsCard title={t("audit.title")} description={t("audit.description")}>
-          {query.isPending ? (
-            <QueryPendingSkeleton />
-          ) : query.isError ? (
-            <QueryError onRetry={() => void query.refetch()} />
-          ) : entries.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t("audit.empty.title")}</EmptyTitle>
-                <EmptyDescription>{t("audit.empty.description")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <AuditLogTable entries={entries} />
+          {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
+          {query.isFetchNextPageError && (
+            <RefetchErrorBanner onRetry={() => query.fetchNextPage()} />
           )}
-          {entries.length > 0 ? (
-            <div className="p-4">
-              <LoadMoreButton query={query} label={t("audit.loadMore")} />
-            </div>
-          ) : null}
+          {content}
         </SettingsCard>
       </SettingsPage>
     </>

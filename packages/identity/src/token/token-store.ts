@@ -28,7 +28,8 @@ export class TokenStore extends Context.Service<
         authorize: Effect.fn("TokenStore.authorize")(function* (token) {
           if (token === "") return yield* unauthorized()
           const hash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
-          const [candidate] = yield* (yield* Db)
+          const db = yield* Db
+          const [candidate] = yield* db
             .select({
               id: authTokens.id,
               name: authTokens.name,
@@ -51,11 +52,14 @@ export class TokenStore extends Context.Service<
           if (!row.enabled || Option.exists(row.expiresAt, (expiresAt) => expiresAt <= now)) {
             return yield* unauthorized()
           }
-          const subject = Option.isSome(row.userId)
-            ? { kind: "user" as const, userId: row.userId.value }
-            : Option.isSome(row.organizationId)
-              ? { kind: "organization" as const, organizationId: row.organizationId.value }
-              : yield* new CorruptError({ reason: "token 没有主体" })
+          let subject: TokenAccess["subject"]
+          if (Option.isSome(row.userId)) {
+            subject = { kind: "user", userId: row.userId.value }
+          } else if (Option.isSome(row.organizationId)) {
+            subject = { kind: "organization", organizationId: row.organizationId.value }
+          } else {
+            return yield* new CorruptError({ reason: "token 没有主体" })
+          }
           return yield* decodeTokenAccess({
             tokenId: row.id,
             name: row.name,

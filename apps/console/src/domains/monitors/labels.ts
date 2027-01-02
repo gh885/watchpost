@@ -1,6 +1,7 @@
 import {
   CronScheduleSchema,
   MAX_CHECKIN_MARGIN_MINUTES,
+  MAX_MONITOR_ACTIONS,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   MAX_UPTIME_BODY_BYTES,
@@ -19,8 +20,6 @@ import {
   type UptimeIntervalSeconds,
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
-
-import { localizedStandardSchema, type StringFieldSchema } from "#/shared/schema.ts"
 
 import { isMonitorFieldError, type MonitorFieldError } from "./validation.ts"
 
@@ -232,6 +231,8 @@ const monitorErrorLabel = (
       return t("validation.webhookInvalid")
     case "emailInvalid":
       return t("validation.emailInvalid")
+    case "tooManyActions":
+      return t("settings:alerts.dialog.tooManyActions", { max: MAX_MONITOR_ACTIONS })
     case "urlInvalid":
       return t("uptime.validation.urlInvalid")
     case "timeoutRange":
@@ -256,10 +257,5 @@ const monitorErrorLabel = (
   }
 }
 
-export const monitorFieldValidator = <S extends StringFieldSchema>(
-  t: TFunction<"monitors">,
-  schema: S,
-) =>
-  localizedStandardSchema(schema, (key) =>
-    monitorErrorLabel(t, isMonitorFieldError(key) ? key : undefined),
-  )
+export const monitorError = (t: TFunction<"monitors">) => (key: string) =>
+  monitorErrorLabel(t, isMonitorFieldError(key) ? key : undefined)

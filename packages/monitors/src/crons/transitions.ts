@@ -3,7 +3,8 @@ import { CorruptError } from "@watchpost/failure"
 import { atDatabase, atDecode, epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, desc, eq, gt, isNull, lte, ne } from "drizzle-orm"
-import { Effect, Result, Schema } from "effect"
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
+import { Effect, Option, Result, Schema } from "effect"
 
 import { enqueueMonitorNotifications } from "../notifications/enqueue.ts"
 import {
@@ -73,13 +74,13 @@ const dispatchMonitorEvent = Effect.fnUntraced(function* (
     incident_id: incidentId,
     checkin_id: checkinId,
     checkin_status: input.checkinStatus,
-    ...(input.expectedTime !== null ? { expected_time: input.expectedTime } : {}),
-    ...(input.durationMs !== null ? { duration_ms: input.durationMs } : {}),
+    expected_time: Option.fromNullOr(input.expectedTime),
+    duration_ms: Option.fromNullOr(input.durationMs),
     fired_at: input.firedAt,
   })
 })
 
-export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
+const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
   db: Queryable,
   envId: string,
   config: ParsedCronMonitorConfig,
@@ -90,26 +91,23 @@ export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
     readonly status?: CronEnvStatus
   },
 ) {
-  const shouldAdvance = input.lastCheckin === null || input.lastCheckin <= input.referenceAt
+  const shouldAdvance = input.lastCheckin === null || input.lastCheckin <= input.checkinAt
   if (!shouldAdvance && input.status === undefined) return
-  const next = shouldAdvance ? computeNextCheckin(input.referenceAt, config) : undefined
+  const patch: PgUpdateSetSource<typeof cronMonitorEnvironments> = { status: input.status }
+  if (shouldAdvance) {
+    const next = computeNextCheckin(input.referenceAt, config)
+    patch.lastCheckin = toDate(input.checkinAt)
+    patch.nextCheckin = toDate(next.nextCheckin)
+    patch.nextCheckinLatest = toDate(next.nextCheckinLatest)
+  }
   yield* db
     .update(cronMonitorEnvironments)
-    .set({
-      ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(next !== undefined
-        ? {
-            lastCheckin: toDate(input.checkinAt),
-            nextCheckin: toDate(next.nextCheckin),
-            nextCheckinLatest: toDate(next.nextCheckinLatest),
-          }
-        : {}),
-    })
+    .set(patch)
     .where(eq(cronMonitorEnvironments.id, envId))
     .pipe(atDatabase)
 })
 
-export const hasNewerStatusCheckIn = Effect.fnUntraced(function* (
+const hasNewerStatusCheckIn = Effect.fnUntraced(function* (
   db: Queryable,
   envId: string,
   dateAddedSec: number,
@@ -154,18 +152,20 @@ const recentTerminalCheckIns = Effect.fnUntraced(function* (
     .pipe(atDatabase)
 })
 
-export const applyFailedTransition = Effect.fnUntraced(function* (
+export type CheckInTransition = {
+  readonly checkinId: string
+  readonly checkinStatus: CheckInStatus
+  readonly checkinAt: number
+  readonly referenceAt: number
+  readonly expectedTime: number | null
+  readonly durationMs: number | null
+  readonly firedAt: number
+}
+
+const applyFailedTransition = Effect.fnUntraced(function* (
   db: Queryable,
   ctx: LockedMonitorContext,
-  input: {
-    readonly checkinId: string
-    readonly checkinStatus: CheckInStatus
-    readonly checkinAt: number
-    readonly referenceAt: number
-    readonly expectedTime: number | null
-    readonly durationMs: number | null
-    readonly firedAt: number
-  },
+  input: CheckInTransition,
 ) {
   if (ctx.envStatus === "error") {
     yield* advanceEnvironmentSchedule(db, ctx.envId, ctx.config, {
@@ -249,17 +249,10 @@ export const applyFailedTransition = Effect.fnUntraced(function* (
   return false
 })
 
-export const applyOkTransition = Effect.fnUntraced(function* (
+const applyOkTransition = Effect.fnUntraced(function* (
   db: Queryable,
   ctx: LockedMonitorContext,
-  input: {
-    readonly checkinId: string
-    readonly checkinAt: number
-    readonly referenceAt: number
-    readonly expectedTime: number | null
-    readonly durationMs: number | null
-    readonly firedAt: number
-  },
+  input: CheckInTransition,
 ) {
   const [openIncident] = yield* db
     .select({ id: cronIncidents.id })
@@ -326,6 +319,27 @@ export const applyOkTransition = Effect.fnUntraced(function* (
   })
 })
 
+export const applyCheckInTransition = Effect.fnUntraced(function* (
+  db: Queryable,
+  ctx: LockedMonitorContext,
+  input: CheckInTransition,
+) {
+  if (input.checkinStatus === "in_progress") {
+    yield* advanceEnvironmentSchedule(db, ctx.envId, ctx.config, {
+      lastCheckin: ctx.lastCheckin,
+      checkinAt: input.checkinAt,
+      referenceAt: input.referenceAt,
+    })
+    return
+  }
+  if (yield* hasNewerStatusCheckIn(db, ctx.envId, input.checkinAt)) return
+  if (input.checkinStatus === "ok") {
+    yield* applyOkTransition(db, ctx, input)
+  } else {
+    yield* applyFailedTransition(db, ctx, input)
+  }
+})
+
 export const decodeMonitorContextConfig = Effect.fnUntraced(function* (
   monitorId: unknown,
   projectId: unknown,
@@ -334,7 +348,8 @@ export const decodeMonitorContextConfig = Effect.fnUntraced(function* (
 ) {
   const parsedMonitorId = yield* decodeMonitorId(monitorId).pipe(atDecode)
   const parsedProjectId = yield* decodeProjectId(projectId).pipe(atDecode)
-  const parsedConfig = parseCronMonitorConfig(yield* decodeConfig(config).pipe(atDecode))
+  const decodedConfig = yield* decodeConfig(config).pipe(atDecode)
+  const parsedConfig = parseCronMonitorConfig(decodedConfig)
   if (Result.isFailure(parsedConfig)) {
     return yield* new CorruptError({ reason: parsedConfig.failure })
   }

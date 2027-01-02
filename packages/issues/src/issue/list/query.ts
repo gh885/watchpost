@@ -1,4 +1,4 @@
-import { Db, atDatabase, msCursorEpoch, msTruncated, slicePage, toDate } from "@watchpost/postgres"
+import { Db, atDatabase, msCursorEpoch, msOrderDesc, slicePage, toDate } from "@watchpost/postgres"
 import { searchParseError } from "@watchpost/search"
 import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, sql } from "drizzle-orm"
@@ -17,7 +17,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   options: ListOptions,
 ) {
   const db = yield* Db
-  const sort = Option.getOrUndefined(options.sort)
+  const sort = Option.getOrElse(options.sort, () => "lastSeen" as const)
   const search = parseIssueSearch(options.search)
   if (Result.isFailure(search)) return yield* searchParseError(search.failure)
   const parsed = search.success
@@ -25,30 +25,32 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const startDate = toDate(window.start)
   const referenceDate = toDate(window.end)
   const searchEnvironments = issueSearchEnvironments(parsed.expression)
-  const envScope = searchEnvironments.length > 0 ? searchEnvironments : [...options.environments]
+  const hasEnvironmentSearch = searchEnvironments.length > 0
+  const envScope = hasEnvironmentSearch ? searchEnvironments : options.environments
   const metrics = listMetrics({
     db,
     environmentScope: envScope,
     startDate,
     referenceDate,
     previousStart: toDate(window.start - (window.end - window.start)),
+    filterByTime: Option.isSome(options.start) || Option.isSome(options.end),
   })
-  const sortMetric =
-    sort === "events"
-      ? metrics.currentEvents
-      : sort === "users"
-        ? metrics.usersInPeriod
-        : sort === "trends"
-          ? metrics.trendGrowth
-          : undefined
+  const sortMetric = {
+    events: metrics.currentEvents,
+    users: metrics.usersInPeriod,
+    trends: metrics.trendGrowth,
+    age: undefined,
+    lastSeen: undefined,
+  }[sort]
   const sortTimestamp = sort === "age" ? issues.firstSeen : issues.lastSeen
-  const cursorTimestamp = sortMetric !== undefined ? issues.lastSeen : sortTimestamp
+  const order = [...msOrderDesc(sortTimestamp, issues.id)]
+  if (sortMetric !== undefined) order.unshift(desc(sortMetric))
   const conditions = issueConditions({
     db,
     options,
     parsed,
     metrics,
-    environmentScope: envScope,
+    hasEnvironmentSearch,
     startDate,
     referenceDate,
     sortMetric,
@@ -59,15 +61,11 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
       issue: issueProjection,
       sortCount:
         sortMetric !== undefined ? sql<number>`${sortMetric}`.mapWith(Number) : sql<number>`0`,
-      cursorAt: msCursorEpoch(cursorTimestamp),
+      cursorAt: msCursorEpoch(sortTimestamp),
     })
     .from(issues)
     .where(and(eq(issues.projectId, projectId), ...conditions))
-    .orderBy(
-      ...(sortMetric !== undefined
-        ? [desc(sortMetric), desc(msTruncated(issues.lastSeen)), desc(issues.id)]
-        : [desc(msTruncated(sortTimestamp)), desc(issues.id)]),
-    )
+    .orderBy(...order)
     .limit(options.limit + 1)
     .pipe(atDatabase)
   const page = slicePage(rows, options.limit, (r) =>

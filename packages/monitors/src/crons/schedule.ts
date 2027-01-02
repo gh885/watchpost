@@ -1,5 +1,5 @@
 import type { CheckInMonitorConfig } from "@watchpost/events"
-import { Cron, DateTime, Duration, Option, Result } from "effect"
+import { Cron, DateTime, Duration, Option, Result, Schema } from "effect"
 
 import {
   DEFAULT_CHECKIN_MARGIN_MINUTES,
@@ -7,7 +7,7 @@ import {
   DEFAULT_MAX_RUNTIME_MINUTES,
   DEFAULT_RECOVERY_THRESHOLD,
   DEFAULT_TIMEZONE,
-  INTERVAL_UNIT_VALUES,
+  IntervalUnitSchema,
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
@@ -175,8 +175,7 @@ export const computeNextCheckin = (
   return { nextCheckin, nextCheckinLatest: nextCheckin + marginSeconds }
 }
 
-const isIntervalUnit = (value: string): value is IntervalUnit =>
-  (INTERVAL_UNIT_VALUES as readonly string[]).includes(value)
+const isIntervalUnit = Schema.is(IntervalUnitSchema)
 
 const clampInt = (
   value: Option.Option<number>,

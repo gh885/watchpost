@@ -1,21 +1,19 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import {
   UPTIME_CHECK_STATUS_VALUES,
-  UptimeCheckStatusSchema,
   type ProjectId,
   type UptimeCheck,
   type UptimeCheckStatus,
   type UptimeMonitor,
 } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { formatDurationMs, formatTime } from "#/shared/format.ts"
-import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Select,
   SelectContent,
@@ -36,13 +34,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.t
 import { uptimeCheckStatusLabel, uptimeFailureReasonLabel, uptimeIntervalLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
+  MonitorHistory,
   MonitorIncidentsTable,
   RecentMonitorTimeline,
 } from "./MonitorTables.tsx"
 import { monitorQueries } from "./queries.ts"
-
-const ALL_VALUE = "__all__"
-const isCheckStatus = Schema.is(UptimeCheckStatusSchema)
 
 function SummaryCards({
   monitor,
@@ -141,27 +137,30 @@ function ChecksTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: UptimeMonitor
-  readonly status?: UptimeCheckStatus
+  readonly status: UptimeCheckStatus | undefined
   readonly onStatusChange: (value: UptimeCheckStatus | undefined) => void
 }) {
   const { t, i18n } = useTranslation("monitors")
-  const query = useInfiniteQuery(monitorQueries.uptimeChecks(projectId, monitor.id, status))
-  const items = query.data?.pages.flatMap((page) => page.checks) ?? []
+  const query = useInfiniteQuery({
+    ...monitorQueries.uptimeChecks(projectId, monitor.id, status),
+    select: ({ pages }) => pages.flatMap((page) => page.checks),
+  })
+  const items = query.data
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={status ?? ALL_VALUE}
+        <Select<UptimeCheckStatus>
+          value={status ?? null}
           onValueChange={(value) => {
-            onStatusChange(value !== null && isCheckStatus(value) ? value : undefined)
+            onStatusChange(value ?? undefined)
           }}
         >
           <SelectTrigger className="w-40">
-            <SelectValue />
+            <SelectValue placeholder={t("filter.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_VALUE}>{t("filter.allStatuses")}</SelectItem>
+            <SelectItem value={null}>{t("filter.allStatuses")}</SelectItem>
             {UPTIME_CHECK_STATUS_VALUES.map((item) => (
               <SelectItem key={item} value={item}>
                 {uptimeCheckStatusLabel(t, item)}
@@ -171,15 +170,8 @@ function ChecksTab({
         </Select>
       </div>
 
-      <RecentChecksTimeline checks={items} />
-
-      {items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("uptime.empty.checks")}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
+      <MonitorHistory query={query} emptyTitle={t("uptime.empty.checks")}>
+        {items !== undefined && <RecentChecksTimeline checks={items} />}
         <div className="overflow-x-auto rounded-md border bg-card">
           <Table>
             <TableHeader>
@@ -192,7 +184,7 @@ function ChecksTab({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => (
+              {items?.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
                     <Badge variant={item.status === "success" ? "secondary" : "destructive"}>
@@ -239,9 +231,7 @@ function ChecksTab({
             </TableBody>
           </Table>
         </div>
-      )}
-
-      <LoadMoreButton query={query} label={t("actions.loadMore")} />
+      </MonitorHistory>
     </div>
   )
 }
@@ -254,8 +244,7 @@ function UptimeIncidentsTab({
   readonly monitor: UptimeMonitor
 }) {
   const query = useInfiniteQuery(monitorQueries.uptimeIncidents(projectId, monitor.id))
-  const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
-  return <MonitorIncidentsTable items={items} query={query} />
+  return <MonitorIncidentsTable query={query} />
 }
 
 function UptimeDeliveriesTab({
@@ -266,7 +255,7 @@ function UptimeDeliveriesTab({
   readonly monitor: UptimeMonitor
 }) {
   const query = useQuery(monitorQueries.uptimeDeliveries(projectId, monitor.id))
-  return <MonitorDeliveriesTable items={query.data ?? []} />
+  return <MonitorDeliveriesTable query={query} />
 }
 
 export function UptimeMonitorDetailView({
@@ -278,8 +267,10 @@ export function UptimeMonitorDetailView({
 }) {
   const { t } = useTranslation("monitors")
   const [status, setStatus] = useState<UptimeCheckStatus | undefined>(undefined)
-  const summaryQuery = useInfiniteQuery(monitorQueries.uptimeChecks(projectId, monitor.id))
-  const summaryChecks = summaryQuery.data?.pages.flatMap((page) => page.checks) ?? []
+  const summaryQuery = useInfiniteQuery({
+    ...monitorQueries.uptimeChecks(projectId, monitor.id),
+    select: ({ pages }) => pages[0]?.checks ?? [],
+  })
 
   return (
     <div className="flex flex-col gap-4">
@@ -306,7 +297,12 @@ export function UptimeMonitorDetailView({
         </span>
       </div>
 
-      <SummaryCards monitor={monitor} checks={summaryChecks} />
+      {summaryQuery.isRefetchError && <RefetchErrorBanner onRetry={() => summaryQuery.refetch()} />}
+      {summaryQuery.data === undefined ? (
+        <QueryFallback query={summaryQuery} />
+      ) : (
+        <SummaryCards monitor={monitor} checks={summaryQuery.data} />
+      )}
 
       <Tabs defaultValue="checks">
         <TabsList>
@@ -318,7 +314,7 @@ export function UptimeMonitorDetailView({
           <ChecksTab
             projectId={projectId}
             monitor={monitor}
-            {...(status !== undefined ? { status } : {})}
+            status={status}
             onStatusChange={setStatus}
           />
         </TabsContent>

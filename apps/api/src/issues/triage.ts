@@ -52,11 +52,10 @@ export const setIssueAssignee = HttpApiBuilder.handler(
   Effect.fn("issues.setAssignee")(function* ({ params: { projectId, issueId }, payload }) {
     const store = yield* IssueStore
     if (Option.isSome(payload.assigneeId)) {
-      const project = yield* (yield* ProjectStore).get(projectId)
-      const role = yield* (yield* MembershipStore).role(
-        project.organizationId,
-        payload.assigneeId.value,
-      )
+      const projects = yield* ProjectStore
+      const project = yield* projects.get(projectId)
+      const memberships = yield* MembershipStore
+      const role = yield* memberships.role(project.organizationId, payload.assigneeId.value)
       if (Option.isNone(role)) {
         return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
       }

@@ -104,7 +104,7 @@ export function IssueEventTabs({
         </TabsList>
       </Tabs>
       <div className="flex shrink-0 items-center gap-1">
-        {view === "events" ? (
+        {view === "events" && (
           <>
             <Button variant="ghost" size="sm" render={<Link to="/events" search={{ projectId }} />}>
               <IconExpand aria-hidden="true" className="size-3.5" />
@@ -120,7 +120,8 @@ export function IssueEventTabs({
               {t("detail.tabs.close")}
             </Button>
           </>
-        ) : view === "event" ? (
+        )}
+        {view === "event" && (
           <>
             <div className="flex items-center">
               {(
@@ -174,7 +175,7 @@ export function IssueEventTabs({
             </Button>
             {copyAs}
           </>
-        ) : null}
+        )}
       </div>
     </div>
   )

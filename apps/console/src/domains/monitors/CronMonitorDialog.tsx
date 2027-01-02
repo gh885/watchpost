@@ -1,5 +1,4 @@
 import {
-  CronScheduleSchema,
   DEFAULT_CHECKIN_MARGIN_MINUTES,
   DEFAULT_FAILURE_THRESHOLD,
   DEFAULT_MAX_RUNTIME_MINUTES,
@@ -19,63 +18,33 @@ import { FormDialog } from "@/components/form-dialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
-import { intervalUnitLabel, monitorFieldValidator } from "./labels.ts"
+import { intervalUnitLabel, monitorError } from "./labels.ts"
 import {
   MonitorNameField,
   MonitorNotificationFields,
   MonitorThresholdFields,
 } from "./MonitorFormFields.tsx"
-import {
-  buildCronMonitorPayload,
-  monitorCrontabSchema,
-  monitorIntervalValueSchema,
-  monitorMarginSchema,
-  monitorRuntimeSchema,
-  monitorSlugSchema,
-  monitorThresholdSchema,
-  monitorTimezoneSchema,
-  type CronMonitorFormValues,
-} from "./validation.ts"
+import { buildCronMonitorPayload, cronForm, type CronMonitorFormValues } from "./validation.ts"
 
 const isIntervalUnit = Schema.is(IntervalUnitSchema)
+const DEFAULT_CRONTAB = "*/5 * * * *"
 
 const initialFormValues = (existing?: CronMonitor): CronMonitorFormValues => {
-  const schedule =
-    existing === undefined
-      ? {
-          scheduleType: "crontab" as const,
-          crontab: "*/5 * * * *",
-          intervalValue: "5",
-          intervalUnit: "minute" as const,
-        }
-      : CronScheduleSchema.match(existing.config.schedule, {
-          crontab: ({ value }) => ({
-            scheduleType: "crontab" as const,
-            crontab: value,
-            intervalValue: "5",
-            intervalUnit: "minute" as const,
-          }),
-          interval: ({ value, unit }) => ({
-            scheduleType: "interval" as const,
-            crontab: "*/5 * * * *",
-            intervalValue: String(value),
-            intervalUnit: unit,
-          }),
-        })
-  const { webhook, emails } = extractAlertActionFields(existing?.alert_actions)
-
+  const schedule = existing?.config.schedule
   return {
     name: existing?.name ?? "",
     slug: existing?.slug ?? "",
-    ...schedule,
+    scheduleType: schedule?.type ?? "crontab",
+    crontab: schedule?.type === "crontab" ? schedule.value : DEFAULT_CRONTAB,
+    intervalValue: schedule?.type === "interval" ? String(schedule.value) : "5",
+    intervalUnit: schedule?.type === "interval" ? schedule.unit : "minute",
     timezone: existing?.config.timezone ?? DEFAULT_TIMEZONE,
     checkinMargin: String(existing?.config.checkin_margin ?? DEFAULT_CHECKIN_MARGIN_MINUTES),
     maxRuntime: String(existing?.config.max_runtime ?? DEFAULT_MAX_RUNTIME_MINUTES),
     failureThreshold: String(existing?.config.failure_issue_threshold ?? DEFAULT_FAILURE_THRESHOLD),
     recoveryThreshold: String(existing?.config.recovery_threshold ?? DEFAULT_RECOVERY_THRESHOLD),
-    webhook,
-    emails,
-    enabled: existing === undefined ? true : existing.status === "active",
+    ...extractAlertActionFields(existing?.alert_actions),
+    enabled: existing === undefined || existing.status === "active",
     muted: existing?.is_muted ?? false,
   }
 }
@@ -90,7 +59,6 @@ export function CronMonitorDialog({
   readonly onSubmit: (payload: UpdateCronMonitorInput) => Promise<void>
 }) {
   const { t } = useTranslation("monitors")
-
   const scheduleTypeOptions: readonly SelectFieldOption[] = [
     { value: "crontab", label: t("dialog.scheduleType.crontab") },
     { value: "interval", label: t("dialog.scheduleType.interval") },
@@ -99,14 +67,10 @@ export function CronMonitorDialog({
     value: unit,
     label: intervalUnitLabel(t, unit),
   }))
-
   const form = useAppForm({
     defaultValues: initialFormValues(existing),
-    onSubmit: async ({ value }) => {
-      const payload = buildCronMonitorPayload(value)
-      if (payload === undefined) return
-      await onSubmit(payload)
-    },
+    validators: { onDynamic: cronForm.validator(monitorError(t)) },
+    onSubmit: ({ value }) => onSubmit(buildCronMonitorPayload(value, existing?.alert_actions)),
   })
 
   return (
@@ -119,12 +83,7 @@ export function CronMonitorDialog({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MonitorNameField form={form} fields={{ name: "name" }} />
-        <form.AppField
-          name="slug"
-          validators={{
-            onDynamic: monitorFieldValidator(t, monitorSlugSchema),
-          }}
-        >
+        <form.AppField name="slug">
           {(field) => (
             <field.TextField
               label={t("dialog.slug")}
@@ -136,19 +95,13 @@ export function CronMonitorDialog({
           )}
         </form.AppField>
       </div>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <form.AppField name="scheduleType">
           {(field) => (
             <field.SelectField label={t("dialog.scheduleType")} options={scheduleTypeOptions} />
           )}
         </form.AppField>
-        <form.AppField
-          name="timezone"
-          validators={{
-            onDynamic: monitorFieldValidator(t, monitorTimezoneSchema),
-          }}
-        >
+        <form.AppField name="timezone">
           {(field) => (
             <field.TextField
               label={t("dialog.timezone")}
@@ -159,21 +112,15 @@ export function CronMonitorDialog({
           )}
         </form.AppField>
       </div>
-
       <form.Subscribe selector={(state) => state.values.scheduleType}>
         {(scheduleType) =>
           scheduleType === "crontab" ? (
-            <form.AppField
-              name="crontab"
-              validators={{
-                onDynamic: monitorFieldValidator(t, monitorCrontabSchema),
-              }}
-            >
+            <form.AppField name="crontab">
               {(field) => (
                 <field.TextField
                   label={t("dialog.crontab")}
                   description={t("dialog.crontabHint")}
-                  placeholder="*/5 * * * *"
+                  placeholder={DEFAULT_CRONTAB}
                   spellCheck={false}
                   required
                 />
@@ -181,12 +128,7 @@ export function CronMonitorDialog({
             </form.AppField>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <form.AppField
-                name="intervalValue"
-                validators={{
-                  onDynamic: monitorFieldValidator(t, monitorIntervalValueSchema),
-                }}
-              >
+              <form.AppField name="intervalValue">
                 {(field) => (
                   <field.TextField label={t("dialog.intervalValue")} inputMode="numeric" required />
                 )}
@@ -206,24 +148,13 @@ export function CronMonitorDialog({
           )
         }
       </form.Subscribe>
-
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <form.AppField
-          name="checkinMargin"
-          validators={{
-            onDynamic: monitorFieldValidator(t, monitorMarginSchema),
-          }}
-        >
+        <form.AppField name="checkinMargin">
           {(field) => (
             <field.TextField label={t("dialog.checkinMargin")} inputMode="numeric" required />
           )}
         </form.AppField>
-        <form.AppField
-          name="maxRuntime"
-          validators={{
-            onDynamic: monitorFieldValidator(t, monitorRuntimeSchema),
-          }}
-        >
+        <form.AppField name="maxRuntime">
           {(field) => (
             <field.TextField label={t("dialog.maxRuntime")} inputMode="numeric" required />
           )}
@@ -231,10 +162,8 @@ export function CronMonitorDialog({
         <MonitorThresholdFields
           form={form}
           fields={{ failure: "failureThreshold", recovery: "recoveryThreshold" }}
-          validate={monitorThresholdSchema}
         />
       </div>
-
       <MonitorNotificationFields
         form={form}
         fields={{ webhook: "webhook", emails: "emails", enabled: "enabled", muted: "muted" }}

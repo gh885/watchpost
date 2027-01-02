@@ -67,20 +67,20 @@ export const commitOps = {
   }),
 
   clearCommits: Effect.fn("ReleaseStore.clearCommits")(function* (releaseId: ReleaseId) {
-    yield* (yield* Db)
-      .delete(releaseCommits)
-      .where(eq(releaseCommits.releaseId, releaseId))
-      .pipe(atDatabase)
+    const db = yield* Db
+    yield* db.delete(releaseCommits).where(eq(releaseCommits.releaseId, releaseId)).pipe(atDatabase)
   }),
 
   commitsForRelease: Effect.fn("ReleaseStore.commitsForRelease")(function* (releaseId: ReleaseId) {
-    return yield* queryReleaseCommits(yield* Db, releaseId)
+    const db = yield* Db
+    return yield* queryReleaseCommits(db, releaseId)
   }),
 
   fileChangesForRelease: Effect.fn("ReleaseStore.fileChangesForRelease")(function* (
     releaseId: ReleaseId,
   ) {
-    return yield* (yield* Db)
+    const db = yield* Db
+    return yield* db
       .select({
         filename: commitFileChanges.filename,
         type: commitFileChanges.type,

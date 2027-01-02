@@ -3,6 +3,7 @@ import type { EventId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries } from "#/domains/events/queries.ts"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 
 import { AttachmentList } from "./AttachmentList.tsx"
 import { EventSection } from "./EventSection.tsx"
@@ -18,12 +19,19 @@ export function EventAttachmentsSection({
 }) {
   const { t } = useTranslation("issues")
   const query = useQuery(eventQueries.attachments(projectId, eventId))
-  const attachments = query.data?.attachments ?? []
-  if (attachments.length === 0) return null
+  if (query.isSuccess && query.data.attachments.length === 0) return null
 
   return (
     <EventSection id="attachments" title={t("detail.event.attachments")} persistKey="attachments">
-      <AttachmentList projectId={projectId} attachments={attachments} canWrite={canWrite} />
+      <QueryFallback query={query} />
+      {query.isRefetchError && <RefetchErrorBanner onRetry={query.refetch} />}
+      {query.data && (
+        <AttachmentList
+          projectId={projectId}
+          attachments={query.data.attachments}
+          canWrite={canWrite}
+        />
+      )}
     </EventSection>
   )
 }

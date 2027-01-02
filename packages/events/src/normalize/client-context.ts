@@ -1,9 +1,9 @@
 import { type ClientHints as BowserClientHints, parse as parseUserAgent, type Parser } from "bowser"
-import { Option, Predicate } from "effect"
+import { Option, Predicate, Record } from "effect"
 
 import type { Event, RawEvent, User } from "../model.ts"
 import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
-import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
+import { MAX_FIELD_LENGTH, cleanNonEmpty } from "./text.ts"
 
 const MAX_USER_AGENT_LENGTH = 1024
 const CLIENT_HINT_BRAND_PATTERN = /"([^"]*)";v="([^"]*)"/u
@@ -25,7 +25,7 @@ export type RequestMetadata = {
 type RawRecord = Record<string, unknown>
 
 const nonEmptyText = (value: unknown): Option.Option<string> =>
-  typeof value === "string" ? cleanNonEmpty(Option.some(value), MAX_FIELD_LENGTH) : Option.none()
+  typeof value === "string" ? cleanNonEmpty(value) : Option.none()
 
 const unquoteHint = (value: Option.Option<string>): Option.Option<string> =>
   Option.flatMap(value, (text) => nonEmptyText(text.replaceAll('"', "")))
@@ -76,32 +76,26 @@ const toBowserHints = (
   hints: ClientHints,
   brands: readonly Brand[],
 ): BowserClientHints | undefined => {
-  const platform = Option.getOrUndefined(unquoteHint(hints.secChUaPlatform))
-  const platformVersion = Option.getOrUndefined(unquoteHint(hints.secChUaPlatformVersion))
-  const model = Option.getOrUndefined(unquoteHint(hints.secChUaModel))
-  if (
-    brands.length === 0 &&
-    platform === undefined &&
-    platformVersion === undefined &&
-    model === undefined
-  ) {
-    return undefined
-  }
-  return {
-    brands: brands.map(({ brand, version }) => ({ brand, version })),
-    ...(platform === undefined ? {} : { platform }),
-    ...(platformVersion === undefined ? {} : { platformVersion }),
-    ...(model === undefined ? {} : { model }),
-  }
+  const device = Record.getSomes({
+    platform: unquoteHint(hints.secChUaPlatform),
+    platformVersion: unquoteHint(hints.secChUaPlatformVersion),
+    model: unquoteHint(hints.secChUaModel),
+  })
+  if (brands.length === 0 && Record.isEmptyRecord(device)) return undefined
+  return { brands: [...brands], ...device }
 }
 
-const parseOsFromClientHints = (
-  hints: ClientHints,
-): Option.Option<{ readonly name: string; readonly version?: string }> =>
-  Option.map(unquoteHint(hints.secChUaPlatform), (name) => ({
-    name,
-    ...present("version", unquoteHint(hints.secChUaPlatformVersion)),
-  }))
+const versionedContext = (
+  name: Option.Option<string>,
+  version: Option.Option<string>,
+): Option.Option<{ readonly name: string; readonly version?: string }> => {
+  if (Option.isNone(name)) return Option.none()
+  if (Option.isNone(version)) return Option.some({ name: name.value })
+  return Option.some({ name: name.value, version: version.value })
+}
+
+const parseOsFromClientHints = (hints: ClientHints) =>
+  versionedContext(unquoteHint(hints.secChUaPlatform), unquoteHint(hints.secChUaPlatformVersion))
 
 const parseDeviceFromClientHints = (
   hints: ClientHints,
@@ -118,28 +112,16 @@ const parseUaString = (
     return Option.some(parseUserAgent(trimmed, hints))
   })
 
-const browserFromUa = (
-  parsed: Option.Option<Parser.ParsedResult>,
-): Option.Option<{ readonly name: string; readonly version?: string }> =>
+const browserFromUa = (parsed: Option.Option<Parser.ParsedResult>) =>
   Option.flatMap(parsed, ({ browser }) =>
-    Option.map(nonEmptyText(browser.name), (name) => ({
-      name,
-      ...present("version", nonEmptyText(browser.version)),
-    })),
+    versionedContext(nonEmptyText(browser.name), nonEmptyText(browser.version)),
   )
 
-const osFromUa = (
-  parsed: Option.Option<Parser.ParsedResult>,
-): Option.Option<{ readonly name: string; readonly version?: string }> =>
-  Option.flatMap(parsed, ({ os }) =>
-    Option.map(nonEmptyText(os.name), (name) => ({
-      name,
-      ...present(
-        "version",
-        Option.orElse(nonEmptyText(os.version), () => nonEmptyText(os.versionName)),
-      ),
-    })),
-  )
+const osFromUa = (parsed: Option.Option<Parser.ParsedResult>) =>
+  Option.flatMap(parsed, ({ os }) => {
+    const version = Option.orElse(nonEmptyText(os.version), () => nonEmptyText(os.versionName))
+    return versionedContext(nonEmptyText(os.name), version)
+  })
 
 const deviceFromUa = (
   parsed: Option.Option<Parser.ParsedResult>,
@@ -153,11 +135,7 @@ const deviceFromUa = (
     const brand = nonEmptyText(platform.vendor)
     if (Option.isNone(model) && Option.isNone(brand)) return Option.none()
     const family = Option.orElse(model, () => brand)
-    return Option.some({
-      ...present("family", family),
-      ...present("model", model),
-      ...present("brand", brand),
-    })
+    return Option.some(Record.getSomes({ family, model, brand }))
   })
 
 const readInferIpSetting = (raw: RawEvent): "auto" | "never" | "default" => {
@@ -210,12 +188,11 @@ const applyInferredIp = (
   clientIp: Option.Option<string>,
 ): { readonly event: Event; readonly raw: RawEvent } => {
   const inferSetting = readInferIpSetting(raw)
-  const rawUser = Predicate.isObject(raw.user) ? raw.user : undefined
-  const currentIp =
-    event.user?.ip_address ??
-    (typeof rawUser?.ip_address === "string" ? rawUser.ip_address : undefined)
-
   if (inferSetting === "never") return stripAutoIp(event, raw)
+
+  const rawUser = Predicate.isObject(raw.user) ? raw.user : undefined
+  const rawIp = rawUser?.ip_address
+  const currentIp = event.user?.ip_address ?? (typeof rawIp === "string" ? rawIp : undefined)
 
   const shouldInfer =
     currentIp === AUTO_IP_TOKEN || (currentIp === undefined && inferSetting === "auto")
@@ -288,15 +265,11 @@ const applyUserAgentContexts = (
 
   if (Option.isNone(browser) && Option.isNone(os) && Option.isNone(device)) return raw
 
-  return {
-    ...raw,
-    contexts: {
-      ...existingContexts,
-      ...present("browser", browser),
-      ...present(osKey, os),
-      ...present("device", device),
-    },
-  }
+  const contexts = { ...existingContexts }
+  if (Option.isSome(browser)) contexts.browser = browser.value
+  if (Option.isSome(os)) contexts[osKey] = os.value
+  if (Option.isSome(device)) contexts.device = device.value
+  return { ...raw, contexts }
 }
 
 export const inferClientContext = (

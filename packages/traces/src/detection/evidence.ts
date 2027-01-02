@@ -23,37 +23,25 @@ export const buildProblem = (input: {
   readonly parentSpanIds?: readonly string[]
   readonly causeSpanIds?: readonly string[]
   readonly offenderSpanIds: readonly string[]
-  readonly repeatingSpan?: RawSpan
-  readonly numRepeatingSpans?: number
-  readonly slowSpanDuration?: number
-  readonly transactionDuration?: number
+  readonly repeatingSpan: RawSpan
+  readonly numRepeatingSpans: number
+  readonly slowSpanDuration: number
+  readonly transactionDuration: number
   readonly fcp?: number
 }): DetectedPerformanceProblem => {
   const subtitle = truncateEvidence(input.subtitle)
-  const repeatingCompact =
-    input.repeatingSpan !== undefined
-      ? truncateEvidence(input.repeatingSpan.description)
-      : undefined
-  const repeatingFull =
-    input.repeatingSpan !== undefined
-      ? formatSpanEvidence(input.repeatingSpan.op, input.repeatingSpan.description)
-      : undefined
+  const { op, description } = input.repeatingSpan
   const evidenceData: PerformanceProblemEvidenceData = {
     op: input.op,
     transaction_name: input.transactionName,
     parent_span_ids: input.parentSpanIds ?? [],
     cause_span_ids: input.causeSpanIds ?? [],
     offender_span_ids: input.offenderSpanIds,
-    ...(repeatingFull !== undefined ? { repeating_spans: repeatingFull } : {}),
-    ...(repeatingCompact !== undefined ? { repeating_spans_compact: repeatingCompact } : {}),
-    ...(input.numRepeatingSpans !== undefined
-      ? { num_repeating_spans: input.numRepeatingSpans }
-      : {}),
-    ...(input.slowSpanDuration !== undefined ? { slow_span_duration: input.slowSpanDuration } : {}),
-    ...(input.transactionDuration !== undefined
-      ? { transaction_duration: input.transactionDuration }
-      : {}),
-    ...(input.fcp !== undefined ? { fcp: input.fcp } : {}),
+    repeating_spans: formatSpanEvidence(op, description),
+    repeating_spans_compact: truncateEvidence(description),
+    num_repeating_spans: input.numRepeatingSpans,
+    slow_span_duration: input.slowSpanDuration,
+    transaction_duration: input.transactionDuration,
   }
   return {
     type: input.type,
@@ -61,7 +49,7 @@ export const buildProblem = (input: {
     subtitle,
     fingerprint: input.fingerprint,
     op: input.op,
-    evidenceData,
+    evidenceData: input.fcp === undefined ? evidenceData : { ...evidenceData, fcp: input.fcp },
     evidenceDisplay: [
       {
         name: "Offending Spans",

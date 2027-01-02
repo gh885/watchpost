@@ -49,14 +49,14 @@ function ProjectSourceMapBundleRoute() {
   const {
     data: { bundle, files },
   } = useSuspenseQuery(artifactQueries.detail(projectId, bundleId))
-  const typeLabel = (type: ArtifactBundleFile["type"]) =>
-    type === "source_map"
-      ? t("sourceMaps.typeSourceMap")
-      : type === "minified_source" || type === "minified_source_indexed"
-        ? t("sourceMaps.typeMinified")
-        : type === "source"
-          ? t("sourceMaps.typeSource")
-          : t("sourceMaps.typeIndexedRamBundle")
+  const typeLabel = (type: ArtifactBundleFile["type"]) => {
+    if (type === "source_map") return t("sourceMaps.typeSourceMap")
+    if (type === "minified_source" || type === "minified_source_indexed") {
+      return t("sourceMaps.typeMinified")
+    }
+    if (type === "source") return t("sourceMaps.typeSource")
+    return t("sourceMaps.typeIndexedRamBundle")
+  }
 
   return (
     <>

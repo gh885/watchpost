@@ -21,6 +21,7 @@ import { Effect, Option, Schema } from "effect"
 
 import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "./model.ts"
 import {
+  decodeFirstReleaseId,
   decodeIssueReleases,
   decodeReleaseId,
   decodeSummaries,
@@ -117,7 +118,8 @@ export const projectReleaseOps = {
 
   list: Effect.fn("ReleaseStore.list")(function* (request: ListReleasesRequest) {
     const sortExpr = sql`coalesce(${releases.releasedAt}, ${releases.createdAt})`
-    const rows = yield* (yield* Db)
+    const db = yield* Db
+    const rows = yield* db
       .select({
         ...summaryColumns,
         id: releases.id,
@@ -148,18 +150,19 @@ export const projectReleaseOps = {
   }),
 
   find: Effect.fn("ReleaseStore.find")(function* (projectId: ProjectId, version: string) {
-    const [row] = yield* (yield* Db)
+    const db = yield* Db
+    return yield* db
       .select({ id: releases.id })
       .from(releaseProjects)
       .innerJoin(releases, eq(releases.id, releaseProjects.releaseId))
       .where(projectReleaseWhere(projectId, version))
       .limit(1)
-      .pipe(atDatabase)
-    return row === undefined ? Option.none() : Option.some(yield* decodeReleaseId(row.id))
+      .pipe(atDatabase, Effect.flatMap(decodeFirstReleaseId))
   }),
 
   detail: Effect.fn("ReleaseStore.detail")(function* (projectId: ProjectId, version: string) {
-    return yield* projectReleaseSummary(yield* Db, projectId, version)
+    const db = yield* Db
+    return yield* projectReleaseSummary(db, projectId, version)
   }),
 
   setStatus: Effect.fn("ReleaseStore.setStatus")(function* (

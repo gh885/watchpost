@@ -1,5 +1,5 @@
 import {
-  MAX_TOKEN_EXPIRES_DAYS,
+  TokenExpiresInDaysSchema,
   type PermissionLevelId,
   type PermissionResourceId,
 } from "@watchpost/contract"
@@ -7,11 +7,7 @@ import type { TFunction } from "i18next"
 
 import { nullableIntStringSchema } from "#/shared/schema.ts"
 
-export const tokenExpiryDaysSchema = nullableIntStringSchema(
-  (days) => days >= 1 && days <= MAX_TOKEN_EXPIRES_DAYS,
-  0,
-  "invalid",
-)
+export const tokenExpiryDaysSchema = nullableIntStringSchema(TokenExpiresInDaysSchema, "invalid")
 
 export function permissionResourceLabel(
   t: TFunction<"settings">,

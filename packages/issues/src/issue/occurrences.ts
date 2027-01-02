@@ -96,8 +96,9 @@ export const pruneIssueOccurrences = Effect.fn("IssueStore.pruneOccurrences")(fu
   before: Date,
   batchSize: number,
 ) {
+  const db = yield* Db
   return yield* deleteInBatches(
-    yield* Db,
+    db,
     issueOccurrences,
     lt(issueOccurrences.receivedAt, before),
     batchSize,

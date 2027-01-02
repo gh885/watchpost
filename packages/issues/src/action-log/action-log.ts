@@ -14,7 +14,7 @@ import {
   whenSome,
 } from "@watchpost/postgres"
 import type { IssueActivityCursor, IssueId, Page, ProjectId } from "@watchpost/wire"
-import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm"
+import { and, asc, eq, lt, ne, sql } from "drizzle-orm"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Layer, Option, Predicate, Schema } from "effect"
 
@@ -63,7 +63,8 @@ const decodeActionRows = (rows: readonly ActionRow[]) =>
   )
 
 const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select(actionProjection)
     .from(issueActionLog)
     .where(
@@ -84,7 +85,8 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
   limit: number,
   cursor: Option.Option<IssueActivityCursor>,
 ): Effect.fn.Return<Page<RecordedAction, IssueActivityCursor>, ActionError, Db> {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       ...actionProjection,
       cursorAt: msCursorEpoch(issueActionLog.occurredAt),
@@ -114,26 +116,6 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
   }))
 })
 
-const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
-  issueId: string,
-  since: number,
-  environment: Option.Option<string>,
-) {
-  const [row] = yield* (yield* Db)
-    .select({ value: count() })
-    .from(issueActionLog)
-    .where(
-      and(
-        eq(issueActionLog.issueId, issueId),
-        eq(issueActionLog.type, "event_counted"),
-        gte(issueActionLog.occurredAt, toDate(since)),
-        whenSome(environment, (env) => sql`${issueActionLog.data} ->> 'environment' = ${env}`),
-      ),
-    )
-    .pipe(atDatabase)
-  return row?.value ?? 0
-})
-
 const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(function* (
   queries: readonly OccurrenceCountQuery[],
 ) {
@@ -141,18 +123,21 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
   const values = sql.join(
     queries.map(
       (query, index) =>
-        sql`(${index}::int, ${query.issueId}::uuid, ${toDate(query.since)}::timestamptz, ${Option.getOrNull(query.environment)}::text)`,
+        sql`(${index}::int, ${query.throughId}::bigint, to_timestamp(${query.since}), ${Option.getOrNull(query.environment)}::text)`,
     ),
     sql`, `,
   )
-  const result = yield* (yield* Db)
+  const db = yield* Db
+  const result = yield* db
     .execute(
       sql`select q.idx::int as idx, count(l.id)::int as value
-          from (values ${values}) as q(idx, issue_id, since, env)
+          from (values ${values}) as q(idx, through_id, since, env)
+          join ${issueActionLog} anchor on anchor.id = q.through_id
           left join ${issueActionLog} l
-            on l.issue_id = q.issue_id
+            on l.issue_id = anchor.issue_id
             and l.type = 'event_counted'
             and l.occurred_at >= q.since
+            and (l.occurred_at, l.id) <= (anchor.occurred_at, anchor.id)
             and (q.env is null or l.data ->> 'environment' = q.env)
           group by q.idx`,
     )
@@ -166,7 +151,8 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
 })
 
 const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string) {
-  const result = yield* (yield* TxDb)
+  const db = yield* TxDb
+  const result = yield* db
     .execute(
       sql`select pg_try_advisory_xact_lock(hashtextextended(${`action-log:${name}`}, 0)) as locked`,
     )
@@ -176,7 +162,8 @@ const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string
 })
 
 const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .select({
       occurredAt: epochOf(actionLogCursors.occurredAt),
       id: actionLogCursors.actionId,
@@ -190,7 +177,8 @@ const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
 
 const advance = Effect.fn("ActionLog.advance")(function* (name: string, position: ActionPosition) {
   const values = { occurredAt: toDate(position.occurredAt), actionId: position.id }
-  yield* (yield* Db)
+  const db = yield* Db
+  yield* db
     .insert(actionLogCursors)
     .values({ name, ...values })
     .onConflictDoUpdate({
@@ -202,7 +190,8 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
 })
 
 const reset = Effect.fn("ActionLog.reset")(function* (name: string) {
-  const result = yield* (yield* Db)
+  const db = yield* Db
+  const result = yield* db
     .delete(actionLogCursors)
     .where(eq(actionLogCursors.name, name))
     .pipe(atDatabase)
@@ -213,8 +202,9 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   before: Date,
   batchSize?: number,
 ) {
+  const db = yield* Db
   return yield* deleteInBatches(
-    yield* Db,
+    db,
     issueActionLog,
     sql`${eq(issueActionLog.type, "event_counted")} and ${lt(issueActionLog.occurredAt, before)}`,
     batchSize ?? 1000,
@@ -231,7 +221,7 @@ export type ReadOptions = {
 }
 
 export type OccurrenceCountQuery = {
-  readonly issueId: IssueId
+  readonly throughId: ActionPosition["id"]
   readonly since: number
   readonly environment: Option.Option<string>
 }
@@ -253,11 +243,6 @@ export class ActionLog extends Context.Service<
     ) => Effect.Effect<Page<RecordedAction, IssueActivityCursor>, ActionError, Db>
     readonly lockConsumer: (name: string) => Effect.Effect<boolean, ActionError, TxDb>
     readonly cursor: (name: string) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
-    readonly countOccurrences: (
-      issueId: IssueId,
-      since: number,
-      environment: Option.Option<string>,
-    ) => Effect.Effect<number, ActionError, Db>
     readonly countOccurrencesBatch: (
       queries: readonly OccurrenceCountQuery[],
     ) => Effect.Effect<readonly number[], ActionError, Db>
@@ -279,7 +264,6 @@ export class ActionLog extends Context.Service<
       listForIssue,
       lockConsumer,
       cursor,
-      countOccurrences,
       countOccurrencesBatch,
       advance,
       reset,

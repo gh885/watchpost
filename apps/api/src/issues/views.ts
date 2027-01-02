@@ -9,7 +9,9 @@ export const listSavedViews = HttpApiBuilder.handler(
   "listSavedViews",
   Effect.fn("issues.listViews")(function* ({ params: { projectId } }) {
     const store = yield* IssueStore
-    return { views: yield* store.listViews(projectId, yield* CurrentActor) }
+    const actor = yield* CurrentActor
+    const views = yield* store.listViews(projectId, actor)
+    return { views }
   }),
 )
 
@@ -19,7 +21,8 @@ export const createSavedView = HttpApiBuilder.handler(
   "createSavedView",
   Effect.fn("issues.createView")(function* ({ params: { projectId }, payload }) {
     const store = yield* IssueStore
-    return yield* store.createView(projectId, yield* CurrentActor, payload)
+    const actor = yield* CurrentActor
+    return yield* store.createView(projectId, actor, payload)
   }),
 )
 
@@ -29,7 +32,8 @@ export const updateSavedView = HttpApiBuilder.handler(
   "updateSavedView",
   Effect.fn("issues.updateView")(function* ({ params: { projectId, viewId }, payload }) {
     const store = yield* IssueStore
-    return yield* store.updateView(projectId, yield* CurrentActor, viewId, payload)
+    const actor = yield* CurrentActor
+    return yield* store.updateView(projectId, actor, viewId, payload)
   }),
 )
 
@@ -39,6 +43,7 @@ export const deleteSavedView = HttpApiBuilder.handler(
   "deleteSavedView",
   Effect.fn("issues.deleteView")(function* ({ params: { projectId, viewId } }) {
     const store = yield* IssueStore
-    return yield* store.deleteView(projectId, yield* CurrentActor, viewId)
+    const actor = yield* CurrentActor
+    return yield* store.deleteView(projectId, actor, viewId)
   }),
 )

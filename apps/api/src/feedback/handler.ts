@@ -12,10 +12,7 @@ import { PageSize, pagedQuery } from "../http/pagination.ts"
 const decodeEventId = Schema.decodeEffect(EventIdSchema)
 
 const trimOption = (value: string | undefined): Option.Option<string> =>
-  Option.filter(
-    Option.map(Option.fromUndefinedOr(value), (text) => text.trim()),
-    (text) => text.length > 0,
-  )
+  Option.filter(Option.fromUndefinedOr(value?.trim()), (text) => text.length > 0)
 
 export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers) =>
   Effect.gen(function* () {
@@ -27,7 +24,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       listFeedback: Effect.fn("feedback.list")(function* ({ params: { projectId }, query }) {
         const page = yield* store.list(projectId, {
           status: Option.fromUndefinedOr(query.status),
-          environment: Option.fromUndefinedOr(query.environment),
+          environments: query.environment ?? [],
           issueId: Option.fromUndefinedOr(query.issueId),
           eventId: Option.fromUndefinedOr(query.eventId),
           start: Option.fromUndefinedOr(query.start),
@@ -39,8 +36,8 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
 
       createFeedback: Effect.fn("feedback.create")(function* ({ params: { projectId }, payload }) {
         const now = yield* nowEpochSeconds
-        const generated = Hex.encode(yield* random.randomBytes(16))
-        const eventId = yield* decodeEventId(generated).pipe(atDecode)
+        const bytes = yield* random.randomBytes(16)
+        const eventId = yield* decodeEventId(Hex.encode(bytes)).pipe(atDecode)
         const result = yield* store.save({
           projectId,
           eventId,

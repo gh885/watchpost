@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { MAX_SLUG_LENGTH } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { organizationQueries, useActiveOrganization } from "#/auth/organization.ts"
@@ -11,6 +11,7 @@ import { useCreateProject } from "#/domains/projects/queries.ts"
 import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { localizedStandardSchema } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -61,28 +62,23 @@ function NewProjectRoute() {
       teamIds: INITIAL_TEAMS,
     },
     onSubmit: async ({ value }) => {
-      const decoded = Schema.decodeOption(projectSlugSchema)(value.slug)
-      if (Option.isNone(decoded) || organizationId === undefined) return
-      try {
-        await create.mutateAsync(
-          {
-            organizationId: decodeOrganizationId(organizationId),
-            slug: decoded.value,
-            platform: value.platform,
-            teamIds: value.teamIds.map((id) => decodeTeamId(id)),
-          },
-          mutationToast({
-            error: t("projects.new.failed"),
-            onSuccess: (p) =>
-              void navigate({
-                to: "/settings/projects/$projectId",
-                params: { projectId: p.projectId },
-              }),
-          }),
-        )
-      } catch {
-        return
-      }
+      if (organizationId === undefined) return
+      await create.mutateAsync(
+        {
+          organizationId: decodeOrganizationId(organizationId),
+          slug: value.slug.trim(),
+          platform: value.platform,
+          teamIds: value.teamIds.map((id) => decodeTeamId(id)),
+        },
+        mutationToast({
+          error: t("projects.new.failed"),
+          onSuccess: (project) =>
+            void navigate({
+              to: "/settings/projects/$projectId",
+              params: { projectId: project.projectId },
+            }),
+        }),
+      )
     },
   })
 
@@ -143,18 +139,28 @@ function NewProjectRoute() {
                         label={t("projects.new.teams.label")}
                         description={t("projects.new.teams.description")}
                       >
-                        {({ invalid, describedBy }) =>
-                          teams.isPending ? (
-                            <Skeleton className="h-9 w-full" />
-                          ) : (teams.data ?? []).length === 0 ? (
-                            <span className="text-xs text-muted-foreground">
-                              {t("projects.new.teams.empty")}
-                            </span>
-                          ) : (
+                        {({ invalid, describedBy }) => {
+                          const availableTeams = teams.data
+                          if (availableTeams === undefined) {
+                            return (
+                              <QueryFallback
+                                query={teams}
+                                pendingFallback={<Skeleton className="h-9 w-full" />}
+                              />
+                            )
+                          }
+                          if (availableTeams.length === 0) {
+                            return (
+                              <span className="text-xs text-muted-foreground">
+                                {t("projects.new.teams.empty")}
+                              </span>
+                            )
+                          }
+                          return (
                             <div className="rounded-lg border">
                               <ScrollArea className="max-h-32">
                                 <div className="flex flex-col gap-2 px-3 py-2">
-                                  {(teams.data ?? []).map((team) => (
+                                  {availableTeams.map((team) => (
                                     <div key={team.id} className="flex items-center gap-2">
                                       <Checkbox
                                         id={`team-${team.id}`}
@@ -176,12 +182,13 @@ function NewProjectRoute() {
                               </ScrollArea>
                             </div>
                           )
-                        }
+                        }}
                       </field.FieldControl>
                     )
                   }}
                 </form.AppField>
               </div>
+              {teams.isRefetchError && <RefetchErrorBanner onRetry={teams.refetch} />}
             </CardContent>
           </Card>
           <div className="flex items-center justify-between gap-2">

@@ -206,25 +206,19 @@ export function createIssueColumns(t: TFunction<"issues">) {
       header: ({ table }) => {
         const meta = table.options.meta
         if (meta === undefined) return null
+        const ranges: [IssueTrendRange, string][] = [["24h", t("feed.trend24h")]]
+        if (meta.period !== "24h") ranges.push(["auto", meta.period])
+        const selected = meta.period === "24h" || meta.trendRange === "24h" ? "24h" : "auto"
         return (
           <div data-slot="issue-trend-heading" className="flex items-center justify-between">
             <span>{t("columns.trend")}</span>
             <div className="flex gap-2">
-              {(
-                [
-                  ["24h", t("feed.trend24h")],
-                  ...(meta.period === "24h" ? [] : ([["auto", meta.period]] as const)),
-                ] as const
-              ).map(([value, label]) => (
+              {ranges.map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
                   className="cursor-pointer border-0 bg-transparent p-0 font-normal text-muted-foreground aria-pressed:text-foreground"
-                  aria-pressed={
-                    value === "auto"
-                      ? meta.trendRange !== "24h"
-                      : meta.trendRange === "24h" || meta.period === "24h"
-                  }
+                  aria-pressed={value === selected}
                   onClick={() => {
                     meta.onTrendRangeChange(value)
                   }}

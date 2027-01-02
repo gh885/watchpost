@@ -13,7 +13,7 @@ export const NotificationPayloadSchema = Schema.Struct({
   project_id: ProjectIdSchema,
   issue_id: IssueIdSchema,
   event_id: EventIdSchema,
-  environment: Schema.optionalKey(Schema.String),
+  environment: Schema.OptionFromOptionalKey(Schema.String),
   condition: AlertConditionSchema,
   observed: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   fired_at: TimestampSchema,

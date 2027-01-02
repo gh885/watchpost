@@ -22,20 +22,19 @@ export type SearchExpressionTree<Condition> =
       readonly children: readonly SearchExpressionTree<Condition>[]
     }
 
-export const dateRangeSql = (column: AnyPgColumn, range: SqlDateRange): SQL =>
-  combineSql("and", [
-    range.from === undefined
-      ? undefined
-      : range.from.inclusive
-        ? gte(column, new Date(range.from.at))
-        : gt(column, new Date(range.from.at)),
-    range.to === undefined
-      ? undefined
-      : range.to.inclusive
-        ? lte(column, new Date(range.to.at))
-        : lt(column, new Date(range.to.at)),
-    range.notEqual === undefined ? undefined : sql`${column} <> ${new Date(range.notEqual)}`,
-  ])
+export const dateRangeSql = (column: AnyPgColumn, { from, to, notEqual }: SqlDateRange): SQL => {
+  const conditions: SQL[] = []
+  if (from !== undefined) {
+    const after = from.inclusive ? gte : gt
+    conditions.push(after(column, new Date(from.at)))
+  }
+  if (to !== undefined) {
+    const before = to.inclusive ? lte : lt
+    conditions.push(before(column, new Date(to.at)))
+  }
+  if (notEqual !== undefined) conditions.push(sql`${column} <> ${new Date(notEqual)}`)
+  return combineSql("and", conditions)
+}
 
 export const relativeDateSql = (
   column: AnyPgColumn,

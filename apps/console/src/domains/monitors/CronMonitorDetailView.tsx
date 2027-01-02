@@ -2,22 +2,20 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   CHECKIN_STATUS_VALUES,
-  CheckInStatusSchema,
   type CheckInStatus,
   type CronCheckIn,
   type CronMonitor,
   type ProjectId,
 } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { formatDurationMs, formatRelativeTime, formatTime } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
-import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Select,
   SelectContent,
@@ -41,13 +39,11 @@ import { checkInStatusLabel, cronEnvStatusLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
   monitorHealthVariant,
+  MonitorHistory,
   MonitorIncidentsTable,
   RecentMonitorTimeline,
 } from "./MonitorTables.tsx"
 import { monitorQueries, useSetCronMonitorEnvMuted } from "./queries.ts"
-
-const ALL_VALUE = "__all__"
-const isCheckInStatus = Schema.is(CheckInStatusSchema)
 
 const checkInVariant = (
   status: CheckInStatus,
@@ -124,7 +120,10 @@ function EnvironmentCards({
                   checked={env.is_muted}
                   disabled={!canWrite || muteMutation.isPending}
                   onCheckedChange={(checked) => {
-                    muteMutation.mutate({ environment: env.environment, is_muted: checked })
+                    muteMutation.mutate(
+                      { environment: env.environment, is_muted: checked },
+                      mutationToast({ error: checked ? t("actions.mute") : t("actions.unmute") }),
+                    )
                   }}
                 />
               </div>
@@ -163,8 +162,8 @@ function CheckInsTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: CronMonitor
-  readonly environment?: string
-  readonly status?: CheckInStatus
+  readonly environment: string | undefined
+  readonly status: CheckInStatus | undefined
   readonly onEnvironmentChange: (value: string | undefined) => void
   readonly onStatusChange: (value: CheckInStatus | undefined) => void
 }) {
@@ -172,22 +171,22 @@ function CheckInsTab({
   const query = useInfiniteQuery(
     monitorQueries.checkIns(projectId, monitor.id, compact({ environment, status })),
   )
-  const items = query.data?.pages.flatMap((page) => page.checkins) ?? []
+  const items = query.data
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          value={environment ?? ALL_VALUE}
+          value={environment ?? null}
           onValueChange={(value) => {
-            onEnvironmentChange(value === null || value === ALL_VALUE ? undefined : value)
+            onEnvironmentChange(value ?? undefined)
           }}
         >
           <SelectTrigger className="w-44">
-            <SelectValue />
+            <SelectValue placeholder={t("filter.allEnvironments")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_VALUE}>{t("filter.allEnvironments")}</SelectItem>
+            <SelectItem value={null}>{t("filter.allEnvironments")}</SelectItem>
             {monitor.environments.map((env) => (
               <SelectItem key={env.id} value={env.environment}>
                 {env.environment}
@@ -195,17 +194,17 @@ function CheckInsTab({
             ))}
           </SelectContent>
         </Select>
-        <Select
-          value={status ?? ALL_VALUE}
+        <Select<CheckInStatus>
+          value={status ?? null}
           onValueChange={(value) => {
-            onStatusChange(value !== null && isCheckInStatus(value) ? value : undefined)
+            onStatusChange(value ?? undefined)
           }}
         >
           <SelectTrigger className="w-40">
-            <SelectValue />
+            <SelectValue placeholder={t("filter.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_VALUE}>{t("filter.allStatuses")}</SelectItem>
+            <SelectItem value={null}>{t("filter.allStatuses")}</SelectItem>
             {CHECKIN_STATUS_VALUES.map((item) => (
               <SelectItem key={item} value={item}>
                 {checkInStatusLabel(t, item)}
@@ -215,15 +214,8 @@ function CheckInsTab({
         </Select>
       </div>
 
-      <RecentTimeline checkIns={items} />
-
-      {items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("empty.checkins")}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
+      <MonitorHistory query={query} emptyTitle={t("empty.checkins")}>
+        {items !== undefined && <RecentTimeline checkIns={items} />}
         <div className="overflow-x-auto rounded-md border bg-card">
           <Table>
             <TableHeader>
@@ -237,7 +229,7 @@ function CheckInsTab({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => (
+              {items?.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
                     <Badge variant={checkInVariant(item.status)}>
@@ -288,9 +280,7 @@ function CheckInsTab({
             </TableBody>
           </Table>
         </div>
-      )}
-
-      <LoadMoreButton query={query} label={t("actions.loadMore")} />
+      </MonitorHistory>
     </div>
   )
 }
@@ -302,11 +292,10 @@ function IncidentsTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: CronMonitor
-  readonly environment?: string
+  readonly environment: string | undefined
 }) {
   const query = useInfiniteQuery(monitorQueries.incidents(projectId, monitor.id, environment))
-  const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
-  return <MonitorIncidentsTable items={items} showEnvironment query={query} />
+  return <MonitorIncidentsTable query={query} />
 }
 
 function DeliveriesTab({
@@ -317,7 +306,7 @@ function DeliveriesTab({
   readonly monitor: CronMonitor
 }) {
   const query = useQuery(monitorQueries.deliveries(projectId, monitor.id))
-  return <MonitorDeliveriesTable items={query.data ?? []} />
+  return <MonitorDeliveriesTable query={query} />
 }
 
 export function CronMonitorDetailView({
@@ -363,18 +352,14 @@ export function CronMonitorDetailView({
           <CheckInsTab
             projectId={projectId}
             monitor={monitor}
-            {...(environment !== undefined ? { environment } : {})}
-            {...(status !== undefined ? { status } : {})}
+            environment={environment}
+            status={status}
             onEnvironmentChange={setEnvironment}
             onStatusChange={setStatus}
           />
         </TabsContent>
         <TabsContent value="incidents">
-          <IncidentsTab
-            projectId={projectId}
-            monitor={monitor}
-            {...(environment !== undefined ? { environment } : {})}
-          />
+          <IncidentsTab projectId={projectId} monitor={monitor} environment={environment} />
         </TabsContent>
         <TabsContent value="deliveries">
           <DeliveriesTab projectId={projectId} monitor={monitor} />

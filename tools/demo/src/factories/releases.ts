@@ -126,7 +126,7 @@ export const seedReleases = Effect.fn("demo.seedReleases")(function* (identity: 
     (project) => decodeProjectId(project.id).pipe(Effect.orDie),
     { concurrency: 1 },
   )
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
 
   let commitTotal = 0
   let deployTotal = 0

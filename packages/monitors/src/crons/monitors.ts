@@ -130,7 +130,7 @@ export const updateMonitor = Effect.fn("CronMonitorStore.update")(function* (
   const config = parsedConfig.success.normalized
   yield* ensureSlugAvailable(db, projectId, input.slug, monitorId)
   const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
-  const now = DateTime.toDate(yield* DateTime.now)
+  const now = yield* DateTime.nowAsDate
   const [row] = yield* db
     .update(cronMonitors)
     .set({
@@ -152,7 +152,8 @@ export const removeMonitor = Effect.fn("CronMonitorStore.remove")(function* (
   projectId: ProjectId,
   monitorId: CronMonitorId,
 ) {
-  const [deleted] = yield* (yield* Db)
+  const db = yield* Db
+  const [deleted] = yield* db
     .delete(cronMonitors)
     .where(monitorTarget(projectId, monitorId))
     .returning({ id: cronMonitors.id, name: cronMonitors.name })

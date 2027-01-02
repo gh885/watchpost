@@ -82,8 +82,10 @@ function buildVolumeChart(volume: VolumeSnapshot) {
           tickLabels: {
             fontSize: 12,
             opacity: 1,
-            anchor: ({ index }) =>
-              index === 0 ? "start" : index === xTickValues.length - 1 ? "end" : "middle",
+            anchor: ({ index }) => {
+              if (index === 0) return "start"
+              return index === xTickValues.length - 1 ? "end" : "middle"
+            },
             thin: { minGap: 16, priority: "ends" },
           },
         },

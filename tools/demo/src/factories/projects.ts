@@ -19,12 +19,15 @@ export const seedDemoProjects = Effect.fn("demo.seedProjects")(function* (identi
       : Effect.succeed(teamId)
   }
   for (const project of DEMO_PROJECTS) {
-    const teamId = yield* requireTeamId(project.team)
+    const team = yield* requireTeamId(project.team)
+    const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
+    const slug = yield* decodeSlug(project.slug).pipe(Effect.orDie)
+    const teamId = yield* decodeTeamId(team).pipe(Effect.orDie)
     yield* provisionProject({
-      projectId: yield* decodeProjectId(project.id).pipe(Effect.orDie),
+      projectId,
       organizationId,
-      slug: yield* decodeSlug(project.slug).pipe(Effect.orDie),
-      teamIds: [yield* decodeTeamId(teamId).pipe(Effect.orDie)],
+      slug,
+      teamIds: [teamId],
       platform: Option.some(project.platform),
       projectRoot: Option.none(),
     })

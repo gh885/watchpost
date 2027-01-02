@@ -65,16 +65,16 @@ const tagCondition = (
   return condition.negated ? notExists(query) : exists(query)
 }
 
-const eventOrOccurrenceCondition = (
+const releaseCondition = (
   context: ConditionContext,
-  eventColumn: AnyPgColumn,
-  occurrenceColumn: AnyPgColumn,
-  values: readonly string[],
-  negated: boolean,
+  condition: Extract<IssueSearchCondition, { kind: "release" }>,
 ): SQL => {
-  const eventQuery = eventMatch(context.db, inArray(eventColumn, [...values]))
-  const occurrenceQuery = occurrenceMatch(context.db, inArray(occurrenceColumn, [...values]))
-  return negated
+  const eventQuery = eventMatch(context.db, inArray(events.release, condition.values))
+  const occurrenceQuery = occurrenceMatch(
+    context.db,
+    inArray(issueOccurrences.release, condition.values),
+  )
+  return condition.negated
     ? sql`(${notExists(eventQuery)} and ${notExists(occurrenceQuery)})`
     : sql`(${exists(eventQuery)} or ${exists(occurrenceQuery)})`
 }
@@ -192,14 +192,10 @@ export const buildCondition = (context: ConditionContext, condition: IssueSearch
       return condition.negated
         ? notInArray(issues.issueType, [...condition.values])
         : inArray(issues.issueType, [...condition.values])
-    case "environment":
-      return eventOrOccurrenceCondition(
-        context,
-        events.environment,
-        issueOccurrences.environment,
-        condition.values,
-        condition.negated,
-      )
+    case "environment": {
+      const match = context.metrics.matchesScope(condition.values)
+      return condition.negated ? sql`not ${match}` : match
+    }
     case "assigned":
       return condition.negated ? isNull(issues.assigneeId) : isNotNull(issues.assigneeId)
     case "assignee":
@@ -210,13 +206,7 @@ export const buildCondition = (context: ConditionContext, condition: IssueSearch
       return condition.negated ? sql`not (${expression})` : expression
     }
     case "release":
-      return eventOrOccurrenceCondition(
-        context,
-        events.release,
-        issueOccurrences.release,
-        condition.values,
-        condition.negated,
-      )
+      return releaseCondition(context, condition)
     case "tag":
       return tagCondition(context, condition)
     case "has":

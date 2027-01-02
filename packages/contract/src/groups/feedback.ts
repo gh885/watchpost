@@ -5,17 +5,20 @@ import {
   UserFeedbackSchema,
 } from "@watchpost/eventstore"
 import { IssueIdSchema } from "@watchpost/wire"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization, endpointAnnotations } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
-import { DeletedSchema, pageQueryFields, paginated } from "../schema/pagination.ts"
+import { DeletedSchema, MAX_FILTER_LIST, pageQueryFields, paginated } from "../schema/pagination.ts"
 import { FeedbackParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const listFeedbackQuery = Schema.Struct({
   status: Schema.optionalKey(FeedbackStatusSchema),
-  ...eventFilterFields,
+  ...Struct.omit(eventFilterFields, ["environment"]),
+  environment: Schema.optionalKey(
+    Schema.Array(Schema.String).check(Schema.isMaxLength(MAX_FILTER_LIST)),
+  ),
   issueId: Schema.optionalKey(IssueIdSchema),
   eventId: Schema.optionalKey(EventIdSchema),
   query: Schema.optionalKey(Schema.String),

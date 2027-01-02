@@ -1,4 +1,11 @@
-import { assertEvent, assign, initialTransition, setup, transition } from "xstate"
+import {
+  assertEvent,
+  assign,
+  initialTransition,
+  setup,
+  transition,
+  type SnapshotFrom,
+} from "xstate"
 
 export type SearchBarEvent =
   | { readonly type: "FOCUS_INPUT" }
@@ -30,8 +37,10 @@ export type SearchBarEvent =
 const moveIndexDown = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex + 1) % count
 
-const moveBrowseUp = (activeIndex: number, count: number): number =>
-  count <= 0 ? activeIndex : activeIndex <= 0 ? count - 1 : activeIndex - 1
+const moveBrowseUp = (activeIndex: number, count: number): number => {
+  if (count <= 0) return activeIndex
+  return activeIndex <= 0 ? count - 1 : activeIndex - 1
+}
 
 const moveListUp = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex - 1 + count) % count
@@ -241,7 +250,7 @@ const searchBarMachine = setup({
   },
 })
 
-export type SearchBarSnapshot = ReturnType<typeof initialTransition<typeof searchBarMachine>>[0]
+export type SearchBarSnapshot = SnapshotFrom<typeof searchBarMachine>
 
 export const initialSearchBarSnapshot = (): SearchBarSnapshot =>
   initialTransition(searchBarMachine)[0]

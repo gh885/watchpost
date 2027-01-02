@@ -34,7 +34,8 @@ export const listOrganizationTokens = Effect.fn("identity.listOrganizationTokens
 export const revokeAuthToken = Effect.fn("identity.revokeAuthToken")(function* (
   tokenId: string,
 ): Effect.fn.Return<boolean, UnavailableError, Db> {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .delete(authTokens)
     .where(eq(authTokens.id, tokenId))
     .returning({ id: authTokens.id })

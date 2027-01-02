@@ -54,7 +54,7 @@
   "alerts.dialog.throttleRange": "Enter an integer between 0 and {{max}}.",
   "alerts.dialog.tooManyActions": "Total webhook and email actions cannot exceed {{max}}.",
   "alerts.dialog.webhook": "Webhook URL",
-  "alerts.dialog.webhookHint": "Leave empty to record hits without delivering a notification.",
+  "alerts.dialog.webhookHint": "Enter one webhook URL per line. Leave blank to skip webhook notifications.",
   "alerts.dialog.webhookInvalid": "Enter a valid http:// or https:// URL.",
   "alerts.dialog.window": "Window (seconds)",
   "alerts.dialog.windowHint": "Fires when the window holds strictly more events than the threshold.",

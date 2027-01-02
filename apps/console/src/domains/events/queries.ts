@@ -12,6 +12,7 @@ import { Option } from "effect"
 
 import { runApi } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/config.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { dedupePages, hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
@@ -28,7 +29,9 @@ export const eventAttachmentDownloadUrl = (
   `${API_BASE_URL}/api/${projectId}/events/${eventId}/attachments/${attachmentId}/download${inline ? "?inline=1" : ""}`
 
 export type EventFilters = Omit<ListEventsArgs["query"], "cursor" | "limit">
-export type FeedbackFilters = Omit<ListFeedbackArgs["query"], "cursor" | "limit">
+export type FeedbackFilters = Omit<ListFeedbackArgs["query"], "cursor" | "limit"> & {
+  readonly range: string
+}
 
 const fetchEventDetail =
   (projectId: ProjectId, eventId: EventId) =>
@@ -100,22 +103,22 @@ export const eventQueries = {
 export const feedbackQueries = {
   all: (projectId?: ProjectId) => [...projectScope(projectId), "feedback"] as const,
   lists: (projectId?: ProjectId) => [...feedbackQueries.all(projectId), "list"] as const,
-  list: (projectId?: ProjectId, filters: FeedbackFilters = {}, enabled = true) =>
+  list: (projectId: ProjectId, filters: FeedbackFilters) =>
     infiniteQueryOptions({
       queryKey: [...feedbackQueries.lists(projectId), filters] as const,
       initialPageParam: initialCursor,
-      queryFn:
-        enabled && hasId(projectId)
-          ? ({ pageParam, signal }) =>
-              runApi(
-                (api) =>
-                  api.feedback.listFeedback({
-                    params: { projectId },
-                    query: compact({ ...filters, cursor: pageParam, limit: 25 }),
-                  }),
-                signal,
-              )
-          : skipToken,
+      queryFn: ({ pageParam, signal }) => {
+        const { range, start, end, ...rest } = filters
+        const window = resolveRangeWindow(range, start, end)
+        return runApi(
+          (api) =>
+            api.feedback.listFeedback({
+              params: { projectId },
+              query: compact({ ...rest, ...window, cursor: pageParam, limit: 25 }),
+            }),
+          signal,
+        )
+      },
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
       select: (data) =>
         dedupePages(

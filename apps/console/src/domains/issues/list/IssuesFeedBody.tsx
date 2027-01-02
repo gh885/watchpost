@@ -15,16 +15,11 @@ import {
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import {
-  QueryError,
-  QueryPendingSkeleton,
-  RefetchErrorBanner,
-} from "#/shared/query/QueryFeedback.tsx"
+import { QueryError, QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
 import { IssuesTable } from "./IssuesTable.tsx"
 
-const EMPTY_ISSUES: readonly Issue[] = []
 const EMPTY_SELECTION: readonly IssueId[] = []
 
 export function IssuesFeedBody({
@@ -63,7 +58,6 @@ export function IssuesFeedBody({
   const merge = useMergeIssues(project.projectId)
   const priorityMutation = useIssuePriority(project.projectId)
   const assigneeMutation = useIssueAssignee(project.projectId)
-  const issues = query.data ?? EMPTY_ISSUES
   const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
   const clearSelection = () => {
     setSelection({ key: selectionKey, ids: [] })
@@ -82,16 +76,8 @@ export function IssuesFeedBody({
       />
     )
   }
-  if (query.isPending) return <QueryPendingSkeleton />
-  if (query.isLoadingError) {
-    return (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
-  }
+  if (query.data === undefined) return <QueryFallback query={query} />
+  const issues = query.data
 
   return (
     <>

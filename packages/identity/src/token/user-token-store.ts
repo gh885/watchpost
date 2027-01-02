@@ -39,7 +39,8 @@ export class UserTokenStore extends Context.Service<
 
       return UserTokenStore.of({
         list: Effect.fn("UserTokenStore.list")(function* (userId) {
-          return yield* (yield* Db)
+          const db = yield* Db
+          return yield* db
             .select(tokenSummarySelection)
             .from(authTokens)
             .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
@@ -49,7 +50,8 @@ export class UserTokenStore extends Context.Service<
             .pipe(atDatabase, Effect.flatMap(decodeUserTokens))
         }),
         create: Effect.fn("UserTokenStore.create")(function* (input: CreateUserTokenInput) {
-          return yield* issueWith(yield* Database, digest, random, {
+          const database = yield* Database
+          return yield* issueWith(database, digest, random, {
             userId: input.userId,
             organizationId: null,
             name: Option.getOrElse(input.name, () => ""),
@@ -60,7 +62,8 @@ export class UserTokenStore extends Context.Service<
           })
         }),
         revoke: Effect.fn("UserTokenStore.revoke")(function* (userId, tokenId) {
-          const rows = yield* (yield* Db)
+          const db = yield* Db
+          const rows = yield* db
             .delete(authTokens)
             .where(and(eq(authTokens.id, tokenId), eq(authTokens.userId, userId)))
             .returning({ id: authTokens.id })

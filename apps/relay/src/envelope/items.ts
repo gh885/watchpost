@@ -111,11 +111,12 @@ export const persistEvent = Effect.fnUntraced(function* ({
     ),
   ).pipe(atDecode)
   const category = categoryOfEventType(normalized.event.type)
-  const inserted = yield* (yield* IngestQueue).insert({
+  const queue = yield* IngestQueue
+  const inserted = yield* queue.insert({
     version: 1,
     event: normalized,
     receivedAt,
-    ...(Option.isSome(projectRoot) ? { projectRoot: projectRoot.value } : {}),
+    projectRoot,
     configRevision,
   })
   if (inserted) {
@@ -195,7 +196,8 @@ export const persistFeedback = Effect.fnUntraced(function* ({
   readonly feedback: DecodedFeedback
   readonly receivedAt: number
 }) {
-  yield* (yield* IngestItemQueue).insert({
+  const queue = yield* IngestItemQueue
+  yield* queue.insert({
     payload: {
       version: 1,
       kind: "feedback",
@@ -231,11 +233,11 @@ export const persistCheckIns = Effect.fnUntraced(function* ({
     checkIns,
     (checkIn) =>
       Effect.gen(function* () {
-        const checkInId =
-          Option.isSome(checkIn.check_in_id) || checkIn.use_latest
-            ? checkIn.check_in_id
-            : Option.some(Hex.encode(yield* random.randomBytes(16)))
-        return { checkIn, checkInId }
+        if (Option.isSome(checkIn.check_in_id) || checkIn.use_latest) {
+          return { checkIn, checkInId: checkIn.check_in_id }
+        }
+        const bytes = yield* random.randomBytes(16)
+        return { checkIn, checkInId: Option.some(Hex.encode(bytes)) }
       }),
     { concurrency: 1 },
   )

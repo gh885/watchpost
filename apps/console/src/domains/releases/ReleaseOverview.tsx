@@ -9,7 +9,9 @@ import validSemver from "semver/functions/valid"
 
 import { formatRelativeTime, formatShortDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Button, buttonVariants } from "@/components/ui/button.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { releaseQueries } from "./queries.ts"
@@ -20,7 +22,10 @@ type ReleaseTarget = { readonly projectId: ProjectId | undefined; readonly versi
 function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
   const { t, i18n } = useTranslation("releases")
   const [status, setStatus] = useState<IssueStatus | undefined>(undefined)
-  const issues = useQuery(releaseQueries.issues(projectId, version, status))
+  const issues = useQuery({
+    ...releaseQueries.issues(projectId, version, status),
+    select: (data) => data.issues,
+  })
   const fmt = numberFormat(i18n.language)
   const filters: readonly (readonly [IssueStatus | undefined, string])[] = [
     [undefined, t("detail.issueFilters.all")],
@@ -54,7 +59,6 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
       </div>
       <ReleaseQueryTable
         query={issues}
-        select={(data) => data.issues}
         emptyTitle={t("detail.noIssues")}
         headers={[
           t("detail.issues.issue"),
@@ -98,8 +102,12 @@ function ReleaseSidebar({
   const { t, i18n } = useTranslation("releases")
   const na = t("metrics.notAvailable")
   const lang = i18n.language
-  const deploys = useQuery(releaseQueries.deploys(projectId, version)).data?.deploys ?? []
-  const latest = deploys[0]
+  const deployQuery = useQuery({
+    ...releaseQueries.deploys(projectId, version),
+    select: (data) => data.deploys,
+  })
+  const deploys = deployQuery.data
+  const latest = deploys?.[0]
   const rel = (s: number | undefined) =>
     s === undefined ? na : formatRelativeTime(s, lang, "short")
   const date = (s: number | undefined) => (s === undefined ? na : formatShortDateTime(s, lang))
@@ -131,24 +139,25 @@ function ReleaseSidebar({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {[
-        [t("detail.dateCreated"), rel(release?.created_at), undefined] as const,
-        [
-          t("detail.lastDeploy"),
-          latest
-            ? `${latest.environment} · ${formatRelativeTime(latest.date_finished, lang, "short")}`
-            : na,
-          latest && Option.getOrUndefined(latest.name),
-        ] as const,
-      ].map(([label, value, subtitle]) => (
-        <div key={label} className="flex flex-col gap-1">
-          <span className="text-sm font-medium">{label}</span>
-          <span className="text-sm text-muted-foreground">{value}</span>
-          {subtitle !== undefined && (
-            <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
-          )}
-        </div>
-      ))}
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">{t("detail.dateCreated")}</span>
+        <span className="text-sm text-muted-foreground">{rel(release?.created_at)}</span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">{t("detail.lastDeploy")}</span>
+        {deployQuery.isEnabled && (
+          <QueryFallback query={deployQuery} pendingFallback={<Skeleton className="h-5 w-2/3" />} />
+        )}
+        {deployQuery.isRefetchError && <RefetchErrorBanner onRetry={deployQuery.refetch} />}
+        {(deploys !== undefined || !deployQuery.isEnabled) && (
+          <span className="text-sm text-muted-foreground">
+            {latest ? `${latest.environment} · ${rel(latest.date_finished)}` : na}
+          </span>
+        )}
+        {latest && Option.isSome(latest.name) && (
+          <span className="truncate text-xs text-muted-foreground">{latest.name.value}</span>
+        )}
+      </div>
       <div className="overflow-hidden rounded-md border bg-card">
         <p className="border-b px-4 py-3 text-sm font-medium">{t("detail.projectRelease")}</p>
         <dl className="flex flex-col gap-2 px-4 py-3 text-sm">
@@ -160,7 +169,7 @@ function ReleaseSidebar({
           ))}
         </dl>
       </div>
-      {deploys.length > 0 && (
+      {latest && (
         <div className="overflow-hidden rounded-md border bg-card">
           <p className="border-b px-4 py-3 text-sm font-medium">{t("detail.deploys.title")}</p>
           <ul className="flex flex-col divide-y text-sm">

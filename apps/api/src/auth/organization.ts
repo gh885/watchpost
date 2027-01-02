@@ -25,7 +25,8 @@ export type OrganizationAccess = Pick<OrganizationRef, "organizationId" | "slug"
 export const requireOrganizationAccess = Effect.fn("auth.organization")(function* (
   reference: string,
 ) {
-  const caller = yield* authenticateCaller(yield* bearerToken)
+  const token = yield* bearerToken
+  const caller = yield* authenticateCaller(token)
   const organization = yield* requireFound(
     OrganizationStore.use((store) => store.resolve(reference)),
     "组织不存在",
@@ -54,7 +55,7 @@ const projectScopeCheck = (span: string, scope: AuthScope) =>
   Effect.fn(span)(function* (access: OrganizationAccess, projectIds: readonly ProjectId[]) {
     yield* assertScope(access.scopes, scope)
     if (projectIds.length === 0) {
-      if (Option.isSome(access.projectIds) && access.projectIds.value.length > 0) {
+      if (Option.exists(access.projectIds, (ids) => ids.length > 0)) {
         return yield* new DeniedError({ detail: "token 未授权无项目资源" })
       }
       if (Option.isSome(access.userId)) {
@@ -97,7 +98,8 @@ export const filterReadableProjects = Effect.fn("auth.filterReadableProjects")(f
   T extends { readonly projectId: ProjectId },
 >(access: OrganizationAccess, items: readonly T[]) {
   if (items.length === 0) return items
-  const allowed = new Set(yield* allowedOrganizationProjectIds(access))
+  const projectIds = yield* allowedOrganizationProjectIds(access)
+  const allowed = new Set(projectIds)
   return items.filter((item) => allowed.has(item.projectId))
 })
 

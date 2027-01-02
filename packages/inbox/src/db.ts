@@ -22,6 +22,8 @@ export {
 } from "./queue/state.ts"
 export {
   OutcomeStore,
+  mergeOutcomeDeltas,
+  outcomeWriter,
   singleOutcome,
   type OutcomeBucketDelta,
   type OutcomeError,

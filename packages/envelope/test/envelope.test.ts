@@ -299,7 +299,6 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
           function: "noPath",
         }))
         const payload: Record<string, unknown> = {
-          ...(payloadId === undefined ? {} : { event_id: payloadId }),
           level: badLevel ? "not-a-valid-level" : "error",
           custom_extra: extraFlag,
           exception: {
@@ -313,6 +312,7 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
             ],
           },
         }
+        if (payloadId !== undefined) payload.event_id = payloadId
         const header: Record<string, unknown> = headerId === undefined ? {} : { event_id: headerId }
 
         const { event, raw } = expectSome(

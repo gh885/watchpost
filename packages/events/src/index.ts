@@ -1,4 +1,4 @@
-export { eventColumns, type EventColumns } from "./eventtypes/columns.ts"
+export { eventColumns, eventTagEntries, type EventColumns } from "./eventtypes/columns.ts"
 export { describe, type Descriptor, type EventTypeHandler } from "./eventtypes/describe.ts"
 export {
   EmailSchema,

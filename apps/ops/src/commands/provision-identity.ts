@@ -25,14 +25,15 @@ const commandConfig = {
 const run = Effect.fn("ops.provisionIdentity")(function* (
   input: Command.Command.Config.Infer<typeof commandConfig>,
 ) {
+  const secret = yield* authSecret
+  const baseUrl = yield* authBaseUrl
+  const trustedOrigins = yield* authTrustedOrigins
   const provisioned = yield* provisionIdentity({
-    email: input.email,
-    organization: input.organization,
-    team: input.team,
+    ...input,
     password: Option.none(),
-    secret: yield* authSecret,
-    baseUrl: yield* authBaseUrl,
-    trustedOrigins: yield* authTrustedOrigins,
+    secret,
+    baseUrl,
+    trustedOrigins,
   })
   yield* print(provisioned)
 })

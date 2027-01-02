@@ -1,6 +1,7 @@
 import {
   api,
   type TraceFilterQuery,
+  type TraceId,
   type ListTracesArgs,
   type ProjectId,
 } from "@watchpost/contract"
@@ -67,7 +68,7 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
 
     const loadTraceDetail = Effect.fnUntraced(function* (
       projectIds: readonly ProjectId[],
-      traceId: Parameters<typeof traces.getTrace>[1],
+      traceId: TraceId,
     ) {
       const [spans, errors] = yield* Effect.all(
         [traces.getTrace(projectIds, traceId), events.listByTrace(projectIds, traceId)],

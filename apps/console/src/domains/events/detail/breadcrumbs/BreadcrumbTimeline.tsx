@@ -72,19 +72,15 @@ function HttpCrumbContent({
       {hasHttpLine && (
         <MessageText>
           {method !== undefined && `${formatExceptionValue(method)}: `}
-          {typeof url === "string" ? (
-            showUrlLink ? (
-              <a
-                className="break-all text-foreground underline decoration-dotted"
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {url}
-              </a>
-            ) : (
-              url
-            )
+          {showUrlLink ? (
+            <a
+              className="break-all text-foreground underline decoration-dotted"
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {url}
+            </a>
           ) : (
             formatExceptionValue(url)
           )}

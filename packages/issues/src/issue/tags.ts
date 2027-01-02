@@ -104,7 +104,8 @@ export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
 ) {
   const term = Option.getOrUndefined(search)
   const max = Math.max(1, Math.min(limit, 50))
-  const { rows } = yield* (yield* Db)
+  const db = yield* Db
+  const { rows } = yield* db
     .execute<{ value: string; count: number }>(sql`
       select tag_key as value, count(*)::int as count
       from ${events}
@@ -129,9 +130,10 @@ const tagOrder = (
 ) => {
   const descending = sort.startsWith("-")
   const field = descending ? sort.slice(1) : sort
-  const column =
-    field === "value" ? fields.value : field === "last_seen" ? fields.maxTimestamp : fields.count
-  return (descending ? desc : asc)(column)
+  const order = descending ? desc : asc
+  if (field === "value") return order(fields.value)
+  if (field === "last_seen") return order(fields.maxTimestamp)
+  return order(fields.count)
 }
 
 const issueTagPageRowSchema = Schema.Struct({
@@ -160,15 +162,16 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
     whenSome(options.end, (end) => lt(events.timestamp, toDate(end))),
   )
   const customKey = Option.getOrElse(options.key, () => "")
-  const tagKey = matchedColumns.length > 0 ? sql<string>`tag.key` : sql<string>`${customKey}`
+  const usesColumns = matchedColumns.length > 0
+  const tagKey = usesColumns ? sql<string>`tag.key` : sql<string>`${customKey}`
   const tagValue = sql<string>`tag.value`
-  const tagSource =
-    matchedColumns.length > 0
-      ? sql`lateral (values ${sql.join(
-          matchedColumns.map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
-          sql`, `,
-        )}) as tag(key, value)`
-      : sql`lateral (values (${events.tags} ->> ${customKey})) as tag(value)`
+  const groupBy = usesColumns ? [tagKey, tagValue] : [tagValue]
+  const tagSource = usesColumns
+    ? sql`lateral (values ${sql.join(
+        matchedColumns.map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
+        sql`, `,
+      )}) as tag(key, value)`
+    : sql`lateral (values (${events.tags} ->> ${customKey})) as tag(value)`
   const aggregated = db.$with("aggregated").as(
     db
       .select({
@@ -186,12 +189,12 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
           whereFilters,
           isNotNull(tagValue),
           whenSome(options.search, (term) => sql`strpos(lower(${tagValue}), lower(${term})) > 0`),
-          matchedColumns.length > 0
+          usesColumns
             ? undefined
             : and(sql`jsonb_exists(${events.tags}, ${customKey})`, sql`${tagValue} <> ''`),
         ),
       )
-      .groupBy(...(matchedColumns.length > 0 ? [tagKey, tagValue] : [tagValue])),
+      .groupBy(...groupBy),
   )
   const ranked = db.$with("ranked").as(
     db

@@ -2,28 +2,18 @@ import { eventColumns, type Event, type RawEvent } from "@watchpost/events"
 import { InvalidError } from "@watchpost/failure"
 import { Effect, Option, Schema } from "effect"
 
-import { SpanIdSchema, TraceIdSchema, type TraceId, type TraceSpan } from "./model.ts"
+import { SpanIdSchema, TraceIdSchema, type TraceSpan } from "./model.ts"
 
 const decodeTraceId = Schema.decodeUnknownOption(TraceIdSchema)
 const decodeSpanId = Schema.decodeUnknownOption(SpanIdSchema)
 
 type ExtractedSpan = Omit<TraceSpan, "project_id">
 
-const spanIdOf = (value: string | undefined): Option.Option<TraceSpan["span_id"]> =>
-  Option.flatMap(
-    Option.map(Option.fromUndefinedOr(value), (id) => id.toLowerCase()),
-    decodeSpanId,
-  )
-
-const traceIdOf = (value: string | undefined): Option.Option<TraceId> =>
-  Option.flatMap(
-    Option.map(Option.fromUndefinedOr(value), (id) => id.toLowerCase()),
-    decodeTraceId,
-  )
+const spanIdOf = (value: string | undefined) => decodeSpanId(value?.toLowerCase())
 
 export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, raw: RawEvent) {
   const trace = event.contexts?.trace
-  const traceId = traceIdOf(trace?.trace_id)
+  const traceId = decodeTraceId(trace?.trace_id?.toLowerCase())
   const rootSpanId = spanIdOf(trace?.span_id)
   if (Option.isNone(traceId)) {
     return yield* new InvalidError({ detail: "事务缺少有效的 trace_id" })
@@ -39,7 +29,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
   const rootEnd = Math.max(rootStart, event.timestamp)
   const release = Option.fromUndefinedOr(event.release)
   const environment = Option.fromUndefinedOr(event.environment)
-  const measurements = Option.getOrElse(Option.fromUndefinedOr(event.measurements), () => ({}))
+  const measurements = event.measurements ?? {}
   const columns = eventColumns(raw)
   const root: ExtractedSpan = {
     span_id: rootSpanId.value,
@@ -62,7 +52,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
     const spanId = spanIdOf(span.span_id)
     if (Option.isNone(spanId) || seen.has(spanId.value)) continue
     const parentSpanId = spanIdOf(span.parent_span_id)
-    if (Option.isSome(parentSpanId) && parentSpanId.value === spanId.value) continue
+    if (Option.contains(parentSpanId, spanId.value)) continue
     seen.add(spanId.value)
     const start = span.start_timestamp
     const end = Math.max(start, span.timestamp)
@@ -76,7 +66,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
       start_timestamp: start,
       end_timestamp: end,
       status: Option.fromUndefinedOr(span.status),
-      tags: Option.getOrElse(Option.fromUndefinedOr(span.tags), () => ({})),
+      tags: span.tags ?? {},
       measurements: {},
       release,
       environment,

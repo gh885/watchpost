@@ -49,6 +49,7 @@ export {
   AlertThresholdSchema,
   AlertWebhookUrlSchema,
   AlertWindowSecondsSchema,
+  DEFAULT_ALERT_THROTTLE_SECONDS,
   DEFAULT_ALERT_WINDOW_SECONDS,
   DELIVERY_STATE_VALUES,
   MAX_ALERT_ACTIONS,
@@ -243,6 +244,7 @@ export type ListAuditLogArgs = EndpointArgs<typeof auditGroup, "listAuditLog">
 
 export {
   EVENT_TYPE_VALUES,
+  eventTagEntries,
   EmailSchema,
   EnvironmentNameSchema,
   EventIdSchema,
@@ -307,6 +309,7 @@ export {
 export {
   PERMISSION_RESOURCES,
   SOCIAL_PROVIDER_VALUES,
+  TokenExpiresInDaysSchema,
   scopesFromSelection,
   type AuthScope,
   type PermissionLevelId,

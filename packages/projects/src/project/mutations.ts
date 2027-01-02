@@ -1,5 +1,5 @@
 import { InvalidError } from "@watchpost/failure"
-import { atDatabase, type Queryable } from "@watchpost/postgres"
+import { atDatabase, whenSome, type Queryable } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -12,6 +12,7 @@ import {
   type InboundFiltersPatch,
   type ProjectConfig,
 } from "./model.ts"
+import type { ConfigPatch } from "./patch.ts"
 import type { UpdateProjectConfigInput } from "./project-store.ts"
 import { projectTeams, projects } from "./schema.ts"
 
@@ -86,25 +87,17 @@ const filtersPatch = (filters: InboundFiltersPatch): FiltersPatch => {
   return patch
 }
 
-import type { ConfigPatch } from "./patch.ts"
-
-const patchValue = <A>(patch: ConfigPatch<A>): { readonly value?: A | null } => {
-  if (patch._tag === "Keep") return {}
-  return { value: patch._tag === "Set" ? patch.value : null }
+const columnValue = <A>(patch: ConfigPatch<A>) => {
+  if (patch._tag === "Keep") return undefined
+  if (patch._tag === "Clear") return null
+  return patch.value
 }
 
-export const projectConfigPatch = (input: UpdateProjectConfigInput) => {
-  const projectRoot = patchValue(input.projectRoot)
-  const eventQuota = patchValue(input.eventQuotaPerHour)
-  const transactionQuota = patchValue(input.transactionQuotaPerHour)
-  return {
-    ...("value" in projectRoot ? { projectRoot: projectRoot.value } : {}),
-    ...("value" in eventQuota ? { eventQuotaPerHour: eventQuota.value } : {}),
-    ...("value" in transactionQuota ? { transactionQuotaPerHour: transactionQuota.value } : {}),
-    ...(Option.isSome(input.allowedDomains)
-      ? { allowedDomains: cleanPatterns(input.allowedDomains.value) }
-      : {}),
-    ...(Option.isSome(input.filters) ? filtersPatch(input.filters.value) : {}),
-    configRevision: sql`${projects.configRevision} + 1`,
-  }
-}
+export const projectConfigPatch = (input: UpdateProjectConfigInput) => ({
+  projectRoot: columnValue(input.projectRoot),
+  eventQuotaPerHour: columnValue(input.eventQuotaPerHour),
+  transactionQuotaPerHour: columnValue(input.transactionQuotaPerHour),
+  allowedDomains: whenSome(input.allowedDomains, cleanPatterns),
+  ...whenSome(input.filters, filtersPatch),
+  configRevision: sql`${projects.configRevision} + 1`,
+})

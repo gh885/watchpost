@@ -12,8 +12,6 @@ import {
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import { localizedStandardSchema, type StringFieldSchema } from "#/shared/schema.ts"
-
 import { isAlertRuleFieldErrorKey, type AlertRuleFieldErrorKey } from "./validation.ts"
 
 export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
@@ -57,13 +55,8 @@ function alertRuleErrorLabel(
   }
 }
 
-export const alertRuleFieldValidator = <S extends StringFieldSchema>(
-  t: TFunction<"settings">,
-  schema: S,
-) =>
-  localizedStandardSchema(schema, (key) =>
-    alertRuleErrorLabel(t, isAlertRuleFieldErrorKey(key) ? key : undefined),
-  )
+export const alertRuleError = (t: TFunction<"settings">) => (key: string) =>
+  alertRuleErrorLabel(t, isAlertRuleFieldErrorKey(key) ? key : undefined)
 
 export function alertActionChannelLabel(
   t: TFunction<"settings">,

@@ -3,6 +3,9 @@ import {
   type TraceMap,
   type OriginalMapping,
   type SectionedSourceMapInput,
+  type SectionedSourceMapXInput,
+  type SourceMapV3,
+  type XInput,
   type SourceMapSegment,
   originalPositionFor,
   sourceContentFor,
@@ -136,21 +139,16 @@ const parsePlainMap = (
   if (Result.isFailure(ignoreList)) return Result.fail(ignoreList.failure)
   const googleIgnoreList = parseNumbers(candidate.x_google_ignoreList)
   if (Result.isFailure(googleIgnoreList)) return Result.fail(googleIgnoreList.failure)
-  const file =
-    typeof candidate.file === "string" || candidate.file === null ? candidate.file : undefined
-  const sourceRoot = typeof candidate.sourceRoot === "string" ? candidate.sourceRoot : undefined
-  const base = {
-    version: 3 as const,
+  const base: SourceMapV3 & XInput = {
+    version: 3,
     names: names.success,
     sources: sources.success,
-    ...(file !== undefined ? { file } : {}),
-    ...(sourceRoot !== undefined ? { sourceRoot } : {}),
-    ...(sourcesContent.success !== undefined ? { sourcesContent: sourcesContent.success } : {}),
-    ...(ignoreList.success !== undefined ? { ignoreList: ignoreList.success } : {}),
-    ...(googleIgnoreList.success !== undefined
-      ? { x_google_ignoreList: googleIgnoreList.success }
-      : {}),
   }
+  if (typeof candidate.file === "string" || candidate.file === null) base.file = candidate.file
+  if (typeof candidate.sourceRoot === "string") base.sourceRoot = candidate.sourceRoot
+  if (sourcesContent.success !== undefined) base.sourcesContent = sourcesContent.success
+  if (ignoreList.success !== undefined) base.ignoreList = ignoreList.success
+  if (googleIgnoreList.success !== undefined) base.x_google_ignoreList = googleIgnoreList.success
   const data = mappings.success.data
   if (typeof data === "string") return Result.succeed({ ...base, mappings: data })
   return Result.succeed({ ...base, mappings: data })
@@ -184,13 +182,9 @@ const parseSectionedMap = (
     if (Result.isFailure(map)) return Result.fail(map.failure)
     sections.push({ offset: { line, column }, map: map.success })
   }
-  const file =
-    typeof candidate.file === "string" || candidate.file === null ? candidate.file : undefined
-  return Result.succeed({
-    version: 3,
-    sections,
-    ...(file !== undefined ? { file } : {}),
-  })
+  const map: SectionedSourceMapXInput = { version: 3, sections }
+  if (typeof candidate.file === "string" || candidate.file === null) map.file = candidate.file
+  return Result.succeed(map)
 }
 
 const parseLayout = (

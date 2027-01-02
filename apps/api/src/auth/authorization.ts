@@ -25,6 +25,7 @@ import type {
   TokenStore,
 } from "@watchpost/identity/db"
 import { Database, Db } from "@watchpost/postgres"
+import type { ProjectDescriptor } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
 import { Context, Effect, Function, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
@@ -64,7 +65,7 @@ export const authorization = Layer.effect(
 
     const requireTeamAccess = Effect.fnUntraced(function* (
       userId: string,
-      project: Parameters<typeof teamAccess>[1],
+      project: ProjectDescriptor,
     ) {
       const access = yield* teamAccess(userId, project)
       if ("denied" in access) {

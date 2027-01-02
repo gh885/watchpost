@@ -167,7 +167,8 @@ export const getTrace = Effect.fn("TraceStore.getTrace")(function* (
   traceId: TraceId,
 ) {
   if (projectIds.length === 0) return []
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       project_id: spans.projectId,
       span_id: spans.spanId,

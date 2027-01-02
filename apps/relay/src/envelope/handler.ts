@@ -51,7 +51,8 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   yield* Effect.annotateCurrentSpan({ projectId })
   const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
-  const config = yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
+  const projects = yield* ProjectStore
+  const config = yield* projects.authorize(projectId, auth.sentry_key)
   const outcomes = yield* OutcomeStore
   const configuredLimit = yield* HttpServerRequest.MaxBodySize
   const maxEventBytes =
@@ -59,19 +60,21 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       ? DEFAULT_MAX_EVENT_BYTES
       : Math.min(Number(configuredLimit), DEFAULT_MAX_EVENT_BYTES)
 
-  const recordOutcome: OutcomeRecorder = (outcome, opts) => {
-    const category = opts?.category ?? "error"
+  const recordOutcome: OutcomeRecorder = (
+    outcome,
+    { category = "error", reason, ignore = false } = {},
+  ) => {
     const effect = Effect.gen(function* () {
       yield* Metric.update(relayOutcomes, `${category}:${outcome}`)
       yield* outcomes.record(projectId, receivedAt, [
         singleOutcome({
           category,
           outcome,
-          reason: Option.fromUndefinedOr(opts?.reason),
+          reason: Option.fromUndefinedOr(reason),
         }),
       ])
     })
-    return opts?.ignore === true ? Effect.ignore(effect) : effect
+    return ignore ? Effect.ignore(effect) : effect
   }
 
   const origin = readRequestOrigin(request)

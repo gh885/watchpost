@@ -65,7 +65,7 @@ export const seedFeedback = Effect.fn("demo.seedFeedback")(function* (
   projectSeeds: readonly DemoProjectSeed[],
 ) {
   const store = yield* UserFeedbackStore
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
   const events: DemoFeedbackEvent[] = []
   let feedback = 0
 

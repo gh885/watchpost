@@ -168,16 +168,12 @@ function TracesContent({
         slices={DEFAULT_BREAKDOWN_SLICES}
         projectId={projectId}
         projectSlugs={projectSlugs}
-        isLoading={query.isPending}
-        isError={query.isError}
-        onRetry={() => {
-          void query.refetch()
-        }}
+        query={query}
       />
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={Option.isSome(query.data?.nextOffset ?? Option.none())}
+        hasNext={query.data !== undefined && Option.isSome(query.data.nextOffset)}
         busy={query.isFetching}
         onOffsetChange={(next) => {
           patch({ offset: next === 0 ? undefined : next }, true)

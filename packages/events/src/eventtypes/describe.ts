@@ -1,4 +1,4 @@
-import { Option } from "effect"
+import { Option, Struct } from "effect"
 
 import type { Event, EventType, Frame, Location } from "../model.ts"
 
@@ -26,11 +26,7 @@ const formatTitle = (parts: readonly (string | undefined)[]): Option.Option<stri
 const toLocation = (frame: Frame): Option.Option<Location> => {
   const filename = frame.filename ?? frame.abs_path
   if (filename === undefined) return Option.none()
-  return Option.some({
-    filename,
-    ...(frame.function !== undefined ? { function: frame.function } : {}),
-    ...(frame.lineno !== undefined ? { lineno: frame.lineno } : {}),
-  })
+  return Option.some({ filename, ...Struct.pick(frame, ["function", "lineno"]) })
 }
 
 const describeException = (event: Event): Option.Option<Descriptor> => {

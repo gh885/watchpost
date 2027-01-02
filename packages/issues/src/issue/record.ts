@@ -118,6 +118,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
       existing.count + 1,
     ))
   const reopen = Option.isSome(regression) || ignoredExpired
+  const ignorePatch = ignoredExpired ? clearedIgnore : {}
   yield* db
     .update(issues)
     .set({
@@ -125,7 +126,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
       firstSeen: sql`least(${issues.firstSeen}, ${timestamp})`,
       lastSeen: sql`greatest(${issues.lastSeen}, ${timestamp})`,
       status: reopen ? "unresolved" : existing.status,
-      ...(ignoredExpired ? clearedIgnore : {}),
+      ...ignorePatch,
       level: sql`case when ${newer} then coalesce(${Option.getOrNull(input.level)}, ${issues.level}) else ${issues.level} end`,
       title: sql`case when ${newer} then ${input.title} else ${issues.title} end`,
       location: sql`case when ${newer} then coalesce(${Option.getOrNull(Option.map(input.location, (loc) => JSON.stringify(loc)))}::jsonb, ${issues.location}) else ${issues.location} end`,
@@ -133,26 +134,25 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
     })
     .where(target)
     .pipe(atDatabase)
+  let followUp = Option.none<IssueAction>()
   if (Option.isSome(regression)) {
     yield* clearResolution(db, rawIssueId)
+    followUp = Option.some({
+      type: "issue_regressed",
+      issueId,
+      eventId: input.eventId,
+      timestamp: input.timestamp,
+      environment: input.environment,
+      resolvedAt: regression.value,
+    })
+  } else if (ignoredExpired) {
+    followUp = Option.some({
+      type: "status_changed",
+      issueId,
+      previousStatus: "ignored",
+      status: "unresolved",
+    })
   }
-  const followUp: IssueAction | undefined = Option.isSome(regression)
-    ? {
-        type: "issue_regressed",
-        issueId,
-        eventId: input.eventId,
-        timestamp: input.timestamp,
-        environment: input.environment,
-        resolvedAt: regression.value,
-      }
-    : ignoredExpired
-      ? {
-          type: "status_changed",
-          issueId,
-          previousStatus: "ignored",
-          status: "unresolved",
-        }
-      : undefined
   return { issueId, followUp }
 })
 
@@ -173,7 +173,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (input: Reco
 
   let issueId: IssueId
   let isNew: boolean
-  let followUp: IssueAction | undefined
+  let followUp: Option.Option<IssueAction>
 
   if (sharedHash !== undefined && sharedHash.issueId !== null) {
     const result = yield* recordExistingIssue(db, sharedHash.issueId, input)
@@ -218,13 +218,13 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (input: Reco
       yield* db.update(groupHashes).set({ issueId: row.id }).where(identity).pipe(atDatabase)
       issueId = yield* decodeIssueId(row.id)
       isNew = true
-      followUp = {
+      followUp = Option.some({
         type: "issue_created",
         issueId,
         eventId: input.eventId,
         timestamp: input.timestamp,
         environment: input.environment,
-      }
+      })
     } else {
       const result = yield* recordExistingIssue(db, hash.issueId, input)
       issueId = result.issueId
@@ -248,6 +248,6 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (input: Reco
     timestamp: input.timestamp,
     environment: input.environment,
   })
-  if (followUp !== undefined) yield* ingest(followUp)
+  if (Option.isSome(followUp)) yield* ingest(followUp.value)
   return { issueId, isNew }
 })

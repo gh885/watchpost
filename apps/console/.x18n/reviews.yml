@@ -995,6 +995,8 @@ sources:
     en-US: 578805382d6b9
   issues:views.saveError:
     en-US: 588dc80b9bb07
+  monitors:dialog.webhook:
+    en-US: dab6d102dfe71
   monitors:validation.marginRange:
     en-US: ff5d15713f0b8
   monitors:validation.runtimeRange:
@@ -1215,6 +1217,8 @@ sources:
     en-US: 6cc4053c01536
   settings:alerts.dialog.tooManyActions:
     en-US: 30f53b26a8ac9
+  settings:alerts.dialog.webhookHint:
+    en-US: 17280d679cf4e6
   settings:alerts.hits.description:
     en-US: e0dae222917f5
   settings:alerts.rules.actionsEmail:

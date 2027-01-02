@@ -6,6 +6,12 @@ import { runDeliveryLifecycle, type DeliveryExecution } from "../src/queue/deliv
 
 const MAX_LEASES = 64
 
+const sampleExecution = (roll: number): DeliveryExecution<string, string> => {
+  if (roll < 0.35) return { kind: "succeeded", value: "delivered" }
+  if (roll < 0.8) return { kind: "failed", failure: "http_503", retryable: true }
+  return { kind: "failed", failure: "http_400", retryable: false }
+}
+
 describe("投递生命周期确定性模拟", () => {
   it("跨租约、租约丢失与退避重排在任意执行结果流下保持结算语义与退避上界", () => {
     runSimulations({
@@ -24,12 +30,7 @@ describe("投递生命周期确定性模拟", () => {
           const currentAttempt = attempts
           const leaseFails = simulation.random.nextBool(0.1)
           const executionRoll = simulation.random.nextUint32() / 0x100000000
-          const execution: DeliveryExecution<string, string> =
-            executionRoll < 0.35
-              ? { kind: "succeeded", value: "delivered" }
-              : executionRoll < 0.8
-                ? { kind: "failed", failure: "http_503", retryable: true }
-                : { kind: "failed", failure: "http_400", retryable: false }
+          const execution = sampleExecution(executionRoll)
 
           const calls: string[] = []
           let observedRetryAfter: Option.Option<number> = Option.none()

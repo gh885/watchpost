@@ -1,24 +1,14 @@
 import { MAX_MONITOR_NAME_LENGTH } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { alertEmailsListSchema, alertWebhookSchema } from "#/domains/alerts/alert-actions.ts"
-import type { StringFieldSchema } from "#/shared/schema.ts"
 import { withFieldGroup } from "@/components/form/form.tsx"
-
-import { monitorFieldValidator } from "./labels.ts"
-import { monitorNameSchema, monitorThresholdSchema } from "./validation.ts"
 
 export const MonitorNameField = withFieldGroup({
   defaultValues: { name: "" },
   render: function Render({ group }) {
     const { t } = useTranslation("monitors")
     return (
-      <group.AppField
-        name="name"
-        validators={{
-          onDynamic: monitorFieldValidator(t, monitorNameSchema),
-        }}
-      >
+      <group.AppField name="name">
         {(field) => (
           <field.TextField label={t("dialog.name")} maxLength={MAX_MONITOR_NAME_LENGTH} required />
         )}
@@ -27,33 +17,18 @@ export const MonitorNameField = withFieldGroup({
   },
 })
 
-const defaultValidate: StringFieldSchema = monitorThresholdSchema
-
 export const MonitorThresholdFields = withFieldGroup({
   defaultValues: { failure: "", recovery: "" },
-  props: {
-    validate: defaultValidate,
-  },
-  render: function Render({ group, validate }) {
+  render: function Render({ group }) {
     const { t } = useTranslation("monitors")
     return (
       <>
-        <group.AppField
-          name="failure"
-          validators={{
-            onDynamic: monitorFieldValidator(t, validate),
-          }}
-        >
+        <group.AppField name="failure">
           {(field) => (
             <field.TextField label={t("dialog.failureThreshold")} inputMode="numeric" required />
           )}
         </group.AppField>
-        <group.AppField
-          name="recovery"
-          validators={{
-            onDynamic: monitorFieldValidator(t, validate),
-          }}
-        >
+        <group.AppField name="recovery">
           {(field) => (
             <field.TextField label={t("dialog.recoveryThreshold")} inputMode="numeric" required />
           )}
@@ -65,33 +40,22 @@ export const MonitorThresholdFields = withFieldGroup({
 
 export const MonitorNotificationFields = withFieldGroup({
   defaultValues: { webhook: "", emails: "", enabled: true, muted: false },
-  props: {
-    webhookPlaceholder: "",
-  },
+  props: { webhookPlaceholder: "" },
   render: function Render({ group, webhookPlaceholder, children }) {
     const { t } = useTranslation("monitors")
     return (
       <>
-        <group.AppField
-          name="webhook"
-          validators={{
-            onDynamic: monitorFieldValidator(t, alertWebhookSchema),
-          }}
-        >
+        <group.AppField name="webhook">
           {(field) => (
-            <field.TextField
+            <field.TextareaField
               label={t("dialog.webhook")}
               placeholder={webhookPlaceholder}
+              rows={2}
               spellCheck={false}
             />
           )}
         </group.AppField>
-        <group.AppField
-          name="emails"
-          validators={{
-            onDynamic: monitorFieldValidator(t, alertEmailsListSchema),
-          }}
-        >
+        <group.AppField name="emails">
           {(field) => (
             <field.TextField
               label={t("dialog.emails")}

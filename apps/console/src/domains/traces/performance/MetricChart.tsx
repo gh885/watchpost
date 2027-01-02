@@ -66,34 +66,18 @@ export function MetricChart({
     scaleOrdinal<string, string>()
       .domain(series.map((spec) => spec.key))
       .range(series.map((spec) => spec.color))
+  const channels = { x: "date", y: "value", z: "series", color: "series" } as const
+  const marks = []
+  marks.push(
+    crosshair({
+      x: { stroke: "var(--color-border-strong)", strokeOpacity: 0.6 },
+      y: false,
+    }),
+  )
+  if (area) marks.push(areaY(rows, { ...channels, fillOpacity: 0.16 }))
+  marks.push(lineY(rows, { ...channels, strokeWidth: 1.5 }))
   const definition = defineChart({
-    marks: [
-      crosshair({
-        x: {
-          stroke: "var(--color-border-strong)",
-          strokeOpacity: 0.6,
-        },
-        y: false,
-      }),
-      ...(area
-        ? [
-            areaY(rows, {
-              x: "date",
-              y: "value",
-              z: "series",
-              color: "series",
-              fillOpacity: 0.16,
-            }),
-          ]
-        : []),
-      lineY(rows, {
-        x: "date",
-        y: "value",
-        z: "series",
-        color: "series",
-        strokeWidth: 1.5,
-      }),
-    ],
+    marks,
     scales: {
       x: {
         scale: scaleUtc,

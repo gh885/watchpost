@@ -66,8 +66,8 @@ export const detectNPlusOneDbQueries = (
     if (sourceSpan === undefined || nSpans.length < N_PLUS_ONE_DB_COUNT) return
     const total = totalDurationMs(nSpans)
     if (total < N_PLUS_ONE_DB_DURATION_MS) return
-    const parentId = Option.getOrNull(sourceSpan.parentSpanId)
-    const parentSpan = parentId === null ? undefined : potentialParents.get(parentId)
+    if (Option.isNone(sourceSpan.parentSpanId)) return
+    const parentSpan = potentialParents.get(sourceSpan.parentSpanId.value)
     const sample = nSpans[0]
     if (parentSpan === undefined || sample === undefined) return
     const fingerprint = `n_plus_one_db:${parentSpan.hash}:${sourceSpan.hash}:${sample.hash}`
@@ -98,7 +98,7 @@ export const detectNPlusOneDbQueries = (
   }
 
   const tryStartSource = (span: RawSpan) => {
-    if (Option.isSome(span.parentSpanId) && potentialParents.has(span.parentSpanId.value)) {
+    if (Option.exists(span.parentSpanId, (id) => potentialParents.has(id))) {
       sourceSpan = span
     }
   }
@@ -107,10 +107,9 @@ export const detectNPlusOneDbQueries = (
     if (sourceSpan === undefined) return false
     if (
       Option.isNone(span.parentSpanId) ||
-      Option.getOrNull(span.parentSpanId) !== Option.getOrNull(sourceSpan.parentSpanId)
-    ) {
+      !Option.contains(sourceSpan.parentSpanId, span.parentSpanId.value)
+    )
       return false
-    }
     if (span.hash === sourceSpan.hash) return false
     if (previousSpan === undefined) {
       previousSpan = span

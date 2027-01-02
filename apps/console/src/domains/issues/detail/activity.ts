@@ -1,4 +1,10 @@
-import { IssueActionSchema, type IssueRelease, type RecordedAction } from "@watchpost/contract"
+import {
+  IssueActionSchema,
+  type IssueRelease,
+  type IssuePriority,
+  type IssueStatus,
+  type RecordedAction,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
@@ -16,19 +22,15 @@ export function describeIssueActivity(
   t: TFunction<"issues">,
   tc: TFunction<"common">,
 ): string | null {
-  const statusLabel = (status: "unresolved" | "resolved" | "ignored") =>
-    status === "unresolved"
-      ? t("detail.activity.unresolved")
-      : status === "resolved"
-        ? tc("status.resolved")
-        : tc("status.ignored")
+  const statusLabel = (status: IssueStatus) => {
+    if (status === "unresolved") return t("detail.activity.unresolved")
+    return status === "resolved" ? tc("status.resolved") : tc("status.ignored")
+  }
 
-  const priorityLabel = (priority: "high" | "medium" | "low") =>
-    priority === "high"
-      ? t("feed.high")
-      : priority === "medium"
-        ? t("feed.mediumShort")
-        : t("feed.low")
+  const priorityLabel = (priority: IssuePriority) => {
+    if (priority === "high") return t("feed.high")
+    return priority === "medium" ? t("feed.mediumShort") : t("feed.low")
+  }
 
   const assigneeLabel = (assignee: Option.Option<string>) =>
     Option.match(assignee, {

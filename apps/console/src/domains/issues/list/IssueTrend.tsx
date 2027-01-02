@@ -61,30 +61,26 @@ export function IssueTrend({
         : undefined,
   }))
   const buckets = rows.map((row) => row.index)
-  const peakRow: TrendRow = { index: 0, value: peak, date: undefined }
-
-  const definition = defineChart({
-    marks: [
-      crosshair({
-        x: { band: { fill: "var(--color-neutral-muted)" } },
-        y: false,
-      }),
-      barY(rows, {
-        x: "index",
+  const marks = [
+    crosshair({
+      x: { band: { fill: "var(--color-neutral-muted)" } },
+      y: false,
+    }),
+    barY(rows, { x: "index", y: "value", fill: "var(--color-chart-1)" }),
+  ]
+  if (peak > 0) {
+    const peakRow: TrendRow = { index: 0, value: peak, date: undefined }
+    marks.push(
+      ruleY([peakRow], {
         y: "value",
-        fill: "var(--color-chart-1)",
+        stroke: "var(--color-border)",
+        strokeOpacity: 0.6,
+        strokeDasharray: "4 3",
       }),
-      ...(peak > 0
-        ? [
-            ruleY([peakRow], {
-              y: "value",
-              stroke: "var(--color-border)",
-              strokeOpacity: 0.6,
-              strokeDasharray: "4 3",
-            }),
-          ]
-        : []),
-    ],
+    )
+  }
+  const definition = defineChart({
+    marks,
     scales: {
       x: {
         scale: scaleBand<number>().domain(buckets).paddingInner(BAR_GAP_RATIO),
@@ -108,10 +104,9 @@ export function IssueTrend({
       content: (points) => {
         const datum = points[0]?.datum
         if (datum === undefined) return { rows: [] }
-        return {
-          ...(datum.date === undefined ? {} : { title: datum.date }),
-          rows: [{ label: t("columns.eventCount"), value: String(datum.value) }],
-        }
+        const tooltipRows = [{ label: t("columns.eventCount"), value: String(datum.value) }]
+        if (datum.date === undefined) return { rows: tooltipRows }
+        return { title: datum.date, rows: tooltipRows }
       },
     },
   })

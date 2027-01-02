@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -28,18 +28,7 @@ export function SavedIssueViews({ projectId }: { readonly projectId: ProjectId }
     setDialog({ kind: "idle" })
   }
 
-  if (query.isPending) {
-    return <QueryPendingSkeleton />
-  }
-  if (query.isLoadingError) {
-    return (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
-  }
+  if (query.data === undefined) return <QueryFallback query={query} />
   if (query.data.views.length === 0) {
     return (
       <Empty>

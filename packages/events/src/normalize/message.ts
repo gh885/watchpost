@@ -1,8 +1,8 @@
-import { Option } from "effect"
+import { Option, type Struct } from "effect"
 import quickFormat from "quick-format-unescaped"
 
 import type { Message } from "../model.ts"
-import { cleanNonEmpty, present } from "./text.ts"
+import { cleanNonEmpty } from "./text.ts"
 
 const MAX_MESSAGE_LENGTH = 8192
 const PLACEHOLDER_PATTERN = /%([%sdifjoO])/gu
@@ -15,34 +15,26 @@ const countPlaceholders = (template: string): number => {
   return count
 }
 
-const format = (template: string, params: readonly unknown[]): Option.Option<string> => {
+const renderMessage = ({ formatted, template, params }: Message): Option.Option<string> => {
+  if (formatted !== undefined) return cleanNonEmpty(formatted, MAX_MESSAGE_LENGTH)
+  if (template === undefined || params === undefined) return Option.none()
   const placeholderCount = countPlaceholders(template)
   if (params.length < placeholderCount) return Option.none()
-  return Option.some(
+  const rendered =
     placeholderCount === 0
       ? template.replaceAll("%%", "%")
-      : quickFormat(template, params.slice(0, placeholderCount)),
-  )
+      : quickFormat(template, params.slice(0, placeholderCount))
+  return cleanNonEmpty(rendered, MAX_MESSAGE_LENGTH)
 }
 
-export const normalizeMessage = (message: Option.Option<Message>): Option.Option<Message> =>
-  Option.flatMap(message, (value) => {
-    const template = Option.fromUndefinedOr(value.template)
-    const rendered = Option.flatMap(template, (text) =>
-      Option.flatMap(Option.fromUndefinedOr(value.params), (params) => format(text, params)),
-    )
-    const formatted = cleanNonEmpty(
-      Option.orElse(Option.fromUndefinedOr(value.formatted), () => rendered),
-      MAX_MESSAGE_LENGTH,
-    )
-    const cleanedTemplate = cleanNonEmpty(template, MAX_MESSAGE_LENGTH)
-    if (Option.isNone(cleanedTemplate) && Option.isNone(formatted)) return Option.none()
-    return Option.some({
-      ...present("template", cleanedTemplate),
-      ...present("formatted", formatted),
-      ...present(
-        "params",
-        Option.filter(Option.fromUndefinedOr(value.params), (entries) => entries.length > 0),
-      ),
-    })
-  })
+export const normalizeMessage = (message: Message): Option.Option<Message> => {
+  const { params } = message
+  const template = cleanNonEmpty(message.template, MAX_MESSAGE_LENGTH)
+  const formatted = renderMessage(message)
+  if (Option.isNone(template) && Option.isNone(formatted)) return Option.none()
+  const normalized: Struct.Mutable<Message> = {}
+  if (Option.isSome(template)) normalized.template = template.value
+  if (Option.isSome(formatted)) normalized.formatted = formatted.value
+  if (params !== undefined && params.length > 0) normalized.params = params
+  return Option.some(normalized)
+}

@@ -84,14 +84,7 @@ const executeOnce = async (
     await target.run(input)
   } catch (error) {
     const elapsedMs = performance.now() - start
-    const formatted = formatError(error)
-    return {
-      ok: false,
-      kind: "exception",
-      message: formatted.message,
-      ...(formatted.stack === undefined ? {} : { stack: formatted.stack }),
-      elapsedMs,
-    }
+    return { ok: false, kind: "exception", ...formatError(error), elapsedMs }
   }
   const elapsedMs = performance.now() - start
   if (elapsedMs > timeoutMs) {
@@ -143,14 +136,9 @@ const buildFailure = async (
     },
     confirmed.kind === "exception" ? 120 : 40,
   )
+  const { ok: _, ...details } = confirmed
   return {
-    kind: confirmed.kind,
-    message: confirmed.message,
-    ...(confirmed.stack === undefined ? {} : { stack: confirmed.stack }),
-    elapsedMs: confirmed.elapsedMs,
-    ...(confirmed.memoryDeltaBytes === undefined
-      ? {}
-      : { memoryDeltaBytes: confirmed.memoryDeltaBytes }),
+    ...details,
     originalInput: input,
     minimizedInput: minimized,
     iteration,
@@ -179,34 +167,21 @@ const runRepro = async (
   slot.begin(1, reproBytes, Date.now())
   const attempt = await executeOnce(target, reproBytes, config.timeoutMs)
   slot.end()
-  const elapsedMs = performance.now() - started
-  if (attempt.ok) {
-    return {
-      target: target.name,
-      seed: config.seed,
-      executions: 1,
-      corpusSize: 1,
-      edgesCovered: 0,
-      elapsedMs,
-      maxInputElapsedMs: attempt.elapsedMs,
-    }
-  }
-  return {
+  const summary = {
     target: target.name,
     seed: config.seed,
     executions: 1,
     corpusSize: 1,
     edgesCovered: 0,
-    elapsedMs,
+    elapsedMs: performance.now() - started,
     maxInputElapsedMs: attempt.elapsedMs,
+  }
+  if (attempt.ok) return summary
+  const { ok: _, ...details } = attempt
+  return {
+    ...summary,
     failure: {
-      kind: attempt.kind,
-      message: attempt.message,
-      ...(attempt.stack === undefined ? {} : { stack: attempt.stack }),
-      elapsedMs: attempt.elapsedMs,
-      ...(attempt.memoryDeltaBytes === undefined
-        ? {}
-        : { memoryDeltaBytes: attempt.memoryDeltaBytes }),
+      ...details,
       originalInput: reproBytes,
       minimizedInput: reproBytes,
       iteration: 1,
@@ -237,7 +212,7 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
     if (persist) saveCorpusEntry(config.corpusDir, hash, bytes)
   }
 
-  const buildResult = (failure?: FuzzSummary["failure"]): FuzzSummary => ({
+  const buildResult = (): FuzzSummary => ({
     target: target.name,
     seed: config.seed,
     executions,
@@ -245,7 +220,6 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
     edgesCovered: tracker.totalEdges(),
     elapsedMs: performance.now() - started,
     maxInputElapsedMs,
-    ...(failure === undefined ? {} : { failure }),
   })
 
   const runCandidate = async (input: Uint8Array): Promise<FuzzSummary | null> => {
@@ -258,7 +232,7 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
       const confirmed = await verifyFailure(target, input, config.timeoutMs, attempt)
       if (confirmed !== null) {
         const failure = await buildFailure(target, input, config.timeoutMs, executions, confirmed)
-        return buildResult(failure)
+        return { ...buildResult(), failure }
       }
     }
     return null

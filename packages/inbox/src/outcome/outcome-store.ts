@@ -2,7 +2,7 @@ import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
 import { type ProjectId, ProjectIdSchema } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { Context, Effect, Option, Layer, Schema } from "effect"
+import { Context, Effect, Option, Order, Layer, Schema } from "effect"
 
 import {
   type DataCategory,
@@ -67,56 +67,60 @@ type MutableGroup = {
   totals: number
 }
 
-type AggregatedRow = Omit<OutcomeBucketDelta, "reason" | "quantity"> & {
-  readonly key: string
-  readonly reason: string
-  quantity: number
-}
-
-const aggregateDeltas = (deltas: readonly OutcomeBucketDelta[]): readonly AggregatedRow[] => {
-  const merged = new Map<string, AggregatedRow>()
+export const mergeOutcomeDeltas = (
+  buckets: Map<string, OutcomeBucketDelta>,
+  deltas: readonly OutcomeBucketDelta[],
+  limit = Infinity,
+) => {
+  let dropped = 0
   for (const delta of deltas) {
     if (delta.quantity <= 0) continue
     const bucket = outcomeBucketOf(delta.bucket)
     const reason = Option.getOrElse(delta.reason, () => "")
     const key = `${delta.projectId}\u0000${String(bucket)}\u0000${delta.category}\u0000${delta.outcome}\u0000${reason}`
-    const existing = merged.get(key)
+    const existing = buckets.get(key)
     if (existing !== undefined) {
-      existing.quantity += delta.quantity
+      buckets.set(key, { ...existing, quantity: existing.quantity + delta.quantity })
+    } else if (buckets.size < limit) {
+      buckets.set(key, { ...delta, bucket })
     } else {
-      merged.set(key, {
-        key,
-        projectId: delta.projectId,
-        bucket,
-        category: delta.category,
-        outcome: delta.outcome,
-        reason,
-        quantity: delta.quantity,
-      })
+      dropped += 1
     }
   }
-  return [...merged.values()].toSorted((left, right) =>
-    left.key < right.key ? -1 : left.key > right.key ? 1 : 0,
-  )
+  return dropped
 }
+
+export const outcomeWriter = (write: OutcomeStore["Service"]["recordDeltas"]) => ({
+  recordDeltas: write,
+  record: Effect.fn("OutcomeStore.record")(function* (
+    projectId: ProjectId,
+    receivedAt: number,
+    outcomes: readonly OutcomeRecord[],
+  ) {
+    if (outcomes.length === 0) return
+    yield* write(outcomes.map((outcome) => ({ ...outcome, projectId, bucket: receivedAt })))
+  }),
+})
 
 const recordDeltas = Effect.fn("OutcomeStore.recordDeltas")(function* (
   deltas: readonly OutcomeBucketDelta[],
 ) {
-  const rows = aggregateDeltas(deltas)
-  if (rows.length === 0) return
+  const buckets = new Map<string, OutcomeBucketDelta>()
+  mergeOutcomeDeltas(buckets, deltas)
+  if (buckets.size === 0) return
+  const rows = [...buckets].toSorted(([left], [right]) => Order.String(left, right))
   const db = yield* Db
   for (let offset = 0; offset < rows.length; offset += UPSERT_BATCH_SIZE) {
     const batch = rows.slice(offset, offset + UPSERT_BATCH_SIZE)
     yield* db
       .insert(ingestOutcomes)
       .values(
-        batch.map((row) => ({
+        batch.map(([, row]) => ({
           projectId: row.projectId,
           bucket: toDate(row.bucket),
           category: row.category,
           outcome: row.outcome,
-          reason: row.reason,
+          reason: Option.getOrElse(row.reason, () => ""),
           quantity: row.quantity,
         })),
       )
@@ -150,7 +154,8 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     if (expandedCategories.length > 0) {
       conditions.push(inArray(ingestOutcomes.category, [...expandedCategories]))
     }
-    const rows = yield* (yield* Db)
+    const db = yield* Db
+    const rows = yield* db
       .select({
         start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
         projectId: ingestOutcomes.projectId,
@@ -179,17 +184,13 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     const hasProject = query.groupBy.includes("project")
     for (const row of rows) {
       const normalizedCategory = normalizeDataCategory(row.category)
-      const key = query.groupBy
-        .map((dim) =>
-          dim === "project"
-            ? row.projectId
-            : dim === "category"
-              ? normalizedCategory
-              : dim === "outcome"
-                ? row.outcome
-                : row.reason,
-        )
-        .join("\u0000")
+      const dimensions = {
+        project: row.projectId,
+        category: normalizedCategory,
+        outcome: row.outcome,
+        reason: row.reason,
+      }
+      const key = query.groupBy.map((dim) => dimensions[dim]).join("\u0000")
       let group = groups.get(key)
       if (group === undefined) {
         group = {
@@ -252,21 +253,7 @@ export class OutcomeStore extends Context.Service<
   static readonly layer = Layer.succeed(
     OutcomeStore,
     OutcomeStore.of({
-      record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
-        if (outcomes.length === 0) return
-        const bucket = outcomeBucketOf(receivedAt)
-        yield* recordDeltas(
-          outcomes.map((outcome) => ({
-            projectId,
-            bucket,
-            category: outcome.category,
-            outcome: outcome.outcome,
-            reason: outcome.reason,
-            quantity: outcome.quantity,
-          })),
-        )
-      }),
-      recordDeltas,
+      ...outcomeWriter(recordDeltas),
       acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
         function* (projectId, start, end, category) {
           const conditions = [
@@ -280,7 +267,8 @@ export class OutcomeStore extends Context.Service<
               inArray(ingestOutcomes.category, [...expandDataCategories([category.value])]),
             )
           }
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select({
               value:
                 sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
@@ -300,7 +288,7 @@ export class OutcomeStore extends Context.Service<
           end: window.end,
           intervalSeconds: window.bucketSeconds,
           groupBy: ["outcome"],
-          categories: Option.isSome(window.category) ? [window.category.value] : [],
+          categories: Option.toArray(window.category),
         })
         const buckets = result.intervals.map((start) => ({
           start,
@@ -321,8 +309,9 @@ export class OutcomeStore extends Context.Service<
       }),
       series,
       prune: Effect.fn("OutcomeStore.prune")(function* (before, batchSize = 1000) {
+        const db = yield* Db
         return yield* deleteInBatches(
-          yield* Db,
+          db,
           ingestOutcomes,
           lt(ingestOutcomes.bucket, before),
           batchSize,

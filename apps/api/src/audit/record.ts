@@ -28,10 +28,10 @@ export const sessionActor = (session: Pick<Session, "userId" | "email">): AuditA
 })
 
 export const currentAuditContext = Effect.gen(function* () {
-  return {
-    organizationId: yield* CurrentOrganization,
-    actor: actorOf(yield* CurrentActor, yield* CurrentActorLabel),
-  }
+  const organizationId = yield* CurrentOrganization
+  const actor = yield* CurrentActor
+  const label = yield* CurrentActorLabel
+  return { organizationId, actor: actorOf(actor, label) }
 })
 
 export type AuditChange = {

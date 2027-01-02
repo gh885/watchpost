@@ -76,40 +76,27 @@ function Mechanism({ value }: { readonly value: ExceptionValue }) {
       entry !== "" &&
       typeof entry !== "object",
   )
-  const pills = [
+  const pills: { id: string; name: string; value: string; tone?: "positive" | "negative" }[] = [
     {
       id: "mechanism",
       name: t("detail.event.mechanism"),
       value: mechanism.type ?? t("detail.event.unknown"),
-      tone: undefined,
     },
-    ...(mechanism.handled === undefined
-      ? []
-      : [
-          {
-            id: "handled",
-            name: t("detail.event.handled"),
-            value: String(mechanism.handled),
-            tone: mechanism.handled ? "positive" : "negative",
-          },
-        ]),
-    ...(mechanism.source === undefined
-      ? []
-      : [
-          {
-            id: "source",
-            name: t("detail.event.mechanismSource"),
-            value: mechanism.source,
-            tone: undefined,
-          },
-        ]),
-    ...data.map(([key, entry]) => ({
-      id: `data-${key}`,
-      name: key,
-      value: formatUnknownValue(entry),
-      tone: undefined,
-    })),
   ]
+  if (mechanism.handled !== undefined) {
+    pills.push({
+      id: "handled",
+      name: t("detail.event.handled"),
+      value: String(mechanism.handled),
+      tone: mechanism.handled ? "positive" : "negative",
+    })
+  }
+  if (mechanism.source !== undefined) {
+    pills.push({ id: "source", name: t("detail.event.mechanismSource"), value: mechanism.source })
+  }
+  for (const [key, entry] of data) {
+    pills.push({ id: `data-${key}`, name: key, value: formatUnknownValue(entry) })
+  }
   return (
     <ul className="m-0 flex list-none flex-wrap p-0">
       {pills.map((pill) => (

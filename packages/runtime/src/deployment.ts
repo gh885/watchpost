@@ -1,4 +1,4 @@
-import { Config, Option, Redacted, Schema } from "effect"
+import { Config, Option, Record, Redacted, Schema } from "effect"
 
 export const positiveInt = (name: string, fallback: number) =>
   Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), name).pipe(Config.withDefault(fallback))
@@ -30,23 +30,12 @@ const socialProvider = (clientIdName: string, clientSecretName: string) =>
   Config.all({
     clientId: Config.option(Config.String(clientIdName)),
     clientSecret: Config.option(Config.Redacted(clientSecretName)),
-  }).pipe(
-    Config.map(({ clientId, clientSecret }) =>
-      Option.all([clientId, clientSecret]).pipe(
-        Option.map(([id, value]) => ({ clientId: id, clientSecret: value })),
-      ),
-    ),
-  )
+  }).pipe(Config.map((credentials) => Option.all(credentials)))
 
 export const authSocialProviders = Config.all({
   google: socialProvider("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"),
   github: socialProvider("AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"),
-}).pipe(
-  Config.map(({ google, github }) => ({
-    ...(Option.isSome(google) ? { google: google.value } : {}),
-    ...(Option.isSome(github) ? { github: github.value } : {}),
-  })),
-)
+}).pipe(Config.map((providers) => Record.getSomes(providers)))
 
 export type SmtpConfig = Readonly<Option.Option.Value<Config.Success<typeof smtpConfig>>>
 
@@ -78,8 +67,7 @@ export const smtpConfig = Config.all({
       host: resolvedHost,
       port: Option.getOrElse(port, () => (secure ? 465 : 587)),
       secure,
-      user,
-      password,
+      auth: Option.all({ user, password }),
       from: from.trim() === "" ? "watchpost@localhost" : from.trim(),
     })),
   ),

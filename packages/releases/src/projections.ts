@@ -73,16 +73,18 @@ export const orgReleaseWhere = (organizationId: string, version: string) =>
 export const projectReleaseWhere = (projectId: string, version: string) =>
   and(eq(releaseProjects.projectId, projectId), eq(releases.version, version))
 
+export const decodeFirstReleaseId = ([row]: readonly { readonly id: string }[]) => {
+  if (row === undefined) return Effect.succeedNone
+  return Effect.asSome(decodeReleaseId(row.id))
+}
+
 export const findOrgReleaseId = (db: Queryable, organizationId: string, version: string) =>
-  Effect.gen(function* () {
-    const [row] = yield* db
-      .select({ id: releases.id })
-      .from(releases)
-      .where(orgReleaseWhere(organizationId, version))
-      .limit(1)
-      .pipe(atDatabase)
-    return row === undefined ? Option.none() : Option.some(yield* decodeReleaseId(row.id))
-  })
+  db
+    .select({ id: releases.id })
+    .from(releases)
+    .where(orgReleaseWhere(organizationId, version))
+    .limit(1)
+    .pipe(atDatabase, Effect.flatMap(decodeFirstReleaseId))
 
 export const projectReleaseSummary = (db: Queryable, projectId: string, version: string) =>
   db

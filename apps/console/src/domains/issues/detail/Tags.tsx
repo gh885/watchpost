@@ -42,13 +42,14 @@ export function IssueTagsPanel({
   return (
     <Card size="sm" className="w-87 shrink-0 justify-center" aria-label={t("detail.tags.label")}>
       <CardContent className="flex flex-col gap-1">
-        {query.isPending ? (
+        {query.isPending && (
           <div className="flex flex-col gap-1.5 py-1">
             <Skeleton className="h-3.5 w-full" />
             <Skeleton className="h-3.5 w-5/6" />
             <Skeleton className="h-3.5 w-3/4" />
           </div>
-        ) : query.isLoadingError ? (
+        )}
+        {query.isLoadingError && (
           <div
             role="alert"
             className="flex items-center justify-between gap-2 text-xs text-destructive"
@@ -64,7 +65,8 @@ export function IssueTagsPanel({
               {tc("query.retry")}
             </Button>
           </div>
-        ) : (
+        )}
+        {query.data !== undefined && (
           <div className="console-issue-detail-tag-list grid">
             {query.data.tags.slice(0, 4).map((tag) => {
               const top = tag.values[0]

@@ -49,6 +49,7 @@ const makePayload = (options: {
     version: 1,
     event,
     receivedAt: options.receivedAt ?? 1_700_000_200,
+    projectRoot: Option.none(),
     configRevision: options.configRevision ?? 1,
   }
 }

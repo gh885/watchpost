@@ -22,8 +22,9 @@ export const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
     const days = yield* EventRetention
     return handlers.handleAll({
       getConfig: Effect.fn("config.public")(function* () {
+        const now = yield* DateTime.now
         const retentionStart = DateTime.toEpochSeconds(
-          DateTime.subtractDuration(yield* DateTime.now, Duration.days(days)),
+          DateTime.subtractDuration(now, Duration.days(days)),
         )
         return { socialProviders, eventRetentionStart: retentionStart }
       }),

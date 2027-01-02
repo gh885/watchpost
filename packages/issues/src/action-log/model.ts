@@ -8,25 +8,6 @@ export const ACTION_SOURCE_VALUES = ["ingest", "api", "system", "backfill"] as c
 export const ActionSourceSchema = Schema.Literals(ACTION_SOURCE_VALUES)
 export type ActionSource = typeof ActionSourceSchema.Type
 
-export const ISSUE_ACTION_TYPE_VALUES = [
-  "event_counted",
-  "issue_created",
-  "issue_regressed",
-  "status_changed",
-  "priority_changed",
-  "assignee_changed",
-  "issue_deleted",
-  "issues_merged",
-  "issues_unmerged",
-] as const
-export const OCCURRENCE_ACTION_TYPES = [
-  "event_counted",
-  "issue_created",
-  "issue_regressed",
-] as const
-
-export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
-
 const optString = Schema.OptionFromNullOr(Schema.String)
 
 const occurrence = {
@@ -36,14 +17,19 @@ const occurrence = {
   environment: optString,
 }
 
-export const IssueActionSchema = Schema.Union([
-  Schema.Struct({ type: Schema.Literal(OCCURRENCE_ACTION_TYPES[0]), ...occurrence }),
-  Schema.Struct({ type: Schema.Literal(OCCURRENCE_ACTION_TYPES[1]), ...occurrence }),
+const OccurrenceActionSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("event_counted"), ...occurrence }),
+  Schema.Struct({ type: Schema.Literal("issue_created"), ...occurrence }),
   Schema.Struct({
-    type: Schema.Literal(OCCURRENCE_ACTION_TYPES[2]),
+    type: Schema.Literal("issue_regressed"),
     ...occurrence,
     resolvedAt: TimestampSchema,
   }),
+]).pipe(Schema.toTaggedUnion("type"))
+export const OCCURRENCE_ACTION_TYPES = OccurrenceActionSchema.discriminants
+
+export const IssueActionSchema = Schema.Union([
+  ...OccurrenceActionSchema.members,
   Schema.Struct({
     type: Schema.Literal("status_changed"),
     issueId: IssueIdSchema,
@@ -78,6 +64,9 @@ export const IssueActionSchema = Schema.Union([
   .annotate({ identifier: "IssueAction", title: "问题操作", description: "问题时间线中的操作记录" })
   .pipe(Schema.toTaggedUnion("type"))
 export type IssueAction = typeof IssueActionSchema.Type
+export const ISSUE_ACTION_TYPE_VALUES = IssueActionSchema.discriminants
+export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
+const isOccurrenceAction = IssueActionSchema.isAnyOf(OCCURRENCE_ACTION_TYPES)
 
 export const ActionPositionSchema = Schema.Struct({
   occurredAt: TimestampSchema,
@@ -99,3 +88,9 @@ export const RecordedActionSchema = Schema.Struct({
   description: "带位置与来源的问题操作日志",
 })
 export type RecordedAction = typeof RecordedActionSchema.Type
+export type RecordedOccurrence = RecordedAction & {
+  readonly action: typeof OccurrenceActionSchema.Type
+}
+
+export const isRecordedOccurrence = (entry: RecordedAction): entry is RecordedOccurrence =>
+  isOccurrenceAction(entry.action)

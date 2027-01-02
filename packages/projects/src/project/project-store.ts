@@ -192,12 +192,15 @@ export class ProjectStore extends Context.Service<
               return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug.value}` })
             }
           }
-          const patch = {
-            ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
-            ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
-          }
-          if (Object.keys(patch).length > 0) {
-            yield* tx.update(projects).set(patch).where(eq(projects.id, projectId)).pipe(atDatabase)
+          if (Option.isSome(input.slug) || Option.isSome(input.platform)) {
+            yield* tx
+              .update(projects)
+              .set({
+                slug: Option.getOrUndefined(input.slug),
+                platform: Option.getOrUndefined(input.platform),
+              })
+              .where(eq(projects.id, projectId))
+              .pipe(atDatabase)
           }
           if (Option.isSome(input.teamIds)) {
             yield* tx
@@ -209,10 +212,12 @@ export class ProjectStore extends Context.Service<
               .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
               .pipe(atDatabase)
           }
-          return Option.some(yield* summaryOf(tx, projectId))
+          const summary = yield* summaryOf(tx, projectId)
+          return Option.some(summary)
         }),
         remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
-          const result = yield* (yield* Db)
+          const db = yield* Db
+          const result = yield* db
             .update(projects)
             .set({ enabled: false })
             .where(enabledProject(projectId))
@@ -221,7 +226,8 @@ export class ProjectStore extends Context.Service<
         }),
         authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
           if (key === "") return yield* new DeniedError()
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select(configSelection)
             .from(projectKeys)
             .innerJoin(projects, eq(projects.id, projectKeys.projectId))
@@ -239,7 +245,8 @@ export class ProjectStore extends Context.Service<
           return yield* decodeConfig(row)
         }),
         config: Effect.fn("ProjectStore.config")(function* (projectId) {
-          return yield* (yield* Db)
+          const db = yield* Db
+          return yield* db
             .select(configSelection)
             .from(projects)
             .where(enabledProject(projectId))
@@ -247,16 +254,19 @@ export class ProjectStore extends Context.Service<
             .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
         }),
         updateConfig: Effect.fn("ProjectStore.updateConfig")(function* (projectId, input) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .update(projects)
             .set(projectConfigPatch(input))
             .where(enabledProject(projectId))
             .returning(configSelection)
             .pipe(atDatabase)
-          return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
+          if (row === undefined) return Option.none()
+          return yield* Effect.asSome(decodeConfig(row))
         }),
         get: Effect.fn("ProjectStore.get")(function* (projectId) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select(descriptorSelection)
             .from(projects)
             .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))

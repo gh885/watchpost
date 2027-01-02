@@ -104,7 +104,7 @@ function TraceRangeMenu({
       value={current}
       options={options}
       align="start"
-      {...(current === "custom" ? { triggerLabel: t("filters.rangeCustom") } : {})}
+      triggerLabel={current === "custom" ? t("filters.rangeCustom") : undefined}
       onChange={onChange}
     />
   )

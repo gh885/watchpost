@@ -164,7 +164,8 @@ export class AttachmentStore extends Context.Service<
         ),
 
         listByEvent: Effect.fn("AttachmentStore.listByEvent")(function* (projectId, eventId) {
-          const rows = yield* (yield* Db)
+          const db = yield* Db
+          const rows = yield* db
             .select(attachmentProjection)
             .from(eventAttachments)
             .where(
@@ -177,7 +178,8 @@ export class AttachmentStore extends Context.Service<
 
         listByIssue: Effect.fn("AttachmentStore.listByIssue")(
           function* (projectId, issueId, options) {
-            const rows = yield* (yield* Db)
+            const db = yield* Db
+            const rows = yield* db
               .select({
                 ...attachmentProjection,
                 cursorAt: msCursorEpoch(eventAttachments.receivedAt),
@@ -205,7 +207,8 @@ export class AttachmentStore extends Context.Service<
         ),
 
         countByIssue: Effect.fn("AttachmentStore.countByIssue")(function* (projectId, issueId) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select({ count: sql<number>`count(*)::int` })
             .from(eventAttachments)
             .where(
@@ -216,7 +219,8 @@ export class AttachmentStore extends Context.Service<
         }),
 
         get: Effect.fn("AttachmentStore.get")(function* (projectId, eventId, attachmentId) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select(attachmentProjection)
             .from(eventAttachments)
             .where(attachmentTarget(projectId, eventId, attachmentId))
@@ -228,7 +232,8 @@ export class AttachmentStore extends Context.Service<
 
         download: Effect.fn("AttachmentStore.download")(
           function* (projectId, eventId, attachmentId) {
-            const [row] = yield* (yield* Db)
+            const db = yield* Db
+            const [row] = yield* db
               .select({
                 ...attachmentProjection,
                 data: eventAttachments.data,
@@ -246,7 +251,8 @@ export class AttachmentStore extends Context.Service<
         ),
 
         remove: Effect.fn("AttachmentStore.remove")(function* (projectId, eventId, attachmentId) {
-          const deleted = yield* (yield* Db)
+          const db = yield* Db
+          const deleted = yield* db
             .delete(eventAttachments)
             .where(attachmentTarget(projectId, eventId, attachmentId))
             .returning({ id: eventAttachments.id })
@@ -256,8 +262,9 @@ export class AttachmentStore extends Context.Service<
         }),
 
         prune: Effect.fn("AttachmentStore.prune")(function* (before, batchSize) {
+          const db = yield* Db
           return yield* deleteInBatches(
-            yield* Db,
+            db,
             eventAttachments,
             lt(eventAttachments.receivedAt, before),
             batchSize,

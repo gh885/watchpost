@@ -3,7 +3,7 @@ import {
   type ProjectId,
   type SavedIssueView,
 } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { useCreateSavedView, useUpdateSavedView } from "#/domains/issues/queries.ts"
@@ -34,31 +34,23 @@ export function SaveIssueViewDialog({
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {
-      const name = Schema.decodeOption(savedViewNameSchema)(value.name)
-      if (Option.isNone(name)) return
-      try {
-        const input = {
-          name: name.value,
-          query: search.query ?? "is:unresolved",
-          sort: Option.fromUndefinedOr(search.sort),
-          range: Option.fromUndefinedOr(search.range),
-          environment: Option.fromUndefinedOr(search.environment),
-          status: Option.fromUndefinedOr(search.status),
-          view: Option.some(
-            search.view === "errors" || search.view === "warnings"
-              ? search.view
-              : ("feed" as const),
-          ),
-          trend: Option.fromUndefinedOr(search.trend),
-          start: search.range === "custom" ? Option.fromUndefinedOr(search.start) : Option.none(),
-          end: search.range === "custom" ? Option.fromUndefinedOr(search.end) : Option.none(),
-        }
-        if (existing) await update.mutateAsync({ viewId: existing.id, input })
-        else await create.mutateAsync(input)
-        onClose()
-      } catch {
-        return
+      const input = {
+        name: value.name.trim(),
+        query: search.query ?? "is:unresolved",
+        sort: Option.fromUndefinedOr(search.sort),
+        range: Option.fromUndefinedOr(search.range),
+        environment: Option.fromUndefinedOr(search.environment),
+        status: Option.fromUndefinedOr(search.status),
+        view: Option.some(
+          search.view === "errors" || search.view === "warnings" ? search.view : ("feed" as const),
+        ),
+        trend: Option.fromUndefinedOr(search.trend),
+        start: search.range === "custom" ? Option.fromUndefinedOr(search.start) : Option.none(),
+        end: search.range === "custom" ? Option.fromUndefinedOr(search.end) : Option.none(),
       }
+      if (existing) await update.mutateAsync({ viewId: existing.id, input })
+      else await create.mutateAsync(input)
+      onClose()
     },
   })
   return (

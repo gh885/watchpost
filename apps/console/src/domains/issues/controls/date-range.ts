@@ -35,13 +35,17 @@ export function parseRelativeRangeInput(
   const parsed = parseRelativeRange(query)
   if (parsed === undefined) return undefined
   const { count, unit } = parsed
-  const label =
-    unit === "h"
-      ? t("range.lastHours", { count })
-      : unit === "d"
-        ? t("range.lastDays", { count })
-        : t("range.lastWeeks", { count })
-  return [`${count}${unit}`, label]
+  const value = `${count}${unit}`
+  switch (unit) {
+    case "h":
+      return [value, t("range.lastHours", { count })]
+    case "d":
+      return [value, t("range.lastDays", { count })]
+    case "w":
+      return [value, t("range.lastWeeks", { count })]
+    default:
+      return unit satisfies never
+  }
 }
 
 export function filterRelativeRangeOptions(
@@ -57,13 +61,11 @@ export function filterRelativeRangeOptions(
     ["14d", t("range.last14Days")],
     ["30d", t("range.last30Days")],
   ]
-  return [
-    ...(relativeOption ? [relativeOption] : []),
-    ...options.filter(
-      ([value, text]) =>
-        query === "" || text.toLowerCase().includes(relative) || value === relative,
-    ),
-  ]
+  const matches = options.filter(
+    ([value, text]) => query === "" || text.toLowerCase().includes(relative) || value === relative,
+  )
+  if (relativeOption !== undefined) matches.unshift(relativeOption)
+  return matches
 }
 
 export function formatRangeTriggerLabel(search: IssuesSearch, language: string): string {

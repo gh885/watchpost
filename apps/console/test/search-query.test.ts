@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema } from "effect"
+import { Schema, type Types } from "effect"
 
 import { parseEventSearchTokens, parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import {
@@ -81,14 +81,15 @@ const QueryFragmentSchema = Schema.Literals([
 
 const normalizeTokenForCompare = (token: SearchToken): SearchToken => {
   if (token.type === "filter") {
-    return {
+    const filter: Types.Mutable<SearchToken> = {
       type: "filter",
       key: token.key,
       value: token.value,
       negated: token.negated,
-      ...(token.operator === undefined ? {} : { operator: token.operator }),
-      ...(token.invalid === undefined ? {} : { invalid: token.invalid }),
     }
+    if (token.operator !== undefined) filter.operator = token.operator
+    if (token.invalid !== undefined) filter.invalid = token.invalid
+    return filter
   }
   return token.invalid === undefined
     ? { type: token.type, value: token.value }

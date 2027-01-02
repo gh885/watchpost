@@ -22,7 +22,6 @@ import type {
   ProjectId,
   SavedIssueViewInput,
 } from "@watchpost/contract"
-import { getUnixTime, subDays } from "date-fns"
 import { Option, type Effect } from "effect"
 
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
@@ -38,12 +37,8 @@ export type IssueArchiveOptions = Pick<
   "ignoreDuration" | "ignoreCount" | "ignoreWindow" | "ignoreUserCount" | "ignoreUserWindow"
 >
 
-export type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
-
-export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
-  readonly range?: string
-  readonly start?: number
-  readonly end?: number
+export type IssueListFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit"> & {
+  readonly range: string
 }
 
 export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
@@ -60,8 +55,6 @@ export type IssueTagsFilters = Omit<
   "limit" | "release" | "sort" | "offset"
 > &
   Required<Pick<ListIssueTagsArgs["query"], "sort" | "offset">>
-
-const DEFAULT_ISSUES_RANGE_DAYS = 7
 
 const statusPayload = (input: IssueStatus | IssueStatusUpdate) =>
   typeof input === "string" ? { status: input } : compact(input)
@@ -95,7 +88,7 @@ const issuePagedQuery = <TPage extends { readonly nextCursor: Option.Option<Curs
 export const issueQueries = {
   all: (projectId?: ProjectId) => [...projectScope(projectId), "issues"] as const,
   lists: (projectId?: ProjectId) => [...issueQueries.all(projectId), "list"] as const,
-  list: (projectId?: ProjectId, filters: IssueListFilters = {}, enabled = true) =>
+  list: (projectId: ProjectId | undefined, filters: IssueListFilters, enabled = true) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.lists(projectId), filters] as const,
       initialPageParam: initialCursor,
@@ -103,20 +96,12 @@ export const issueQueries = {
         enabled && hasId(projectId)
           ? ({ pageParam, signal }) => {
               const { range, start, end, ...rest } = filters
-              const win =
-                range === undefined ? { start, end } : resolveRangeWindow(range, start, end)
+              const window = resolveRangeWindow(range, start, end)
               return runApi(
                 (api) =>
                   api.issues.listIssues({
                     params: { projectId },
-                    query: compact({
-                      ...rest,
-                      start:
-                        win.start ?? getUnixTime(subDays(new Date(), DEFAULT_ISSUES_RANGE_DAYS)),
-                      end: win.end,
-                      cursor: pageParam,
-                      limit: 50,
-                    }),
+                    query: compact({ ...rest, ...window, cursor: pageParam, limit: 50 }),
                   }),
                 signal,
               )

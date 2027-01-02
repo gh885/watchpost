@@ -36,24 +36,20 @@ export class EmailSender extends Context.Service<
   }
 >()("watchpost/worker/EmailSender") {}
 
-const makeTransporter = (config: SmtpConfig) =>
-  createTransport({
-    pool: true,
+const makeTransporter = (config: SmtpConfig) => {
+  const transport = {
+    pool: true as const,
     host: config.host,
     port: config.port,
     secure: config.secure,
     connectionTimeout: SMTP_TIMEOUT_MS,
     greetingTimeout: SMTP_TIMEOUT_MS,
     socketTimeout: SMTP_TIMEOUT_MS,
-    ...(Option.isSome(config.user) && Option.isSome(config.password)
-      ? {
-          auth: {
-            user: config.user.value,
-            pass: Redacted.value(config.password.value),
-          },
-        }
-      : {}),
-  })
+  }
+  if (Option.isNone(config.auth)) return createTransport(transport)
+  const { user, password } = config.auth.value
+  return createTransport({ ...transport, auth: { user, pass: Redacted.value(password) } })
+}
 
 export const smtpEmailSenderLayer = (options: {
   readonly smtp: Option.Option<SmtpConfig>

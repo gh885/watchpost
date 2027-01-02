@@ -58,13 +58,11 @@ export function IssueDetailActions({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
         <div className="flex flex-wrap items-center gap-1">
-          {issue.status === "resolved" ? (
+          {issue.status !== "unresolved" ? (
             <Button variant="default" disabled={disabled} onClick={setStatus("unresolved")}>
-              {t("detail.actions.unresolve")}
-            </Button>
-          ) : issue.status === "ignored" ? (
-            <Button variant="default" disabled={disabled} onClick={setStatus("unresolved")}>
-              {t("detail.actions.unarchive")}
+              {issue.status === "resolved"
+                ? t("detail.actions.unresolve")
+                : t("detail.actions.unarchive")}
             </Button>
           ) : (
             <>

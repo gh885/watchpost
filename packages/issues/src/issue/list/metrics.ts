@@ -22,40 +22,48 @@ export const occurrenceMatch = (db: Queryable, condition: SQL | undefined) =>
       ),
     )
 
+const scope = (
+  source: typeof events | typeof issueOccurrences,
+  environments: readonly string[],
+  period: readonly [start: Date, end: Date] | undefined,
+) =>
+  and(
+    period === undefined
+      ? undefined
+      : and(gte(source.timestamp, period[0]), lt(source.timestamp, period[1])),
+    environments.length > 0 ? inArray(source.environment, environments) : undefined,
+  )
+
 export const listMetrics = ({
   db,
   environmentScope,
   startDate,
   referenceDate,
   previousStart,
+  filterByTime,
 }: {
   readonly db: Queryable
   readonly environmentScope: readonly string[]
   readonly startDate: Date
   readonly referenceDate: Date
   readonly previousStart: Date
+  readonly filterByTime: boolean
 }) => {
   const eventScope = and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId))
   const occurrenceScope = and(
     eq(issueOccurrences.issueId, issues.id),
     eq(issueOccurrences.projectId, issues.projectId),
   )
-  const eventWindow = (from: Date, to: Date) =>
-    and(
-      gte(events.timestamp, from),
-      lt(events.timestamp, to),
-      environmentScope.length > 0 ? inArray(events.environment, environmentScope) : undefined,
-    )
-  const occurrenceWindow = (from: Date, to: Date) =>
-    and(
-      gte(issueOccurrences.timestamp, from),
-      lt(issueOccurrences.timestamp, to),
-      environmentScope.length > 0
-        ? inArray(issueOccurrences.environment, environmentScope)
-        : undefined,
-    )
-  const currentWindow = eventWindow(startDate, referenceDate)
-  const currentOccurrenceWindow = occurrenceWindow(startDate, referenceDate)
+  const current = [startDate, referenceDate] as const
+  const previous = [previousStart, startDate] as const
+  const currentWindow = scope(events, environmentScope, current)
+  const currentOccurrenceWindow = scope(issueOccurrences, environmentScope, current)
+  const matchesScope = (environments: readonly string[]) => {
+    const period = filterByTime ? current : undefined
+    const event = eventMatch(db, scope(events, environments, period))
+    const occurrence = occurrenceMatch(db, scope(issueOccurrences, environments, period))
+    return sql`(${exists(event)} or ${exists(occurrence)})`
+  }
   const metric = (
     eventValue: SQL<number>,
     eventCondition: SQL | undefined,
@@ -72,14 +80,14 @@ export const listMetrics = ({
   const currentEvents = metric(count(), currentWindow, count(), currentOccurrenceWindow)
   const previousEvents = metric(
     count(),
-    eventWindow(previousStart, startDate),
+    scope(events, environmentScope, previous),
     count(),
-    occurrenceWindow(previousStart, startDate),
+    scope(issueOccurrences, environmentScope, previous),
   )
   return {
     currentWindow,
     currentOccurrenceWindow,
-    inWindow: sql`(${exists(eventMatch(db, currentWindow))} or ${exists(occurrenceMatch(db, currentOccurrenceWindow))})`,
+    matchesScope,
     currentEvents,
     previousEvents,
     usersInPeriod: metric(

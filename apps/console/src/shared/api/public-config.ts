@@ -1,10 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/contract"
+import type { SocialProvider } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-
-const isSocialProvider = (value: unknown): value is SocialProvider =>
-  typeof value === "string" && (SOCIAL_PROVIDER_VALUES as readonly string[]).includes(value)
 
 export type PublicConfig = {
   readonly socialProviders: readonly SocialProvider[]
@@ -21,11 +18,7 @@ const publicConfigQueryOptions = queryOptions({
   staleTime: 10 * 60_000,
   queryFn: async ({ signal }): Promise<PublicConfig> => {
     try {
-      const config = await runApi((api) => api.config.getConfig(), signal)
-      return {
-        socialProviders: config.socialProviders.filter(isSocialProvider),
-        eventRetentionStart: config.eventRetentionStart,
-      }
+      return await runApi((api) => api.config.getConfig(), signal)
     } catch {
       return EMPTY_PUBLIC_CONFIG
     }

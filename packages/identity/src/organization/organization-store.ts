@@ -24,7 +24,8 @@ export class OrganizationStore extends Context.Service<
     OrganizationStore.of({
       resolve: Effect.fn("OrganizationStore.resolve")(function* (reference) {
         const asId = Schema.decodeOption(OrganizationIdSchema)(reference)
-        return yield* (yield* Db)
+        const db = yield* Db
+        return yield* db
           .select({
             organizationId: organizations.id,
             slug: organizations.slug,

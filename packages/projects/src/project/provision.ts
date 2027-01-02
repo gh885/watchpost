@@ -27,7 +27,8 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
 ): Effect.fn.Return<ProvisionedProject, ProvisionError, Database | Db | SecureRandom.SecureRandom> {
   const database = yield* Database
   const random = yield* SecureRandom.SecureRandom
-  const publicKey = Hex.encode(yield* random.randomBytes(16))
+  const bytes = yield* random.randomBytes(16)
+  const publicKey = Hex.encode(bytes)
   yield* database.transaction(
     Effect.flatMap(Db, (tx) =>
       insertProjectGraph(tx, {
@@ -69,7 +70,8 @@ export const configureProject = Effect.fn("projects.configure")(function* (
   }
   yield* requirePositiveQuota(input.eventQuotaPerHour, "eventQuotaPerHour")
   yield* requirePositiveQuota(input.transactionQuotaPerHour, "transactionQuotaPerHour")
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .update(projects)
     .set(
       projectConfigPatch({

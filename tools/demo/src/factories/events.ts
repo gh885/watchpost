@@ -286,6 +286,7 @@ const makeErrorEvent = (
 const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent => {
   const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : 0
   const crumbs = BREADCRUMBS[kind]
+  const contexts = Predicate.isObject(raw.contexts) ? raw.contexts : {}
   const tags = EffectRecord.filter(
     {
       environment: raw.environment,
@@ -316,7 +317,7 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
     request: { url: `https://shop.example.com/${kind}` },
     sdk: { name: "sentry.javascript.node", version: "9.4.0" },
     contexts: {
-      ...(Predicate.isObject(raw.contexts) ? raw.contexts : {}),
+      ...contexts,
       browser: { name: "Chrome", version: "141.0.7390" },
       os: { name: "Windows", version: "11" },
       device: { family: "MacBook Pro", model: "MacBookPro18,3", brand: "Apple" },
@@ -325,8 +326,11 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
   }
 }
 
-const statusForIndex = (index: number): IssueStatus =>
-  index % 8 < 5 ? "unresolved" : index % 8 < 7 ? "resolved" : "ignored"
+const statusForIndex = (index: number): IssueStatus => {
+  const position = index % 8
+  if (position < 5) return "unresolved"
+  return position < 7 ? "resolved" : "ignored"
+}
 
 export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   project: DemoProject,
@@ -337,7 +341,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   const issueStore = yield* IssueStore
   const database = yield* Database
   const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
   const templates = faker.helpers.shuffle([...TEMPLATES[project.kind]])
 
   const saveEvent = Effect.fn("demo.projectEvent")(function* (

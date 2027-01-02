@@ -1,15 +1,19 @@
-import type { EventId, SpanId, TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
+import type { TraceError, TraceSpan } from "@watchpost/contract"
 import { Number, Option } from "effect"
 
 import { formatTraceDuration } from "#/domains/traces/format.ts"
 import { spanBarColor } from "#/domains/traces/palette.ts"
 
-import { layoutTrace, type TraceBounds } from "./layout.ts"
+import {
+  errorSeverity,
+  highestSeverity,
+  type Severity,
+  type TraceBounds,
+  type TraceLayoutNode,
+} from "./layout.ts"
 import type { PlacedVital, VitalIndicator } from "./TraceVitals.tsx"
 
 const MAX_ROWS = 24
-
-export type Severity = "error" | "warning" | "info"
 
 export type TraceRootRow = {
   readonly kind: "trace"
@@ -20,14 +24,9 @@ export type TraceRootRow = {
   readonly severity: Severity | undefined
 }
 
-export type SpanRow = {
+export type SpanRow = TraceLayoutNode & {
   readonly kind: "span"
-  readonly key: string
-  readonly depth: number
   readonly current: boolean
-  readonly span: TraceSpan
-  readonly childCount: number
-  readonly severity: Severity | undefined
   readonly left: number
   readonly width: number
   readonly barColor: string
@@ -70,24 +69,7 @@ export type Tick = {
   readonly label: string
 }
 
-type SpanGraph = {
-  readonly spansById: ReadonlyMap<string, TraceSpan>
-  readonly parentOf: ReadonlyMap<string, string>
-  readonly childCounts: ReadonlyMap<string, number>
-  readonly spanSeverity: ReadonlyMap<string, Severity>
-}
-
-const severityRank: Record<Severity, number> = { info: 0, warning: 1, error: 2 }
-
-const severityOf = (candidate: Severity | undefined, next: Severity): Severity =>
-  candidate === undefined ? next : severityRank[next] > severityRank[candidate] ? next : candidate
-
-const severityOfLevel = (level: Option.Option<string>): Severity => {
-  const value = Option.getOrElse(level, () => "error")
-  if (value === "error" || value === "fatal") return "error"
-  if (value === "warning") return "warning"
-  return "info"
-}
+export type CurrentItem = TraceError | TraceSpan | undefined
 
 const ratioOf = (timestamp: number, bounds: TraceBounds): number =>
   bounds.duration <= 0
@@ -153,8 +135,10 @@ export const durationPlacement = (
   width: number,
 ): { readonly side: "inside" | "left" | "right"; readonly leftPercent: number } => {
   const end = left + width
-  const side = width >= 70 ? "inside" : end <= 80 ? "right" : left >= 20 ? "left" : "inside"
-  return { side, leftPercent: side === "left" ? left : end }
+  if (width >= 70) return { side: "inside", leftPercent: end }
+  if (end <= 80) return { side: "right", leftPercent: end }
+  if (left >= 20) return { side: "left", leftPercent: left }
+  return { side: "inside", leftPercent: end }
 }
 
 const collapseRows = (rows: readonly PreviewRow[], limit = MAX_ROWS): readonly PreviewRow[] => {
@@ -179,40 +163,17 @@ const collapseRows = (rows: readonly PreviewRow[], limit = MAX_ROWS): readonly P
 const errorRowOf = (
   error: TraceError,
   depth: number,
-  currentEventId: EventId | undefined,
+  current: CurrentItem,
   bounds: TraceBounds,
 ): ErrorRow => ({
   kind: "error",
-  key: `error:${error.event_id}`,
+  key: `error:${error.project_id}:${error.event_id}`,
   depth,
-  current: error.event_id === currentEventId,
+  current: error === current,
   error,
-  severity: severityOfLevel(error.level),
+  severity: errorSeverity(error),
   markerLeft: ratioOf(error.timestamp, bounds),
 })
-
-const spanGraphOf = (trace: TraceResponse): SpanGraph => {
-  const spansById = new Map<string, TraceSpan>(trace.spans.map((span) => [span.span_id, span]))
-  const parentOf = new Map<string, string>()
-  const childCounts = new Map<string, number>()
-  for (const span of trace.spans) {
-    const parent = Option.getOrNull(span.parent_span_id)
-    if (parent !== null && spansById.has(parent)) {
-      parentOf.set(span.span_id, parent)
-      childCounts.set(parent, (childCounts.get(parent) ?? 0) + 1)
-    }
-  }
-  const spanSeverity = new Map<string, Severity>()
-  for (const error of trace.errors) {
-    let cursor = Option.getOrNull(error.span_id)
-    const severity = severityOfLevel(error.level)
-    while (cursor !== null && spansById.has(cursor)) {
-      spanSeverity.set(cursor, severityOf(spanSeverity.get(cursor), severity))
-      cursor = parentOf.get(cursor) ?? null
-    }
-  }
-  return { spansById, parentOf, childCounts, spanSeverity }
-}
 
 const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number =>
   bounds.duration <= 0
@@ -220,74 +181,39 @@ const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number
     : Number.clamp(((end - start) / bounds.duration) * 100, { minimum: 0, maximum: 100 })
 
 const missingRowOf = (
-  previous: TraceSpan | null,
-  span: TraceSpan,
-  depth: number,
+  previous: TraceLayoutNode | undefined,
+  node: TraceLayoutNode,
   bounds: TraceBounds,
-): MissingRow | null => {
-  if (previous === null || previous.is_transaction || span.is_transaction) return null
-  const gap = span.start_timestamp - previous.end_timestamp
-  if (gap < 0.1) return null
+): MissingRow | undefined => {
+  if (previous === undefined || previous.parentKey !== node.parentKey) return undefined
+  if (previous.span.is_transaction || node.span.is_transaction) return undefined
+  if (previous.span.project_id !== node.span.project_id) return undefined
+  const start = previous.span.end_timestamp
+  const end = node.span.start_timestamp
+  if (end - start < 0.1) return undefined
   return {
     kind: "missing",
-    key: `missing:${previous.span_id}:${span.span_id}`,
-    depth,
+    key: `missing:${previous.key}:${node.key}`,
+    depth: node.depth,
     current: false,
     severity: undefined,
-    left: ratioOf(previous.end_timestamp, bounds) * 100,
-    width: widthPercentOf(previous.end_timestamp, span.start_timestamp, bounds),
-    durationMs: gap * 1000,
+    left: ratioOf(start, bounds) * 100,
+    width: widthPercentOf(start, end, bounds),
+    durationMs: (end - start) * 1000,
   }
 }
 
-const spanRowOf = (
-  span: TraceSpan,
-  depth: number,
-  errors: readonly TraceError[],
-  graph: SpanGraph,
-  bounds: TraceBounds,
-  currentEventId: EventId | undefined,
-  currentErrorExists: boolean,
-  activeSpanId: SpanId | null,
-): SpanRow => ({
+const spanRowOf = (node: TraceLayoutNode, bounds: TraceBounds, current: CurrentItem): SpanRow => ({
+  ...node,
   kind: "span",
-  key: `span:${span.project_id}:${span.span_id}`,
-  depth,
-  current:
-    errors.some((error) => error.event_id === currentEventId) ||
-    (!currentErrorExists && activeSpanId === span.span_id),
-  span,
-  childCount: graph.childCounts.get(span.span_id) ?? 0,
-  severity: graph.spanSeverity.get(span.span_id),
-  left: ratioOf(span.start_timestamp, bounds) * 100,
-  width: widthPercentOf(span.start_timestamp, span.end_timestamp, bounds),
-  barColor: spanBarColor(span.op),
-  markers: errors.map((error) =>
+  current: node.span === current || node.errors.some((error) => error === current),
+  left: ratioOf(node.span.start_timestamp, bounds) * 100,
+  width: widthPercentOf(node.span.start_timestamp, node.span.end_timestamp, bounds),
+  barColor: spanBarColor(node.span.op),
+  markers: node.errors.map((error) =>
     Number.clamp(ratioOf(error.timestamp, bounds) * 100, { minimum: 2, maximum: 98 }),
   ),
 })
-
-const errorOnlyRows = (
-  trace: TraceResponse,
-  bounds: TraceBounds,
-  currentEventId: EventId | undefined,
-): readonly PreviewRow[] => {
-  const rootSeverity = trace.errors.reduce<Severity | undefined>(
-    (current, error) => severityOf(current, severityOfLevel(error.level)),
-    undefined,
-  )
-  return [
-    {
-      kind: "trace",
-      key: "trace-root",
-      depth: 0,
-      current: false,
-      childCount: trace.errors.length,
-      severity: rootSeverity,
-    },
-    ...trace.errors.map((error) => errorRowOf(error, 1, currentEventId, bounds)),
-  ]
-}
 
 const rowMatchesFilter = (row: SpanRow | ErrorRow, filter: string): boolean => {
   if (row.kind === "error") {
@@ -302,77 +228,51 @@ const rowMatchesFilter = (row: SpanRow | ErrorRow, filter: string): boolean => {
   )
 }
 
-const filterSpanRows = (
-  rows: readonly PreviewRow[],
-  graph: SpanGraph,
-  filter: string,
-): readonly PreviewRow[] => {
+const filterRows = (rows: readonly ContentPreviewRow[], filter: string) => {
   const query = filter.trim().toLowerCase()
   if (query === "") return rows
   const kept = new Set<string>()
-  for (const row of rows) {
-    if (row.kind !== "span" || !rowMatchesFilter(row, query)) continue
-    let cursor: string | undefined = row.span.span_id
-    while (cursor !== undefined && !kept.has(cursor)) {
-      kept.add(cursor)
-      cursor = graph.parentOf.get(cursor)
-    }
+  for (const row of rows.toReversed()) {
+    if (row.kind !== "span" || (!kept.has(row.key) && !rowMatchesFilter(row, query))) continue
+    kept.add(row.key)
+    if (row.parentKey !== undefined) kept.add(row.parentKey)
   }
   return rows.filter((row) => {
-    if (row.kind === "span") return kept.has(row.span.span_id)
+    if (row.kind === "span") return kept.has(row.key)
     if (row.kind === "error") return rowMatchesFilter(row, query)
     return row.kind === "trace"
   })
 }
 
 export const buildRows = (
-  trace: TraceResponse,
+  nodes: readonly TraceLayoutNode[],
+  errors: readonly TraceError[],
   bounds: TraceBounds,
-  currentEventId: EventId | undefined,
-  currentSpanId: Option.Option<SpanId>,
-  options: { readonly collapse: boolean; readonly filter: string },
+  options: { readonly current: CurrentItem; readonly collapse: boolean; readonly filter: string },
 ): readonly PreviewRow[] => {
-  const nodes = layoutTrace(trace.spans, trace.errors)
+  const rows: ContentPreviewRow[] = []
   if (nodes.length === 0) {
-    const errorRows = errorOnlyRows(trace, bounds, currentEventId)
-    const query = options.filter.trim().toLowerCase()
-    const filtered =
-      query === ""
-        ? errorRows
-        : errorRows.filter(
-            (row) =>
-              row.kind === "trace" ||
-              (row.kind === "error" && row.error.title.toLowerCase().includes(query)),
-          )
-    return options.collapse ? collapseRows(filtered) : filtered
+    rows.push({
+      kind: "trace",
+      key: "trace-root",
+      depth: 0,
+      current: false,
+      childCount: errors.length,
+      severity: highestSeverity(errors),
+    })
   }
-  const graph = spanGraphOf(trace)
-  const currentErrorExists = trace.errors.some((error) => error.event_id === currentEventId)
-  const activeSpanId = Option.getOrNull(currentSpanId)
-  const rows: PreviewRow[] = []
-  const attached = new Set<string>()
-  let previous: TraceSpan | null = null
+  const attached = new Set<TraceError>()
+  let previous: TraceLayoutNode | undefined
   for (const node of nodes) {
-    for (const error of node.errors) attached.add(error.event_id)
-    const missing = missingRowOf(previous, node.span, node.depth, bounds)
-    if (missing !== null) rows.push(missing)
-    rows.push(
-      spanRowOf(
-        node.span,
-        node.depth,
-        node.errors,
-        graph,
-        bounds,
-        currentEventId,
-        currentErrorExists,
-        activeSpanId,
-      ),
-    )
-    previous = missing === null ? node.span : null
+    for (const error of node.errors) attached.add(error)
+    const missing = missingRowOf(previous, node, bounds)
+    if (missing !== undefined) rows.push(missing)
+    rows.push(spanRowOf(node, bounds, options.current))
+    previous = node
   }
-  for (const error of trace.errors) {
-    if (!attached.has(error.event_id)) rows.push(errorRowOf(error, 1, currentEventId, bounds))
+  for (const error of errors) {
+    if (!attached.has(error)) rows.push(errorRowOf(error, 1, options.current, bounds))
   }
-  const filtered = filterSpanRows(rows, graph, options.filter)
+  const filtered = filterRows(rows, options.filter)
   return options.collapse ? collapseRows(filtered) : filtered
 }

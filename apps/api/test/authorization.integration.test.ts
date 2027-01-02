@@ -139,21 +139,18 @@ const makeApiServer = Effect.gen(function* () {
       }),
     })
 
-  const send = (method: HttpMethod, path: string, options?: RequestOptions) => {
-    const headers: Record<string, string> = { ...options?.headers }
-    if (options?.cookie !== undefined) headers.cookie = options.cookie
-    if (options?.bearer !== undefined) headers.authorization = `Bearer ${options.bearer}`
-    const hasBody = options?.body !== undefined
-    if (hasBody && headers["content-type"] === undefined) {
-      headers["content-type"] = "application/json"
-    }
-    return Effect.promise(() =>
-      fetchHttp(`${apiUrl}${path}`, {
-        method,
-        headers,
-        ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
-      }),
-    )
+  const send = (method: HttpMethod, path: string, options: RequestOptions = {}) => {
+    const headers: Record<string, string> = { ...options.headers }
+    if (options.cookie !== undefined) headers.cookie = options.cookie
+    if (options.bearer !== undefined) headers.authorization = `Bearer ${options.bearer}`
+    return Effect.promise(() => {
+      const request: RequestInit = { method, headers }
+      if (options.body !== undefined) {
+        headers["content-type"] ??= "application/json"
+        request.body = JSON.stringify(options.body)
+      }
+      return fetchHttp(`${apiUrl}${path}`, request)
+    })
   }
 
   const expectStatus = (
@@ -364,7 +361,7 @@ const issueToken = (options: {
     email: Option.fromUndefinedOr(options.email),
     organization: Option.fromUndefinedOr(options.organization),
     scopes: [...options.scopes],
-    projectIds: [...(options.projectIds ?? [])],
+    projectIds: options.projectIds?.slice() ?? [],
     expiresInDays: Option.fromUndefinedOr(options.expiresInDays),
   }).pipe(
     Effect.orDie,
@@ -903,7 +900,7 @@ withTestPostgresLayer(
                 check.path(fixture),
                 {
                   cookie: fixture.memberInA.cookie,
-                  ...(body === undefined ? {} : { body }),
+                  body,
                 },
                 check.reason,
               )
@@ -954,7 +951,7 @@ withTestPostgresLayer(
                 check.path(fixture),
                 {
                   cookie: fixture.orgA.cookie,
-                  ...(body === undefined ? {} : { body }),
+                  body,
                 },
                 check.reason,
               )

@@ -84,7 +84,7 @@ export const getGrouping = (event: Event): GroupingResult => {
       () => ["<unlabeled>"] as const,
     ),
   ]
-  const custom = Option.getOrElse(Option.fromUndefinedOr(event.fingerprint), () => [])
+  const custom = event.fingerprint ?? []
   const strategy = GROUPING_STRATEGY
   if (custom.length === 0) {
     return { strategy, source: "default", components: defaults }

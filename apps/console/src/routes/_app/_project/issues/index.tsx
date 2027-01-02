@@ -19,6 +19,7 @@ import { issueQueries } from "#/domains/issues/queries.ts"
 import {
   issueListFilters,
   parseIssuesSearch,
+  type IssueFeedView,
   type IssuesSearchPatch,
 } from "#/domains/issues/search/params.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
@@ -31,7 +32,16 @@ import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
-const LIVE_VIEWS = new Set(["feed", "errors", "warnings"])
+const VIEW_KIND = {
+  feed: "live",
+  errors: "live",
+  warnings: "live",
+  feedback: "feedback",
+  views: "views",
+  metrics: "preview",
+  autofix: "preview",
+  recent: "preview",
+} as const satisfies Record<IssueFeedView, string>
 
 export const Route = createFileRoute("/_app/_project/issues/")({
   validateSearch: parseIssuesSearch,
@@ -43,15 +53,15 @@ export const Route = createFileRoute("/_app/_project/issues/")({
     if (context.organizationId !== undefined) {
       prefetch(context.queryClient.query(organizationQueries.members(context.organizationId)))
     }
-    const view = deps.view ?? "feed"
-    if (view === "views") {
+    const kind = VIEW_KIND[deps.view ?? "feed"]
+    if (kind === "views") {
       prefetch(context.queryClient.query(issueQueries.views(project.projectId)))
       return
     }
-    if (!LIVE_VIEWS.has(view)) return
+    if (kind !== "live") return
     const rawQuery = deps.query ?? "is:unresolved"
     if (Result.isFailure(parseIssueSearch(Option.some(rawQuery)))) return
-    const { filters } = issueListFilters(deps, rawQuery)
+    const filters = issueListFilters(deps, rawQuery)
     prefetch(context.queryClient.infiniteQuery(issueQueries.list(project.projectId, filters)))
   },
   head: pageHead("issues:title"),
@@ -70,18 +80,19 @@ function IssuesRoute() {
   const queryParse = parseIssueSearch(Option.some(deferredQuery))
   const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
   const view = search.view ?? "feed"
-  const { range, filters } = issueListFilters(search, deferredQuery)
+  const kind = VIEW_KIND[view]
+  const filters = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({
     ...issueQueries.list(
       projects.project?.projectId,
       filters,
-      LIVE_VIEWS.has(view) && queryDiagnostic === undefined,
+      kind === "live" && queryDiagnostic === undefined,
     ),
     refetchInterval: realtime ? 10_000 : false,
   })
   const refTime = new Date(query.dataUpdatedAt)
   const windowStart =
-    resolveRangeWindow(range, search.start, search.end, refTime).start ??
+    resolveRangeWindow(filters.range, filters.start, filters.end, refTime).start ??
     getUnixTime(subHours(refTime, 7 * 24))
   const searchStr = useRouterState({ select: (state) => state.location.searchStr })
   const members = useQuery(organizationQueries.members(projects.project?.organizationId))
@@ -134,24 +145,26 @@ function IssuesRoute() {
           />
         </div>
         <div className="console-issues-content">
-          {view === "views" ? (
-            <SavedIssueViews projectId={project.projectId} />
-          ) : view === "feedback" ? (
+          {kind === "views" && <SavedIssueViews projectId={project.projectId} />}
+          {kind === "feedback" && (
             <ProjectFeedbackView
               projectId={project.projectId}
-              environment={filters.environments?.[0]}
+              environments={filters.environments}
+              range={filters.range}
               start={filters.start}
               end={filters.end}
               canWrite={project.canWrite}
             />
-          ) : !LIVE_VIEWS.has(view) ? (
+          )}
+          {kind === "preview" && (
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>{tn("preview.unavailable")}</EmptyTitle>
                 <EmptyDescription>{tn("preview.description")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
-          ) : (
+          )}
+          {kind === "live" && (
             <IssuesFeedBody
               project={project}
               search={search}

@@ -333,7 +333,8 @@ export const listMergedIssues = Effect.fn("IssueStore.listMerged")(function* (
   projectId: ProjectId,
   issueId: IssueId,
 ) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       id: issueMerges.childIssueId,
       title: sql<string>`${issueMerges.snapshot}->>'title'`,

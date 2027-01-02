@@ -10,7 +10,6 @@ import {
   epochOf,
   epochOfNullable,
   whenSome,
-  type Queryable,
   leaseQueueStateCounts,
   replayFailedLease,
   type LeaseStateCount,
@@ -19,7 +18,7 @@ import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
-import { Context, Effect, Option, Layer, Struct } from "effect"
+import { Context, Effect, type Option, Layer, Struct } from "effect"
 
 import { type AlertAction, type DeliveryState, AlertActionSchema } from "../channel/model.ts"
 import type { AlertError, AlertStoreError, HitInput } from "../rule/alert-store.ts"
@@ -78,26 +77,21 @@ const decodeClaimed = decodeRow(
   }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
 )
 
-const deliveryBaseQuery = (db: Queryable) =>
-  db
-    .select({
-      id: notificationOutbox.id,
-      ruleId: notificationOutbox.ruleId,
-      ruleName: alertRules.name,
-      hitId: notificationOutbox.hitId,
-      projectId: alertHits.projectId,
-      issueId: alertHits.issueId,
-      target: notificationOutbox.target,
-      state: notificationOutbox.state,
-      attempts: notificationOutbox.attempts,
-      lastError: notificationOutbox.lastError,
-      availableAt: epochOf(notificationOutbox.availableAt),
-      createdAt: epochOf(notificationOutbox.createdAt),
-      deliveredAt: epochOfNullable(notificationOutbox.deliveredAt),
-    })
-    .from(notificationOutbox)
-    .innerJoin(alertHits, eq(alertHits.id, notificationOutbox.hitId))
-    .innerJoin(alertRules, eq(alertRules.id, notificationOutbox.ruleId))
+const deliveryProjection = {
+  id: notificationOutbox.id,
+  ruleId: notificationOutbox.ruleId,
+  ruleName: alertRules.name,
+  hitId: notificationOutbox.hitId,
+  projectId: alertHits.projectId,
+  issueId: alertHits.issueId,
+  target: notificationOutbox.target,
+  state: notificationOutbox.state,
+  attempts: notificationOutbox.attempts,
+  lastError: notificationOutbox.lastError,
+  availableAt: epochOf(notificationOutbox.availableAt),
+  createdAt: epochOf(notificationOutbox.createdAt),
+  deliveredAt: epochOfNullable(notificationOutbox.deliveredAt),
+}
 
 export type OutboxStateCount = LeaseStateCount
 
@@ -116,14 +110,16 @@ export type FailedNotificationRow = Readonly<
 
 export const notificationQueueStats = Effect.fn("NotificationOutbox.stats")(
   function* (): Effect.fn.Return<readonly OutboxStateCount[], UnavailableError, Db> {
-    return yield* leaseQueueStateCounts(yield* Db, notificationOutbox)
+    const db = yield* Db
+    return yield* leaseQueueStateCounts(db, notificationOutbox)
   },
 )
 
 export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed")(function* (
   limit: number,
 ): Effect.fn.Return<readonly FailedNotificationRow[], UnavailableError, Db> {
-  return yield* (yield* Db)
+  const db = yield* Db
+  return yield* db
     .select(failedNotificationProjection)
     .from(notificationOutbox)
     .where(eq(notificationOutbox.state, "failed"))
@@ -135,8 +131,9 @@ export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed"
 export const replayFailedNotifications = Effect.fn("NotificationOutbox.replayFailed")(function* (
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
+  const db = yield* Db
   return yield* replayFailedLease(
-    yield* Db,
+    db,
     notificationOutbox,
     id,
     sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
@@ -165,7 +162,12 @@ export class NotificationOutbox extends Context.Service<
         decode: decodeClaimed,
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
-        return yield* deliveryBaseQuery(yield* Db)
+        const db = yield* Db
+        return yield* db
+          .select(deliveryProjection)
+          .from(notificationOutbox)
+          .innerJoin(alertHits, eq(alertHits.id, notificationOutbox.hitId))
+          .innerJoin(alertRules, eq(alertRules.id, notificationOutbox.ruleId))
           .where(
             and(
               eq(alertHits.projectId, projectId),
@@ -178,22 +180,21 @@ export class NotificationOutbox extends Context.Service<
       }),
       retry: Effect.fn("NotificationOutbox.retry")(function* (projectId, deliveryId) {
         const db = yield* Db
-        const updated = yield* db
+        return yield* db
           .update(notificationOutbox)
           .set(LEASE_RESET_VALUES)
+          .from(alertHits)
+          .innerJoin(alertRules, eq(alertRules.id, alertHits.ruleId))
           .where(
             and(
               eq(notificationOutbox.id, deliveryId),
               eq(notificationOutbox.state, "failed"),
-              sql`exists (select 1 from ${alertHits} where ${alertHits.id} = ${notificationOutbox.hitId} and ${alertHits.projectId} = ${projectId})`,
-              sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
+              eq(notificationOutbox.hitId, alertHits.id),
+              eq(notificationOutbox.ruleId, alertRules.id),
+              eq(alertHits.projectId, projectId),
             ),
           )
-          .pipe(atDatabase)
-        if ((updated.rowCount ?? 0) === 0) return Option.none()
-        return yield* deliveryBaseQuery(db)
-          .where(eq(notificationOutbox.id, deliveryId))
-          .limit(1)
+          .returning(deliveryProjection)
           .pipe(atDatabase, Effect.flatMap(decodeDeliveryFirst))
       }),
     }),

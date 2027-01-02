@@ -78,7 +78,9 @@ function TracePreviewContent({
   })
   return (
     <div ref={ref} className="console-issue-detail-trace-preview">
-      {query.data !== undefined ? (
+      {query.isPending && <TracePreviewSkeleton label={t("detail.trace.loading")} />}
+      {query.isLoadingError && <TracePreviewError onRetry={() => void query.refetch()} />}
+      {query.data !== undefined && (
         <TraceWaterfallPreview
           trace={query.data}
           traceId={traceId}
@@ -87,14 +89,6 @@ function TracePreviewContent({
           eventId={eventId}
           spanId={spanId}
         />
-      ) : query.isError ? (
-        <TracePreviewError
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : (
-        <TracePreviewSkeleton label={t("detail.trace.loading")} />
       )}
     </div>
   )

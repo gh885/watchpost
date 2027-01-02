@@ -196,9 +196,11 @@ function RequestHeader({ method, info }: { readonly method: string; readonly inf
           <span>{truncatePath(info.path)}</span>
           <IconOpen aria-hidden="true" size="xs" className="size-3 translate-y-px" />
         </a>
-      ) : info.fullUrl !== "" ? (
-        <span className="inline-flex items-baseline gap-1 text-link">{info.fullUrl}</span>
-      ) : null}
+      ) : (
+        info.fullUrl !== "" && (
+          <span className="inline-flex items-baseline gap-1 text-link">{info.fullUrl}</span>
+        )
+      )}
       {info.parsed && <span className="text-muted-foreground">{info.hostname}</span>}
     </div>
   )

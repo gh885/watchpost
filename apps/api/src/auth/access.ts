@@ -78,7 +78,8 @@ export const requireProjectsTeamAccess = Effect.fnUntraced(function* (
 ) {
   const projects = yield* ProjectStore
   for (const projectId of projectIds) {
-    const granted = yield* teamAccess(userId, yield* projects.get(projectId))
+    const project = yield* projects.get(projectId)
+    const granted = yield* teamAccess(userId, project)
     if ("denied" in granted) {
       return yield* new DeniedError({ detail: detail ?? "不在项目所属 team" })
     }

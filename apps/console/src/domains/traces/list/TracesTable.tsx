@@ -15,7 +15,7 @@ import { spanBarColor } from "#/domains/traces/palette.ts"
 import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
-import { TraceDataTable, traceTableFeatures } from "./TraceDataTable.tsx"
+import { TraceDataTable, traceTableFeatures, type TraceTableQuery } from "./TraceDataTable.tsx"
 
 const columnHelper = createColumnHelper<typeof traceTableFeatures, TraceSummaryItem>()
 
@@ -91,17 +91,13 @@ export function TracesTable({
   slices,
   projectId,
   projectSlugs,
-  isLoading,
-  isError,
-  onRetry,
+  query,
 }: {
   readonly items: readonly TraceSummaryItem[]
   readonly slices: number
   readonly projectId: ProjectId
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
-  readonly isLoading: boolean
-  readonly isError: boolean
-  readonly onRetry?: () => void
+  readonly query: TraceTableQuery
 }) {
   const { t, i18n } = useTranslation("traces")
   const columns = columnHelper.columns([
@@ -196,13 +192,11 @@ export function TracesTable({
   return (
     <TraceDataTable
       table={table}
-      isLoading={isLoading}
-      isError={isError}
+      query={query}
       failedLabel={t("list.failed")}
       retryLabel={t("list.retry")}
       emptyTitle={t("list.empty")}
       emptyDescription={t("list.emptyDescription")}
-      {...(onRetry !== undefined ? { onRetry } : {})}
     />
   )
 }

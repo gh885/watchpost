@@ -31,7 +31,8 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
   const scopes = normalizeScopes(input.scopes)
   if (scopes.length === 0) return yield* new InvalidError({ reason: "至少需要一个 scope" })
   const projectIds = [...new Set(input.projectIds)].toSorted()
-  const token = Hex.encode(yield* random.randomBytes(32))
+  const bytes = yield* random.randomBytes(32)
+  const token = Hex.encode(bytes)
   const tokenHash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
   const now = yield* DateTime.now
   const expiresAt = Option.map(input.expiresInDays, (days) =>
@@ -103,10 +104,8 @@ export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
   UserTokenError,
   Database | Digest.Digest | SecureRandom.SecureRandom
 > {
-  return yield* issueWith(
-    yield* Database,
-    yield* Digest.Digest,
-    yield* SecureRandom.SecureRandom,
-    input,
-  )
+  const database = yield* Database
+  const digest = yield* Digest.Digest
+  const random = yield* SecureRandom.SecureRandom
+  return yield* issueWith(database, digest, random, input)
 })

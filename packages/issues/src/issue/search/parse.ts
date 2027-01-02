@@ -1,5 +1,5 @@
 import { FilterType } from "@sentry/search-syntax/tokens"
-import { LEVEL_VALUES, type Level } from "@watchpost/events"
+import { LevelSchema, type Level } from "@watchpost/events"
 import {
   buildSearchExpression,
   comparisonDateRange,
@@ -11,7 +11,6 @@ import {
   specificDateRange,
   splitIssueSearchFreeText,
   type DateRange,
-  type IssueSearchKeyKind,
   type SearchParseFailure,
   type IssueSearchSyntaxToken,
   type RelativeDate,
@@ -19,13 +18,13 @@ import {
   type SearchExpressionItem,
   type SearchExpressionNode,
 } from "@watchpost/search"
-import { Array, Option, Result } from "effect"
+import { Array, Option, Result, Schema } from "effect"
 
 import {
-  ISSUE_CATEGORY_VALUES,
-  ISSUE_PRIORITY_VALUES,
-  ISSUE_STATUS_VALUES,
-  ISSUE_TYPE_VALUES,
+  IssueCategorySchema,
+  IssuePrioritySchema,
+  IssueStatusSchema,
+  IssueTypeSchema,
   type IssueCategory,
   type IssuePriority,
   type IssueStatus,
@@ -110,33 +109,17 @@ export interface ParsedIssueSearch {
 
 export type IssueSearchResult = Result.Result<ParsedIssueSearch, SearchParseFailure>
 
-const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
-  (values as readonly string[]).includes(value)
+const enumValues =
+  <A extends string, E>(decode: (value: string) => Result.Result<A, E>) =>
+  (values: readonly string[]) =>
+    Array.dedupe(Array.filterMap(values, (value) => decode(value.toLowerCase())))
 
-const statusOf = (value: string): IssueStatus | null => {
-  const lowered = value.toLowerCase()
-  if (lowered === "archived") return "ignored"
-  return isOneOf(ISSUE_STATUS_VALUES, lowered) ? lowered : null
-}
-
-const statusesOf = (values: readonly string[]): readonly IssueStatus[] =>
-  Array.dedupe(
-    values.flatMap((value) => {
-      const status = statusOf(value)
-      return status === null ? [] : [status]
-    }),
-  )
-
-const enumOf = <T extends string>(values: readonly T[], value: string): T | null => {
-  const lowered = value.toLowerCase()
-  return isOneOf(values, lowered) ? lowered : null
-}
-
-const levelOf = (value: string): Level | null => enumOf(LEVEL_VALUES, value)
-const priorityOf = (value: string): IssuePriority | null => enumOf(ISSUE_PRIORITY_VALUES, value)
-const issueCategoryOf = (value: string): IssueCategory | null =>
-  enumOf(ISSUE_CATEGORY_VALUES, value)
-const issueTypeOf = (value: string): IssueType | null => enumOf(ISSUE_TYPE_VALUES, value)
+const decodeStatus = Schema.decodeUnknownResult(IssueStatusSchema)
+const statusesOf = enumValues((value) => decodeStatus(value === "archived" ? "ignored" : value))
+const levelsOf = enumValues(Schema.decodeUnknownResult(LevelSchema))
+const prioritiesOf = enumValues(Schema.decodeUnknownResult(IssuePrioritySchema))
+const issueCategoriesOf = enumValues(Schema.decodeUnknownResult(IssueCategorySchema))
+const issueTypesOf = enumValues(Schema.decodeUnknownResult(IssueTypeSchema))
 
 const applyIs = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
@@ -162,14 +145,11 @@ const assigneeCondition = (values: readonly string[], negated: boolean): IssueSe
   return { kind: "assignee", values: normalized, negated }
 }
 
-const dateFieldOf = (keyKind: IssueSearchKeyKind): "first_seen" | "last_seen" =>
-  keyKind === "first_seen" ? "first_seen" : "last_seen"
-
 const dateCondition = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
 ): IssueSearchCondition | null => {
-  if (token.keyKind !== "first_seen" && token.keyKind !== "last_seen") return null
-  const field = dateFieldOf(token.keyKind)
+  const field = token.keyKind
+  if (field !== "first_seen" && field !== "last_seen") return null
   if (token.filterType === FilterType.RELATIVE_DATE) {
     const relative = token.relativeDate
     if (relative === undefined) return null
@@ -220,29 +200,13 @@ const applyFilterCondition = (
     case "status":
       return { kind: "status", values: statusesOf(token.values), negated }
     case "level":
-      return {
-        kind: "level",
-        values: Array.dedupe(token.values.flatMap((value) => levelOf(value) ?? [])),
-        negated,
-      }
+      return { kind: "level", values: levelsOf(token.values), negated }
     case "priority":
-      return {
-        kind: "priority",
-        values: Array.dedupe(token.values.flatMap((value) => priorityOf(value) ?? [])),
-        negated,
-      }
+      return { kind: "priority", values: prioritiesOf(token.values), negated }
     case "issue_category":
-      return {
-        kind: "issue_category",
-        values: Array.dedupe(token.values.flatMap((value) => issueCategoryOf(value) ?? [])),
-        negated,
-      }
+      return { kind: "issue_category", values: issueCategoriesOf(token.values), negated }
     case "issue_type":
-      return {
-        kind: "issue_type",
-        values: Array.dedupe(token.values.flatMap((value) => issueTypeOf(value) ?? [])),
-        negated,
-      }
+      return { kind: "issue_type", values: issueTypesOf(token.values), negated }
     case "environment":
       return { kind: "environment", values: Array.dedupe(token.values), negated }
     case "assigned":

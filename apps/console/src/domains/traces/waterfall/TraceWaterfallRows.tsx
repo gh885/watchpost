@@ -181,11 +181,17 @@ export type RowRightProps = {
   readonly vitals: readonly PlacedVital[]
 }
 
+function durationLabel(row: ContentPreviewRow) {
+  if (row.kind !== "span" && row.kind !== "missing") return undefined
+  const durationMs =
+    row.kind === "span"
+      ? (row.span.end_timestamp - row.span.start_timestamp) * 1000
+      : row.durationMs
+  return { ...durationPlacement(row.left, row.width), text: formatTraceDuration(durationMs) }
+}
+
 export function RowRight({ row, ticks, vitals }: RowRightProps) {
-  const placement =
-    row.kind === "span" || row.kind === "missing"
-      ? durationPlacement(row.left, row.width)
-      : undefined
+  const placement = durationLabel(row)
   return (
     <div className="console-issue-detail-trace-right">
       <GridLines ticks={ticks} />
@@ -225,13 +231,7 @@ export function RowRight({ row, ticks, vitals }: RowRightProps) {
           data-side={placement.side}
           style={{ left: `${placement.leftPercent}%` }}
         >
-          {formatTraceDuration(
-            row.kind === "span"
-              ? (row.span.end_timestamp - row.span.start_timestamp) * 1000
-              : row.kind === "missing"
-                ? row.durationMs
-                : 0,
-          )}
+          {placement.text}
         </span>
       )}
       {row.kind === "error" && (
@@ -245,6 +245,11 @@ export function RowRight({ row, ticks, vitals }: RowRightProps) {
       )}
     </div>
   )
+}
+
+function tickAlignment(index: number, count: number) {
+  if (index === 0) return "start"
+  return index === count - 1 ? "end" : "middle"
 }
 
 export function TickLabels({
@@ -269,7 +274,7 @@ export function TickLabels({
           <span
             key={`${tick.percent}-${tick.label}`}
             className="console-issue-detail-trace-tick"
-            data-align={index === 0 ? "start" : index === ticks.length - 1 ? "end" : "middle"}
+            data-align={tickAlignment(index, ticks.length)}
             style={{ left: `${tick.percent}%` }}
           >
             {tick.label}

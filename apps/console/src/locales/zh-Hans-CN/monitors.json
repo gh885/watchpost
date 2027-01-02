@@ -50,7 +50,7 @@
   "dialog.slug": "Slug",
   "dialog.slugHint": "SDK 与 curl 签到使用的唯一标识（仅小写字母、数字、连字符或下划线）。",
   "dialog.timezone": "时区（IANA）",
-  "dialog.webhook": "Webhook URL（可选）",
+  "dialog.webhook": "Webhook URL（可选，每行一个）",
   "empty.checkins": "暂无签到记录",
   "empty.deliveries": "暂无通知投递记录",
   "empty.description": "创建 Cron 监控，或通过 Sentry SDK 发送带 monitor_config 的 check_in 自动注册。",

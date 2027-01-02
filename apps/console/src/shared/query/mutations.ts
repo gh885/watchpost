@@ -24,27 +24,20 @@ export function mutationToast<TData = unknown>(options: {
   readonly error?: string
   readonly onSuccess?: (data: TData) => void
 }) {
-  return {
-    onSuccess: (data: TData) => {
-      options.onSuccess?.(data)
-      if (options.success !== undefined) {
-        const title =
-          typeof options.success === "function" ? options.success(data) : options.success
-        toast.add({ title, type: "success" })
-      }
-    },
-    ...(options.error === undefined
-      ? {}
-      : {
-          onError: (error: unknown) => {
-            const detail = Option.getOrUndefined(decodeProblemDetail(error))?.detail
-            const description = detail !== undefined && detail !== "" ? detail : undefined
-            toast.add({
-              title: options.error,
-              description,
-              type: "error",
-            })
-          },
-        }),
+  const onSuccess = (data: TData) => {
+    options.onSuccess?.(data)
+    if (options.success === undefined) return
+    const title = typeof options.success === "function" ? options.success(data) : options.success
+    toast.add({ title, type: "success" })
   }
+  if (options.error === undefined) return { onSuccess }
+  const onError = (error: unknown) => {
+    const detail = Option.getOrUndefined(decodeProblemDetail(error))?.detail
+    toast.add({
+      title: options.error,
+      description: detail === "" ? undefined : detail,
+      type: "error",
+    })
+  }
+  return { onSuccess, onError }
 }

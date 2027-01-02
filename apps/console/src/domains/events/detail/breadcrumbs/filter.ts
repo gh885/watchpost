@@ -1,5 +1,5 @@
 import { epochSecondsToDate } from "@watchpost/contract"
-import { Option } from "effect"
+import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
 
 import { filterTypeKey, typeFilterLabel, type BreadcrumbSort, type FilterOption } from "./format.ts"
@@ -9,12 +9,11 @@ export function breadcrumbFilterOptions(
   crumbs: readonly BreadcrumbView[],
   t: TFunction<"issues">,
 ): readonly FilterOption[] {
-  const types = [...new Set(crumbs.map((crumb) => filterTypeKey(crumb.type)))].toSorted(
+  const types = Array.dedupe(crumbs.map((crumb) => filterTypeKey(crumb.type))).toSorted(
     (left, right) => typeFilterLabel(left, t).localeCompare(typeFilterLabel(right, t)),
   )
-  const levels = [
-    ...new Set(crumbs.flatMap((crumb) => (Option.isSome(crumb.level) ? [crumb.level.value] : []))),
-  ].toSorted((left, right) => left.localeCompare(right))
+  const presentLevels = Array.getSomes(crumbs.map((crumb) => crumb.level))
+  const levels = Array.dedupe(presentLevels).toSorted((left, right) => left.localeCompare(right))
   return [
     ...types.map((type): FilterOption => ({
       kind: "type",

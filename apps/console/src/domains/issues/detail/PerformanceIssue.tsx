@@ -9,7 +9,7 @@ import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.
 import { decodeSpanIdOption } from "#/shared/api/ids.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
@@ -210,10 +210,29 @@ export function PerformanceIssueBody({
   const occurrences = useInfiniteQuery(issueQueries.occurrences(projectId, issue.id, filters))
   const items = occurrences.data?.pages.flatMap((page) => page.occurrences) ?? []
   const latest = items[0]
-  const latestSpanId = Option.flatMap(
-    Option.fromUndefinedOr(latest?.evidence_data.offender_span_ids[0]),
-    decodeSpanIdOption,
-  )
+  const latestSpanId = decodeSpanIdOption(latest?.evidence_data.offender_span_ids[0])
+  let occurrenceList
+  if (occurrences.data === undefined) {
+    occurrenceList = <QueryFallback query={occurrences} />
+  } else if (items.length === 0) {
+    occurrenceList = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("detail.performance.noOccurrences")}</EmptyTitle>
+          <EmptyDescription>{t("detail.performance.noOccurrencesDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else {
+    occurrenceList = (
+      <>
+        <OccurrencesTable projectId={projectId} occurrences={items} />
+        <div className="p-3">
+          <LoadMoreButton query={occurrences} label={t("detail.performance.loadMore")} />
+        </div>
+      </>
+    )
+  }
   return (
     <div className="mt-3 flex flex-col gap-3">
       <EvidenceSection issue={issue} projectId={projectId} filters={filters} />
@@ -236,31 +255,7 @@ export function PerformanceIssueBody({
             {t("detail.performance.occurrenceCount", { count: issue.count })}
           </span>
         </header>
-        {occurrences.isPending ? (
-          <QueryPendingSkeleton />
-        ) : occurrences.isLoadingError ? (
-          <QueryError
-            onRetry={() => {
-              void occurrences.refetch()
-            }}
-          />
-        ) : items.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("detail.performance.noOccurrences")}</EmptyTitle>
-              <EmptyDescription>
-                {t("detail.performance.noOccurrencesDescription")}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <>
-            <OccurrencesTable projectId={projectId} occurrences={items} />
-            <div className="p-3">
-              <LoadMoreButton query={occurrences} label={t("detail.performance.loadMore")} />
-            </div>
-          </>
-        )}
+        {occurrenceList}
       </section>
     </div>
   )

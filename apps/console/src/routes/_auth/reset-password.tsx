@@ -100,7 +100,7 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
   return (
     <>
       <h1 className="m-0 text-center text-3xl leading-tight font-medium">{t("auth.resetTitle")}</h1>
-      {view.kind === "countdown" || view.kind === "redirecting" ? (
+      {(view.kind === "countdown" || view.kind === "redirecting") && (
         <div className="flex flex-col gap-4">
           <p className="text-center">{t("auth.resetDone")}</p>
           <p className="text-center text-sm text-muted-foreground">
@@ -109,14 +109,16 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
             })}
           </p>
         </div>
-      ) : view.kind === "invalidToken" ? (
+      )}
+      {view.kind === "invalidToken" && (
         <div className="flex flex-col gap-4">
           <Alert variant="warning">
             <AlertDescription>{t("auth.resetInvalid")}</AlertDescription>
           </Alert>
           <div>{backToSignIn}</div>
         </div>
-      ) : (
+      )}
+      {view.kind === "editing" && (
         <AppForm form={form} className="auth-form gap-6">
           {view.failed ? (
             <Alert variant="destructive">

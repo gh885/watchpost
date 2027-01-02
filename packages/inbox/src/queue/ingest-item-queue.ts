@@ -58,7 +58,8 @@ export class IngestItemQueue extends Context.Service<
     IngestItemQueue.of({
       insert: Effect.fn("IngestItemQueue.insert")(function* ({ payload, blob }) {
         const encoded = yield* encodeItemPayload(payload).pipe(atDecode)
-        yield* (yield* Db)
+        const db = yield* Db
+        yield* db
           .insert(itemInbox)
           .values({
             projectId: payload.projectId,
@@ -70,8 +71,9 @@ export class IngestItemQueue extends Context.Service<
           .pipe(atDatabase)
       }),
       claim: Effect.fn("IngestItemQueue.claim")(function* (leaseSeconds: number, limit?: number) {
+        const db = yield* Db
         return yield* claimDecodedBatch(
-          yield* Db,
+          db,
           itemInbox,
           leaseSeconds,
           limit ?? 1,
@@ -89,21 +91,25 @@ export class IngestItemQueue extends Context.Service<
         )
       }),
       complete: Effect.fn("IngestItemQueue.complete")(function* (delivery) {
-        return yield* deleteLease(yield* TxDb, itemInbox, delivery)
+        const db = yield* TxDb
+        return yield* deleteLease(db, itemInbox, delivery)
       }),
       fail: Effect.fn("IngestItemQueue.fail")(function* (delivery, options) {
         const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
-        return yield* failLease(yield* Db, itemInbox, delivery, {
+        const db = yield* Db
+        return yield* failLease(db, itemInbox, delivery, {
           retryAfter: options.retryAfter,
           lastError,
         })
       }),
       exhaust: Effect.fn("IngestItemQueue.exhaust")(function* (delivery) {
-        return yield* exhaustLease(yield* Db, itemInbox, delivery)
+        const db = yield* Db
+        return yield* exhaustLease(db, itemInbox, delivery)
       }),
       prune: Effect.fn("IngestItemQueue.prune")(function* (before, batchSize = 1000) {
+        const db = yield* Db
         return yield* deleteInBatches(
-          yield* Db,
+          db,
           itemInbox,
           sql`${eq(itemInbox.state, "failed")} and ${lt(itemInbox.availableAt, before)}`,
           batchSize,

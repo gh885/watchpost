@@ -1,13 +1,13 @@
-import { Option, Predicate } from "effect"
+import { Array, Option, Predicate, Result, Schema, Struct } from "effect"
 
 import { MAX_FUTURE_SECONDS } from "../fields.ts"
 import {
   RAW_EVENT_VERSION,
-  SPAN_ID_PATTERN,
-  TRACE_ID_PATTERN,
-  type Contexts,
+  SpanIdSchema,
+  TimestampSchema,
+  TraceIdSchema,
+  type TraceContext,
   type Event,
-  type Exception,
   type ExceptionValue,
   type ProjectEvent,
   type RawEvent,
@@ -18,7 +18,7 @@ import { applyClockDrift } from "./clock-drift.ts"
 import { normalizeFrames } from "./frames.ts"
 import { normalizeMessage } from "./message.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
-import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
+import { cleanNonEmpty } from "./text.ts"
 import { trimRaw } from "./trim.ts"
 
 export type IngressContext = {
@@ -53,51 +53,40 @@ const CANONICAL_KEYS = [
 const clampTimestamp = (value: number, now: number): number =>
   value > now + MAX_FUTURE_SECONDS ? now : value
 
-const normalizeHexId = (value: Option.Option<string>, pattern: RegExp): Option.Option<string> =>
-  Option.filter(
-    Option.map(value, (id) => id.toLowerCase()),
-    (id) => pattern.test(id),
-  )
+const isTraceId = Schema.is(TraceIdSchema)
+const isSpanId = Schema.is(SpanIdSchema)
+const isTimestamp = Schema.is(TimestampSchema)
 
-const normalizeTraceId = (value: Option.Option<string>): Option.Option<string> =>
-  normalizeHexId(value, TRACE_ID_PATTERN)
+const normalizeTrace = (source: TraceContext): TraceContext => {
+  const trace: Struct.Mutable<TraceContext> = Struct.pick(source, ["span_id"])
+  const traceId = source.trace_id?.toLowerCase()
+  const parentId = source.parent_span_id?.toLowerCase()
+  if (isTraceId(traceId)) trace.trace_id = traceId
+  if (isSpanId(parentId)) trace.parent_span_id = parentId
+  for (const key of ["op", "status"] as const) {
+    const text = cleanNonEmpty(source[key])
+    if (Option.isSome(text)) trace[key] = text.value
+  }
+  return trace
+}
 
-const normalizeSpanId = (value: Option.Option<string>): Option.Option<string> =>
-  normalizeHexId(value, SPAN_ID_PATTERN)
-
-const normalizeContexts = (contexts: Option.Option<Contexts>): Option.Option<Contexts> =>
-  Option.flatMap(contexts, (value) =>
-    Option.map(Option.fromUndefinedOr(value.trace), (trace) => ({
-      trace: {
-        ...present("trace_id", normalizeTraceId(Option.fromUndefinedOr(trace.trace_id))),
-        ...present("span_id", Option.fromUndefinedOr(trace.span_id)),
-        ...present("parent_span_id", normalizeSpanId(Option.fromUndefinedOr(trace.parent_span_id))),
-        ...present("op", cleanNonEmpty(Option.fromUndefinedOr(trace.op), MAX_FIELD_LENGTH)),
-        ...present("status", cleanNonEmpty(Option.fromUndefinedOr(trace.status), MAX_FIELD_LENGTH)),
-      },
-    })),
-  )
-
-const normalizeSpan = (span: Span, options: NormalizeOptions): Option.Option<Span> =>
-  Option.gen(function* () {
-    const spanId = yield* normalizeSpanId(Option.some(span.span_id))
-    const start = clampTimestamp(span.start_timestamp, options.now)
-    const end = Math.max(start, clampTimestamp(span.timestamp, options.now))
-    return {
-      span_id: spanId,
-      ...present("trace_id", normalizeTraceId(Option.fromUndefinedOr(span.trace_id))),
-      ...present("parent_span_id", normalizeSpanId(Option.fromUndefinedOr(span.parent_span_id))),
-      ...present("op", cleanNonEmpty(Option.fromUndefinedOr(span.op), MAX_FIELD_LENGTH)),
-      ...present(
-        "description",
-        cleanNonEmpty(Option.fromUndefinedOr(span.description), MAX_FIELD_LENGTH),
-      ),
-      start_timestamp: start,
-      timestamp: end,
-      ...present("status", cleanNonEmpty(Option.fromUndefinedOr(span.status), MAX_FIELD_LENGTH)),
-      ...present("tags", Option.fromUndefinedOr(span.tags)),
-    }
-  })
+const normalizeSpan = (span: Span, now: number): Result.Result<Span, void> => {
+  const spanId = span.span_id.toLowerCase()
+  if (!isSpanId(spanId)) return Result.failVoid
+  const start = clampTimestamp(span.start_timestamp, now)
+  const end = clampTimestamp(span.timestamp, now)
+  if (!isTimestamp(start) || !isTimestamp(end)) return Result.failVoid
+  const normalized: Struct.Mutable<Span> = {
+    ...normalizeTrace(span),
+    span_id: spanId,
+    start_timestamp: start,
+    timestamp: Math.max(start, end),
+  }
+  const description = cleanNonEmpty(span.description)
+  if (Option.isSome(description)) normalized.description = description.value
+  if (span.tags !== undefined) normalized.tags = span.tags
+  return Result.succeed(normalized)
+}
 
 const normalizeExceptionValue = (
   entry: ExceptionValue,
@@ -107,51 +96,30 @@ const normalizeExceptionValue = (
   const rawFrames = entry.raw_stacktrace
     ? normalizeFrames(entry.raw_stacktrace.frames, projectRoot)
     : []
-  const normalized = {
-    ...present("type", Option.fromUndefinedOr(entry.type)),
-    ...present("mechanism", Option.fromUndefinedOr(entry.mechanism)),
-    ...present(
-      "value",
-      cleanNonEmpty(Option.fromUndefinedOr(entry.value), MAX_EXCEPTION_VALUE_LENGTH),
-    ),
-    ...(frames.length === 0 ? {} : { stacktrace: { frames } }),
-    ...(rawFrames.length === 0 ? {} : { raw_stacktrace: { frames: rawFrames } }),
-  }
+  const normalized: Struct.Mutable<ExceptionValue> = Struct.pick(entry, ["type", "mechanism"])
+  const value = cleanNonEmpty(entry.value, MAX_EXCEPTION_VALUE_LENGTH)
+  if (Option.isSome(value)) normalized.value = value.value
+  if (frames.length > 0) normalized.stacktrace = { frames }
+  if (rawFrames.length > 0) normalized.raw_stacktrace = { frames: rawFrames }
   return normalized
 }
 
-const normalizeException = (
-  exception: Option.Option<Exception>,
-  projectRoot: Option.Option<string>,
-): Option.Option<Exception> =>
-  Option.flatMap(exception, ({ values }) => {
-    const normalized = values
-      .slice(-MAX_EXCEPTION_VALUES)
-      .map((entry) => normalizeExceptionValue(entry, projectRoot))
-    return normalized.length === 0 ? Option.none() : Option.some({ values: normalized })
-  })
-
-const mergeContexts = (raw: RawEvent, contexts: Option.Option<Contexts>): RawEvent["contexts"] => {
-  const existing = Predicate.isObject(raw.contexts) ? { ...raw.contexts } : {}
-  const trace = Option.getOrUndefined(Option.map(contexts, (value) => value.trace))
+const mergeContexts = (raw: RawEvent, event: Event): RawEvent["contexts"] => {
+  const existing = Predicate.isObject(raw.contexts) ? raw.contexts : {}
+  const trace = event.contexts?.trace
   if (trace !== undefined) return { ...existing, trace }
   const { trace: _dropped, ...rest } = existing
   return Object.keys(rest).length === 0 ? undefined : rest
 }
 
-const patchRaw = (raw: RawEvent, event: Event, contexts: Option.Option<Contexts>): RawEvent => {
-  const patched: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(raw)) {
-    if (!(CANONICAL_KEYS as readonly string[]).includes(key)) patched[key] = value
+const patchRaw = (raw: RawEvent, event: Event): RawEvent => {
+  const patched: Record<string, unknown> = {
+    ...Struct.omit(raw, [...CANONICAL_KEYS, "contexts"]),
+    ...Struct.pick(event, CANONICAL_KEYS),
+    version: RAW_EVENT_VERSION,
   }
-  for (const key of CANONICAL_KEYS) {
-    const value = event[key]
-    if (value !== undefined) patched[key] = value
-  }
-  const merged = mergeContexts(raw, contexts)
-  if (merged === undefined) delete patched.contexts
-  else patched.contexts = merged
-  patched.version = RAW_EVENT_VERSION
+  const contexts = mergeContexts(raw, event)
+  if (contexts !== undefined) patched.contexts = contexts
   return patched
 }
 
@@ -164,53 +132,39 @@ export const normalize = (input: ProjectEvent, options: NormalizeOptions): Proje
     },
   })
   const source = preprocessed.event
-  const contexts = normalizeContexts(Option.fromUndefinedOr(source.contexts))
-  const startTimestamp = Option.map(Option.fromUndefinedOr(source.start_timestamp), (value) =>
-    clampTimestamp(value, options.now),
-  )
-  const clampedEnd = clampTimestamp(source.timestamp, options.now)
-  const timestamp = Option.match(startTimestamp, {
-    onNone: () => clampedEnd,
-    onSome: (start) => Math.max(start, clampedEnd),
-  })
-  const spans = Option.map(Option.fromUndefinedOr(source.spans), (entries) =>
-    entries.slice(0, MAX_SPANS).flatMap((entry) => Option.toArray(normalizeSpan(entry, options))),
-  )
-  const event: Event = {
-    type: source.type,
-    event_id: source.event_id,
-    timestamp,
-    ...present(
-      "transaction",
-      cleanNonEmpty(Option.fromUndefinedOr(source.transaction), MAX_FIELD_LENGTH),
-    ),
-    ...present("start_timestamp", startTimestamp),
-    ...present("spans", spans),
-    ...present("measurements", Option.fromUndefinedOr(source.measurements)),
-    ...present(
-      "environment",
-      cleanNonEmpty(Option.fromUndefinedOr(source.environment), MAX_FIELD_LENGTH),
-    ),
-    ...present("release", cleanNonEmpty(Option.fromUndefinedOr(source.release), MAX_FIELD_LENGTH)),
-    ...present(
-      "platform",
-      Option.map(cleanNonEmpty(Option.fromUndefinedOr(source.platform), MAX_FIELD_LENGTH), (text) =>
-        text.toLowerCase(),
-      ),
-    ),
-    ...present("message", normalizeMessage(Option.fromUndefinedOr(source.message))),
-    ...present(
-      "exception",
-      normalizeException(Option.fromUndefinedOr(source.exception), options.projectRoot),
-    ),
-    ...present("contexts", contexts),
-    ...present("user", Option.fromUndefinedOr(source.user)),
-    ...present("fingerprint", Option.fromUndefinedOr(source.fingerprint)),
-    ...present("level", Option.fromUndefinedOr(source.level)),
+  const event: Struct.Mutable<Event> = {
+    ...Struct.pick(source, ["type", "event_id", "measurements", "user", "fingerprint", "level"]),
+    timestamp: clampTimestamp(source.timestamp, options.now),
   }
-  return {
-    project_id: input.project_id,
-    event,
-    raw: scrubEvent(trimRaw(patchRaw(preprocessed.raw, event, contexts))),
+  if (source.start_timestamp !== undefined) {
+    event.start_timestamp = clampTimestamp(source.start_timestamp, options.now)
+    event.timestamp = Math.max(event.start_timestamp, event.timestamp)
   }
+  if (source.spans !== undefined) {
+    event.spans = Array.filterMap(source.spans.slice(0, MAX_SPANS), (span) =>
+      normalizeSpan(span, options.now),
+    )
+  }
+  if (source.contexts?.trace !== undefined) {
+    event.contexts = { trace: normalizeTrace(source.contexts.trace) }
+  }
+  for (const key of ["transaction", "environment", "release"] as const) {
+    const text = cleanNonEmpty(source[key])
+    if (Option.isSome(text)) event[key] = text.value
+  }
+  const platform = cleanNonEmpty(source.platform)
+  if (Option.isSome(platform)) event.platform = platform.value.toLowerCase()
+  if (source.message !== undefined) {
+    const message = normalizeMessage(source.message)
+    if (Option.isSome(message)) event.message = message.value
+  }
+  const exceptions = source.exception?.values
+  if (exceptions !== undefined && exceptions.length > 0) {
+    const values = exceptions
+      .slice(-MAX_EXCEPTION_VALUES)
+      .map((entry) => normalizeExceptionValue(entry, options.projectRoot))
+    event.exception = { values }
+  }
+  const raw = patchRaw(preprocessed.raw, event)
+  return { project_id: input.project_id, event, raw: scrubEvent(trimRaw(raw)) }
 }

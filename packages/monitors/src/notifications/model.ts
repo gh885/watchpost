@@ -1,7 +1,7 @@
 import { buildConsoleUrl, deliveryRecordBaseFields, sanitizeEmailSubject } from "@watchpost/alerts"
 import { TimestampSchema } from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/wire"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 import {
   CheckInStatusSchema,
@@ -41,8 +41,8 @@ const CronMonitorNotificationPayloadSchema = Schema.Struct({
   incident_id: CronIncidentIdSchema,
   checkin_id: CronCheckInIdSchema,
   checkin_status: CheckInStatusSchema,
-  expected_time: Schema.optionalKey(TimestampSchema),
-  duration_ms: Schema.optionalKey(Schema.Int),
+  expected_time: Schema.OptionFromOptionalKey(TimestampSchema),
+  duration_ms: Schema.OptionFromOptionalKey(Schema.Int),
   fired_at: TimestampSchema,
 })
 
@@ -61,10 +61,10 @@ const UptimeMonitorNotificationPayloadSchema = Schema.Struct({
   incident_id: UptimeIncidentIdSchema,
   check_id: UptimeCheckIdSchema,
   check_status: UptimeCheckStatusSchema,
-  reason: Schema.optionalKey(UptimeFailureReasonSchema),
-  http_status_code: Schema.optionalKey(Schema.Int),
+  reason: Schema.OptionFromOptionalKey(UptimeFailureReasonSchema),
+  http_status_code: Schema.OptionFromOptionalKey(Schema.Int),
   duration_ms: Schema.Int,
-  error_message: Schema.optionalKey(Schema.String),
+  error_message: Schema.OptionFromOptionalKey(Schema.String),
   fired_at: TimestampSchema,
 })
 
@@ -172,13 +172,13 @@ const formatCronEmail = (
     `项目: ${payload.project_id}`,
     `环境: ${payload.environment}`,
     `状态: ${describeCheckInStatus(payload.checkin_status)}`,
-    ...(payload.duration_ms === undefined ? [] : [`耗时: ${payload.duration_ms} ms`]),
-    ...(payload.expected_time === undefined
-      ? []
-      : [`预期执行时间: ${new Date(payload.expected_time * 1000).toISOString()}`]),
-    `时间: ${firedAtIso}`,
-    ...(monitorLink === undefined ? [] : ["", `查看详情: ${monitorLink}`]),
   ]
+  if (Option.isSome(payload.duration_ms)) lines.push(`耗时: ${payload.duration_ms.value} ms`)
+  if (Option.isSome(payload.expected_time)) {
+    lines.push(`预期执行时间: ${new Date(payload.expected_time.value * 1000).toISOString()}`)
+  }
+  lines.push(`时间: ${firedAtIso}`)
+  if (monitorLink !== undefined) lines.push("", `查看详情: ${monitorLink}`)
 
   return { subject, text: lines.join("\n") }
 }
@@ -207,15 +207,17 @@ const formatUptimeEmail = (
     `项目: ${payload.project_id}`,
     `环境: ${payload.environment}`,
     `结果: ${payload.check_status === "success" ? "正常" : "异常"}`,
-    ...(payload.reason === undefined
-      ? []
-      : [`原因: ${describeUptimeFailureReason(payload.reason)}`]),
-    ...(payload.http_status_code === undefined ? [] : [`状态码: HTTP ${payload.http_status_code}`]),
-    `耗时: ${payload.duration_ms} ms`,
-    ...(payload.error_message === undefined ? [] : [`详情: ${payload.error_message}`]),
-    `时间: ${firedAtIso}`,
-    ...(monitorLink === undefined ? [] : ["", `查看详情: ${monitorLink}`]),
   ]
+  if (Option.isSome(payload.reason)) {
+    lines.push(`原因: ${describeUptimeFailureReason(payload.reason.value)}`)
+  }
+  if (Option.isSome(payload.http_status_code)) {
+    lines.push(`状态码: HTTP ${payload.http_status_code.value}`)
+  }
+  lines.push(`耗时: ${payload.duration_ms} ms`)
+  if (Option.isSome(payload.error_message)) lines.push(`详情: ${payload.error_message.value}`)
+  lines.push(`时间: ${firedAtIso}`)
+  if (monitorLink !== undefined) lines.push("", `查看详情: ${monitorLink}`)
 
   return { subject, text: lines.join("\n") }
 }

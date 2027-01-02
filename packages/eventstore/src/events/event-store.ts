@@ -229,18 +229,13 @@ export class EventStore extends Context.Service<
           .returning({ id: events.id })
           .pipe(atDatabase)
         if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
-        yield* putNode(db, {
-          projectId: event.project_id,
-          eventId: event.event.event_id,
-          raw: event.raw,
-          receivedAt: toDate(metadata.receivedAt),
-          ...(metadata.compressedRaw !== undefined ? { compressed: metadata.compressedRaw } : {}),
-        })
+        yield* putNode(db, event, toDate(metadata.receivedAt), metadata.compressedRaw)
         return undefined
       }),
       list: Effect.fn("EventStore.list")(function* (projectId, options) {
         const searchFilter = yield* eventSearchFilter(options)
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select({
             id: events.id,
             event_id: events.eventId,
@@ -354,7 +349,8 @@ export class EventStore extends Context.Service<
       listByTrace: Effect.fn("EventStore.listByTrace")(
         function* (projectIds, traceId): Effect.fn.Return<readonly TraceError[], StoreError, Db> {
           if (projectIds.length === 0) return []
-          const rows = yield* (yield* Db)
+          const db = yield* Db
+          const rows = yield* db
             .select({
               project_id: events.projectId,
               event_id: events.eventId,
@@ -375,7 +371,8 @@ export class EventStore extends Context.Service<
       ),
       countByTraces: Effect.fn("EventStore.countByTraces")(function* (projectIds, traceIds) {
         if (projectIds.length === 0 || traceIds.length === 0) return {}
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select({
             traceId: events.traceId,
             count: sql<number>`count(*)::int`.mapWith(Number),
@@ -392,13 +389,8 @@ export class EventStore extends Context.Service<
       }),
       compressBody: compressNode,
       writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt, compressedRaw) {
-        yield* putNode(yield* Db, {
-          projectId: event.project_id,
-          eventId: event.event.event_id,
-          raw: event.raw,
-          receivedAt: toDate(receivedAt),
-          ...(compressedRaw !== undefined ? { compressed: compressedRaw } : {}),
-        })
+        const db = yield* Db
+        yield* putNode(db, event, toDate(receivedAt), compressedRaw)
       }),
       prune: Effect.fn("EventStore.prune")(function* (before, batchSize) {
         const db = yield* Db

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { feedbackQueries } from "#/domains/events/queries.ts"
 import { compact } from "#/shared/object.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
@@ -14,13 +14,15 @@ type StatusFilter = "all" | FeedbackStatus
 
 export function ProjectFeedbackView({
   projectId,
-  environment,
+  environments,
+  range,
   start,
   end,
   canWrite,
 }: {
   readonly projectId: ProjectId
-  readonly environment?: string | undefined
+  readonly environments: readonly string[] | undefined
+  readonly range: string
   readonly start?: number | undefined
   readonly end?: number | undefined
   readonly canWrite: boolean
@@ -35,7 +37,8 @@ export function ProjectFeedbackView({
       projectId,
       compact({
         status: status === "all" ? undefined : status,
-        environment,
+        environment: environments,
+        range,
         start,
         end,
         query: trimmedSearch === "" ? undefined : trimmedSearch,
@@ -67,14 +70,8 @@ export function ProjectFeedbackView({
           className="max-w-sm"
         />
       </div>
-      {query.isPending ? (
-        <QueryPendingSkeleton />
-      ) : query.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
+      {query.data === undefined ? (
+        <QueryFallback query={query} />
       ) : (
         <>
           <FeedbackList projectId={projectId} items={query.data} canWrite={canWrite} />

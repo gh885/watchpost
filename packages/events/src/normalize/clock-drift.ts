@@ -1,4 +1,4 @@
-import { DateTime, Option, Predicate } from "effect"
+import { DateTime, Option, Predicate, type Struct } from "effect"
 
 import type { Event, RawEvent, Span } from "../model.ts"
 
@@ -57,14 +57,13 @@ const shiftRawSpan = (item: unknown, drift: number): unknown => {
   if (!Predicate.isObject(item)) return item
   const start = item.start_timestamp
   const end = item.timestamp
-  const nextStart = typeof start === "number" && Number.isFinite(start) ? start + drift : undefined
-  const nextEnd = typeof end === "number" && Number.isFinite(end) ? end + drift : undefined
-  if (nextStart === undefined && nextEnd === undefined) return item
-  return {
-    ...item,
-    ...(nextStart !== undefined ? { start_timestamp: nextStart } : {}),
-    ...(nextEnd !== undefined ? { timestamp: nextEnd } : {}),
-  }
+  const shiftStart = typeof start === "number" && Number.isFinite(start)
+  const shiftEnd = typeof end === "number" && Number.isFinite(end)
+  if (!shiftStart && !shiftEnd) return item
+  const shifted = { ...item }
+  if (shiftStart) shifted.start_timestamp = start + drift
+  if (shiftEnd) shifted.timestamp = end + drift
+  return shifted
 }
 
 const shiftRawSpans = (raw: RawEvent, drift: number): RawEvent =>
@@ -78,16 +77,11 @@ export const applyClockDrift = (
   drift: number,
 ): { readonly event: Event; readonly raw: RawEvent } => {
   if (drift === 0) return { event, raw }
-  const shiftedEvent: Event = {
-    ...event,
-    timestamp: event.timestamp + drift,
-    ...(event.start_timestamp !== undefined
-      ? { start_timestamp: event.start_timestamp + drift }
-      : {}),
-    ...(event.spans !== undefined
-      ? { spans: event.spans.map((span) => shiftSpan(span, drift)) }
-      : {}),
-  }
+  const shiftedEvent: Struct.Mutable<Event> = { ...event, timestamp: event.timestamp + drift }
+  if (event.start_timestamp !== undefined)
+    shiftedEvent.start_timestamp = event.start_timestamp + drift
+  if (event.spans !== undefined)
+    shiftedEvent.spans = event.spans.map((span) => shiftSpan(span, drift))
   return {
     event: shiftedEvent,
     raw: shiftRawSpans(shiftRawBreadcrumbs(raw, drift), drift),

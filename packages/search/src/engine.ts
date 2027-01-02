@@ -208,16 +208,17 @@ const hasInvalidQuote = (value: string) => /(^|[^\\])"/.test(value)
 
 export const unescapeQuotes = (value: string) => value.replaceAll('\\"', '"')
 
+const listValues = <T>(items: readonly { readonly value: T | null }[]) =>
+  items.map((item) => item.value).filter((item) => item !== null)
+
 export const filterValues = (value: FilterToken["value"]): readonly string[] => {
   if (isValueText(value)) return [unescapeQuotes(value.value)]
   if (isValueTextList(value)) {
-    return value.items.flatMap((item) =>
-      item.value === null ? [] : [unescapeQuotes(item.value.value)],
-    )
+    return listValues(value.items).map((item) => unescapeQuotes(item.value))
   }
   if (value.type === Token.VALUE_NUMBER) return [value.text]
   if (value.type === Token.VALUE_NUMBER_LIST) {
-    return value.items.flatMap((item) => (item.value === null ? [] : [item.value.text]))
+    return listValues(value.items).map((item) => item.text)
   }
   if (
     value.type === Token.VALUE_ISO_8601_DATE ||
@@ -409,11 +410,9 @@ const structuredFilterValue = (value: FilterToken["value"]) => {
     return parsed === null ? {} : { number: parsed }
   }
   if (value.type === Token.VALUE_NUMBER_LIST) {
-    const numbers = value.items.flatMap((item) => {
-      if (item.value === null) return []
-      const parsed = numericTokenValue(item.value)
-      return parsed === null ? [] : [parsed]
-    })
+    const numbers = listValues(value.items)
+      .map(numericTokenValue)
+      .filter((number) => number !== null)
     return { numbers }
   }
   if (value.type === Token.VALUE_RELATIVE_DATE) {
@@ -433,7 +432,7 @@ const toSyntaxToken = (
       return null
     case Token.FILTER: {
       const resolved = resolveKey(token.key)
-      return {
+      const filter: IssueSearchSyntaxToken = {
         kind: "filter",
         filter: token.filter,
         filterType: token.filter,
@@ -444,12 +443,12 @@ const toSyntaxToken = (
         values: filterValues(token.value),
         ...structuredFilterValue(token.value),
         negated: token.negated,
-        ...(resolved.explicit === true ? { explicit: true } : {}),
         raw: token.text,
         start: token.location.start.offset,
         end: token.location.end.offset,
         invalid: normalizeInvalid(token.invalid, expectedValues),
       }
+      return resolved.explicit === true ? { ...filter, explicit: true } : filter
     }
     case Token.FREE_TEXT: {
       const invalidToken = normalizeInvalid(token.invalid, expectedValues)
@@ -491,14 +490,15 @@ const toSyntaxToken = (
 
 const tokenDiagnostic = (token: IssueSearchSyntaxToken): IssueSearchDiagnostic | null => {
   if (token.invalid === null) return null
-  return {
+  const diagnostic = {
     type: token.invalid.type,
     reason: token.invalid.reason,
     start: token.start,
     end: token.end,
-    ...(token.kind === "filter" ? { key: token.key, value: token.value } : {}),
     expected: token.invalid.expected,
   }
+  if (token.kind !== "filter") return diagnostic
+  return { ...diagnostic, key: token.key, value: token.value }
 }
 
 const PARSE_COLUMN_WINDOW = 5

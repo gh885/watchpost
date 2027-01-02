@@ -36,10 +36,9 @@ export const msCursorBeforeInt = (
   id: number,
 ): SQL => msCursorBeforeWith(tsExpr, idExpr, timestampMs, sql`${id}`)
 
-export const msRowCursor = (row: { readonly cursorAt: number; readonly id: string }) => ({
-  timestamp: row.cursorAt,
-  id: row.id,
-})
+export type MsCursorRow = { readonly cursorAt: number; readonly id: string }
+
+export const msRowCursor = (row: MsCursorRow) => ({ timestamp: row.cursorAt, id: row.id }) as const
 
 export const slicePage = <Row, Cursor>(
   rows: readonly Row[],
@@ -68,17 +67,8 @@ export const decodeCursorPage = <Row, Cursor, Item, E, R = never>(
   }))
 }
 
-export const decodeMsCursorPage = <
-  Row extends Parameters<typeof msRowCursor>[0],
-  Item,
-  E,
-  R = never,
->(
+export const decodeMsCursorPage = <Row extends MsCursorRow, Item, E, R = never>(
   rows: readonly Row[],
   limit: number,
   decode: (items: readonly Row[]) => Effect.Effect<readonly Item[], E, R>,
-): Effect.Effect<
-  ReturnType<typeof slicePage<Item, Readonly<ReturnType<typeof msRowCursor>>>>,
-  E,
-  R
-> => decodeCursorPage(rows, limit, decode, msRowCursor)
+) => decodeCursorPage(rows, limit, decode, msRowCursor)

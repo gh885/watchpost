@@ -97,19 +97,11 @@ export const seedDemoIdentity = Effect.fn("demo.seedIdentity")(function* (auth: 
     const account = yield* signUp(user)
     userIds.set(user.email, account.userId)
     if (user.email === DEMO_OUTSIDER_EMAIL) continue
-    const teamId = user.team === undefined ? undefined : yield* requireTeamId(user.team)
+    const invitee = { email: user.email, role: user.role, organizationId }
+    const body =
+      user.team === undefined ? invitee : { ...invitee, teamId: yield* requireTeamId(user.team) }
     const invitation = yield* bound
-      .use((api) =>
-        api.createInvitation({
-          body: {
-            email: user.email,
-            role: user.role,
-            organizationId,
-            ...(teamId === undefined ? {} : { teamId }),
-          },
-          headers: owner.headers,
-        }),
-      )
+      .use((api) => api.createInvitation({ body, headers: owner.headers }))
       .pipe(atDatabase)
     yield* bound
       .use((api) =>

@@ -1,4 +1,4 @@
-import { definePlugin, defineRule, type Ranged } from "vite-plus/lint/plugins"
+import { definePlugin, defineRule, type ESTree, type Ranged } from "vite-plus/lint/plugins"
 
 const ALLOWED_DIRECTIVE_PREFIXES = [
   "/ <reference",
@@ -26,6 +26,59 @@ const noComments = defineRule({
         for (const comment of node.comments) {
           if (isAllowedDirective(normalizeComment(comment.value))) continue
           context.report({ node: comment, messageId: "noComments" })
+        }
+      },
+    }
+  },
+})
+
+const noConditionalSpread = defineRule({
+  meta: {
+    type: "suggestion",
+    messages: {
+      conditional: "不要在展开运算符中写条件分支，先确定数据或直接传递属性。",
+    },
+  },
+  create(context) {
+    const check = (node: ESTree.Expression) => {
+      if (
+        node.type === "ConditionalExpression" ||
+        (node.type === "LogicalExpression" && node.operator !== "??")
+      ) {
+        context.report({ node, messageId: "conditional" })
+      }
+    }
+    return {
+      SpreadElement(node) {
+        check(node.argument)
+      },
+      JSXSpreadAttribute(node) {
+        check(node.argument)
+      },
+    }
+  },
+})
+
+const noNestedYield = defineRule({
+  meta: {
+    type: "suggestion",
+    messages: { nested: "不要嵌套 yield*，先在当前作用域取出依赖或中间结果。" },
+  },
+  create(context) {
+    return {
+      YieldExpression(node) {
+        if (!node.delegate) return
+        for (let parent = node.parent; parent.type !== "Program"; parent = parent.parent) {
+          if (
+            parent.type === "FunctionExpression" ||
+            parent.type === "FunctionDeclaration" ||
+            parent.type === "ArrowFunctionExpression"
+          )
+            return
+          if (parent.type === "YieldExpression") {
+            context.report({ node, messageId: "nested" })
+            return
+          }
         }
       },
     }
@@ -299,6 +352,8 @@ export default definePlugin({
   meta: { name: "watchpost" },
   rules: {
     "no-comments": noComments,
+    "no-conditional-spread": noConditionalSpread,
+    "no-nested-yield": noNestedYield,
     "no-double-absence": noDoubleAbsence,
     "no-scraps-css-vars": noScrapsCssVars,
     "no-manual-memo": noManualMemo,

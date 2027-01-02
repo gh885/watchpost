@@ -1,22 +1,32 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import type { ProjectId } from "@watchpost/contract"
-import { Equal, Option, Schema } from "effect"
+import {
+  ProjectConfigSchema,
+  type ProjectId,
+  type UpdateProjectConfigArgs,
+} from "@watchpost/contract"
+import { Equal, Record, Schema, Struct, type Types } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { localizedStandardSchema, nullableIntStringSchema } from "#/shared/schema.ts"
+import { formDecoder, nullableIntStringSchema } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
 import { SettingsCard, SettingsRow } from "@/components/settings-card.tsx"
 import { UnsavedChangesBlocker } from "@/components/unsaved-changes-blocker.tsx"
 
 import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 
-const quotaText = (value: Option.Option<number>): string =>
-  Option.match(value, { onNone: () => "", onSome: (quota) => String(quota) })
-
-const quotaSchema = nullableIntStringSchema((quota) => quota >= 1, 0, "invalid")
-
-const decodeQuota = Schema.decodeOption(quotaSchema)
+const quotaSchema = Schema.Struct({
+  eventQuotaPerHour: nullableIntStringSchema(
+    ProjectConfigSchema.fields.eventQuotaPerHour.to.value,
+    "invalid",
+  ),
+  transactionQuotaPerHour: nullableIntStringSchema(
+    ProjectConfigSchema.fields.transactionQuotaPerHour.to.value,
+    "invalid",
+  ),
+})
+const quotaForm = formDecoder(quotaSchema)
+const formatQuotas = Schema.encodeSync(quotaSchema)
 
 export function QuotaConfigCard({
   projectId,
@@ -28,38 +38,23 @@ export function QuotaConfigCard({
   const { t } = useTranslation("settings")
   const config = useSuspenseQuery(projectConfigQueries.detail(projectId))
   const update = useUpdateProjectConfig(projectId)
-  const initialError = quotaText(config.data.eventQuotaPerHour)
-  const initialTransaction = quotaText(config.data.transactionQuotaPerHour)
-  const invalidMessage = t("quotas.config.invalid")
-  const quotaValidator = localizedStandardSchema(quotaSchema, () => invalidMessage)
+  const current = Struct.pick(config.data, Record.keys(quotaSchema.fields))
   const form = useAppForm({
-    defaultValues: { errorQuota: initialError, transactionQuota: initialTransaction },
+    defaultValues: formatQuotas(current),
+    validators: { onDynamic: quotaForm.validator(() => t("quotas.config.invalid")) },
     onSubmit: async ({ value }) => {
-      const errorQuota = decodeQuota(value.errorQuota)
-      const transactionQuota = decodeQuota(value.transactionQuota)
-      if (Option.isNone(errorQuota) || Option.isNone(transactionQuota)) return
-      const nextError = errorQuota.value
-      const nextTransaction = transactionQuota.value
-      const payload = {
-        ...(Equal.equals(nextError, config.data.eventQuotaPerHour)
-          ? {}
-          : { eventQuotaPerHour: nextError }),
-        ...(Equal.equals(nextTransaction, config.data.transactionQuotaPerHour)
-          ? {}
-          : { transactionQuotaPerHour: nextTransaction }),
+      const parsed = quotaForm.parse(value)
+      const payload: Types.Mutable<UpdateProjectConfigArgs["payload"]> = {}
+      for (const key of Record.keys(quotaSchema.fields)) {
+        if (!Equal.equals(parsed[key], config.data[key])) payload[key] = parsed[key]
       }
-      try {
+      if (Object.keys(payload).length > 0) {
         await update.mutateAsync(
           payload,
           mutationToast({ success: t("quotas.saved"), error: t("quotas.saveFailed") }),
         )
-      } catch {
-        return
       }
-      form.reset({
-        errorQuota: quotaText(nextError),
-        transactionQuota: quotaText(nextTransaction),
-      })
+      form.reset(formatQuotas(parsed))
     },
   })
   return (
@@ -69,7 +64,7 @@ export function QuotaConfigCard({
           label={t("quotas.config.error")}
           description={t("quotas.config.errorDescription")}
         >
-          <form.AppField name="errorQuota" validators={{ onDynamic: quotaValidator }}>
+          <form.AppField name="eventQuotaPerHour">
             {(field) => (
               <field.TextField
                 fieldClassName="min-w-0 flex-1"
@@ -86,7 +81,7 @@ export function QuotaConfigCard({
           label={t("quotas.config.transaction")}
           description={t("quotas.config.transactionDescription")}
         >
-          <form.AppField name="transactionQuota" validators={{ onDynamic: quotaValidator }}>
+          <form.AppField name="transactionQuotaPerHour">
             {(field) => (
               <field.TextField
                 fieldClassName="min-w-0 flex-1"
@@ -102,9 +97,7 @@ export function QuotaConfigCard({
         <div className="flex justify-end border-t px-4 py-3">
           <form.Subscribe
             selector={(state) => ({
-              unchanged:
-                state.values.errorQuota.trim() === initialError &&
-                state.values.transactionQuota.trim() === initialTransaction,
+              unchanged: quotaForm.unchanged(state.values, current),
               submitting: state.isSubmitting,
             })}
           >

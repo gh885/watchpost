@@ -1,5 +1,5 @@
 import { EnvironmentNameSchema, EventIdSchema, TimestampSchema } from "@watchpost/events"
-import type { IssueAction } from "@watchpost/issues"
+import type { RecordedOccurrence } from "@watchpost/issues"
 import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Duration, Schema } from "effect"
 
@@ -56,7 +56,7 @@ export const AlertRuleSchema = Schema.Struct({
 export type AlertRule = typeof AlertRuleSchema.Type
 
 export type Occurrence = Pick<
-  Extract<IssueAction, { readonly type: "issue_created" | "event_counted" | "issue_regressed" }>,
+  RecordedOccurrence["action"],
   "type" | "issueId" | "eventId" | "environment"
 >
 
