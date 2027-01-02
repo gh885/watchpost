@@ -134,6 +134,11 @@ export const EventIdSchema = Schema.String.check(Schema.isPattern(TRACE_ID_PATTE
   .annotate({ identifier: "EventId", title: "Event ID", description: "32 位小写十六进制事件标识" })
 export type EventId = typeof EventIdSchema.Type
 
+export class DuplicateEvent extends Schema.TaggedError<
+  DuplicateEvent,
+  { readonly brand: unique symbol }
+>()("DuplicateEvent", { eventId: EventIdSchema }) {}
+
 export const LEVEL_VALUES = ["fatal", "error", "warning", "info", "debug"] as const
 export const LevelSchema = Schema.Literals(LEVEL_VALUES)
 export type Level = typeof LevelSchema.Type

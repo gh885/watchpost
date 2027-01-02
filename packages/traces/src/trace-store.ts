@@ -1,4 +1,4 @@
-import type { Event, RawEvent } from "@watchpost/events"
+import type { DuplicateEvent, Event, RawEvent } from "@watchpost/events"
 import type { CorruptError, InvalidError, UnavailableError } from "@watchpost/failure"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
@@ -81,11 +81,7 @@ export class TraceStore extends Context.Service<
   {
     readonly recordTransaction: (
       input: RecordTransactionInput,
-    ) => Effect.Effect<
-      { readonly created: boolean; readonly traceId: TraceId },
-      TraceStoreError,
-      TxDb
-    >
+    ) => Effect.Effect<TraceId, TraceStoreError | DuplicateEvent, TxDb>
     readonly getTrace: (
       projectIds: readonly ProjectId[],
       traceId: TraceId,

@@ -178,7 +178,7 @@ withTestPostgresLayer("EventStore 存储不变量", EventStore.layer, (test) => 
     )
 
     test.effect(
-      "正文缺失时 get 与 selectIssueEvent 返回 NotFound 不降级，list 仍可读摘要，writeBody 可回写恢复",
+      "正文缺失时 get 与 selectIssueEvent 返回 NotFound 不降级，list 仍可读摘要，restoreBody 可回写恢复",
       () =>
         Effect.gen(function* () {
           const store = yield* EventStore
@@ -220,7 +220,7 @@ withTestPostgresLayer("EventStore 存储不变量", EventStore.layer, (test) => 
             timestamp: 1_700_001_000,
             extraRaw: { revision: "v2-restored" },
           })
-          yield* store.writeBody(restored, 1_700_001_020)
+          yield* inTx(store.restoreBody(restored))
 
           const recovered = yield* store.get(p1, eid)
           assert.deepStrictEqual(recovered.raw.revision, "v2-restored")

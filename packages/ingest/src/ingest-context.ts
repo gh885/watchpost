@@ -1,9 +1,15 @@
-import type { ProjectEvent } from "@watchpost/events"
-import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
+import type { DuplicateEvent, ProjectEvent } from "@watchpost/events"
+import type {
+  AttachmentStore,
+  EventStore,
+  StoreError,
+  UserFeedbackStore,
+} from "@watchpost/eventstore/db"
 import type { IngestError } from "@watchpost/inbox/db"
-import type { IssueStore } from "@watchpost/issues/db"
-import type { Database, TxDb } from "@watchpost/postgres"
-import type { ReleaseStore } from "@watchpost/releases/db"
+import type { IssueError, IssueStore } from "@watchpost/issues/db"
+import { type Database, type Db, TxDb, lockEventLink } from "@watchpost/postgres"
+import type { ReleaseError, ReleaseStore } from "@watchpost/releases/db"
+import type { TraceStoreError } from "@watchpost/traces/db"
 import { Effect, Option, Schema } from "effect"
 import type { Digest } from "effect/crypto"
 
@@ -20,17 +26,52 @@ export type SaveResult =
   | { readonly kind: "duplicate"; readonly eventId: string }
   | { readonly kind: "lease_lost"; readonly eventId: string }
 
-export class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: unique symbol }>()(
+class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: unique symbol }>()(
   "LeaseLost",
   {},
 ) {}
 
-export const confirmLease = (complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>) =>
-  Option.match(complete, {
+export const commitEvent = Effect.fnUntraced(function* (
+  deps: IngestDeps,
+  event: ProjectEvent,
+  options: SaveOptions,
+  compressedRaw: Uint8Array,
+  write: Effect.Effect<
+    Extract<SaveResult, { kind: "stored" | "transaction" }>,
+    StoreError | IssueError | TraceStoreError | ReleaseError | DuplicateEvent,
+    Db | TxDb
+  >,
+) {
+  const eventId = event.event.event_id
+  const complete = Option.match(options.complete, {
     onNone: () => Effect.void,
     onSome: (effect) =>
       Effect.flatMap(effect, (settled) => (settled ? Effect.void : Effect.fail(new LeaseLost()))),
   })
+  const lock = Effect.flatMap(TxDb, (tx) => lockEventLink(tx, event.project_id, eventId))
+  return yield* deps.database
+    .transaction(
+      lock.pipe(
+        Effect.andThen(write),
+        Effect.tap(() => complete),
+      ),
+    )
+    .pipe(
+      Effect.catchTag("DuplicateEvent", () =>
+        deps.database.transaction(
+          Effect.gen(function* () {
+            yield* lock
+            yield* deps.events.restoreBody(event, compressedRaw)
+            yield* complete
+            return { kind: "duplicate", eventId } as const
+          }),
+        ),
+      ),
+      Effect.catchTag("LeaseLost", () =>
+        Effect.succeed<SaveResult>({ kind: "lease_lost", eventId }),
+      ),
+    )
+})
 
 export const textEncoder = new TextEncoder()
 

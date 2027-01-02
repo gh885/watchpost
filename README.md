@@ -27,6 +27,8 @@ vp run ops#issue-token ci --email dev@example.com --scopes event:read,event:writ
 
 升级到 Uptime 租约令牌迁移前，先停止旧 Worker，等在途拨测结束后再迁移并启动新版。迁移会清空旧租约，保留拨测历史和下一次计划时间。
 
+入站去重外键迁移会从现存错误和事务队列补齐缺失的去重记录，期间暂停三张表的写入；事务正文反查索引构建期间会阻塞 `spans` 写入。积压较多时先排空队列并安排迁移窗口。
+
 ## 数据库诊断
 
 仓库 Compose 已预加载 `pg_stat_statements`，迁移在当前库安装扩展。已有容器执行 `docker compose up -d --wait postgres` 与 `vp run db:migrate`（会短暂断开连接但保留数据卷）；外部 PostgreSQL 需管理员预加载该模块并启用 `compute_query_id` 后迁移。

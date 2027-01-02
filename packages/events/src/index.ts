@@ -20,6 +20,7 @@ export {
   type GroupingSource,
 } from "./grouping.ts"
 export {
+  DuplicateEvent,
   EVENT_TYPE_VALUES,
   EventIdSchema,
   EventSchema,

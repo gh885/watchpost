@@ -1,4 +1,5 @@
 export { spans } from "./schema.ts"
+export { transactionRoot } from "./spans.ts"
 export {
   TraceStore,
   type ListTransactionEventsQuery,

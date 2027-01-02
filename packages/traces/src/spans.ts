@@ -1,10 +1,35 @@
-import { Db, TxDb, atDatabase, atDecode, deleteInBatches } from "@watchpost/postgres"
-import { lt } from "drizzle-orm"
+import { DuplicateEvent } from "@watchpost/events"
+import {
+  Db,
+  TxDb,
+  atDatabase,
+  atDecode,
+  deleteInBatches,
+  type Queryable,
+} from "@watchpost/postgres"
+import { and, eq, lt, sql } from "drizzle-orm"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import { Effect, Option } from "effect"
 
 import { encodeSpanInsert, spans } from "./schema.ts"
 import type { RecordTransactionInput } from "./trace-store.ts"
 import { spansFromTransaction } from "./transaction.ts"
+
+export const transactionRoot = (
+  db: Queryable,
+  projectId: string | AnyPgColumn,
+  eventId: string | AnyPgColumn,
+) =>
+  db
+    .select({ receivedAt: spans.receivedAt, traceId: spans.traceId, spanId: spans.spanId })
+    .from(spans)
+    .where(
+      and(
+        sql`${spans.isTransaction}`,
+        eq(spans.projectId, projectId),
+        eq(spans.transactionEventId, eventId),
+      ),
+    )
 
 export const recordTransaction = Effect.fn("TraceStore.recordTransaction")(function* (
   input: RecordTransactionInput,
@@ -39,12 +64,12 @@ export const recordTransaction = Effect.fn("TraceStore.recordTransaction")(funct
     .insert(spans)
     .values(values)
     .onConflictDoNothing()
-    .returning({ spanId: spans.spanId, isTransaction: spans.isTransaction })
+    .returning({ isTransaction: spans.isTransaction })
     .pipe(atDatabase)
-  return {
-    created: inserted.some((row) => row.isTransaction),
-    traceId: transaction.traceId,
+  if (!inserted.some((row) => row.isTransaction)) {
+    return yield* new DuplicateEvent({ eventId: input.event.event_id })
   }
+  return transaction.traceId
 })
 
 export const pruneSpans = Effect.fn("TraceStore.prune")(function* (

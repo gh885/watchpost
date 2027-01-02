@@ -1,5 +1,5 @@
 import {
-  EventSchema,
+  DuplicateEvent,
   SPAN_ID_PATTERN,
   eventColumns,
   type EventId,
@@ -31,14 +31,15 @@ import {
   nowEpochSeconds,
   toDate,
   whenSome,
-  type Queryable,
 } from "@watchpost/postgres"
 import { parseEventSearch, searchParseError } from "@watchpost/search"
+import { transactionRoot } from "@watchpost/traces/db"
 import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { Context, Effect, Option, Schema, Layer, Result } from "effect"
+import { and, asc, desc, eq, gte, inArray, lt, notExists, sql } from "drizzle-orm"
+import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
+import { Context, Effect, Option, Layer, Result } from "effect"
 
-import { compressNode, getNode, putNode } from "../nodes/nodes.ts"
+import { compressNode, decompressNode, putNode } from "../nodes/nodes.ts"
 import { eventNodes } from "../nodes/schema.ts"
 import {
   type EventSummary,
@@ -53,11 +54,6 @@ import { encodeEventInsert, eventEdgeColumns, events } from "./schema.ts"
 import { eventSearchCondition } from "./search-conditions.ts"
 
 export type StoreError = CorruptError | InvalidError | NotFoundError | UnavailableError
-
-export class DuplicateEvent extends Schema.TaggedError<
-  DuplicateEvent,
-  { readonly brand: unique symbol }
->()("DuplicateEvent", { eventId: EventSchema.fields.event_id }) {}
 
 export type EventMetadata = {
   readonly issueId: IssueId
@@ -123,27 +119,53 @@ const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
 
 const projectIdsCondition = (projectIds: readonly string[]) => inOrEq(events.projectId, projectIds)
 
-const storedEventHeader = {
+const eventKey = (projectId: ProjectId, eventId: EventId) =>
+  and(eq(events.projectId, projectId), eq(events.eventId, eventId))
+
+const nodeKey = and(
+  eq(events.projectId, eventNodes.projectId),
+  eq(events.eventId, eventNodes.eventId),
+)
+
+const insertBody = Effect.fn("EventStore.insertBody")(function* (
+  event: ProjectEvent,
+  receivedAt: number,
+  compressedRaw?: Uint8Array,
+) {
+  const db = yield* TxDb
+  const {
+    project_id: projectId,
+    event: { event_id: eventId },
+  } = event
+  const indexed = db
+    .select({ one: sql`1` })
+    .from(events)
+    .where(eventKey(projectId, eventId))
+  const roots = transactionRoot(db, projectId, eventId)
+  const inserted = yield* putNode(
+    db,
+    event,
+    toDate(receivedAt),
+    compressedRaw,
+    sql`${notExists(indexed)} and ${notExists(roots)}`,
+  )
+  if (!inserted) return yield* new DuplicateEvent({ eventId })
+  return undefined
+})
+
+const storedEventProjection = {
   issue_id: events.issueId,
   received_at: epochOf(events.receivedAt),
   config_revision: events.configRevision,
   grouping: events.grouping,
+  data: eventNodes.data,
 }
 
 const loadStoredEvent = Effect.fnUntraced(function* (
-  db: Queryable,
-  projectId: string,
-  row: {
-    readonly issue_id: string
-    readonly received_at: number
-    readonly config_revision: number
-    readonly grouping: StoredEvent["grouping"]
-  },
-  eventId: EventId,
+  row: SelectResultFields<typeof storedEventProjection>,
 ) {
-  const node = yield* getNode(db, projectId, eventId)
-  if (Option.isNone(node)) return yield* new NotFoundError()
-  return yield* decodeStoredEvent({ ...row, event: node.value, raw: node.value })
+  const raw = yield* decompressNode(row.data)
+  return yield* decodeStoredEvent({ ...row, event: raw, raw })
 })
 
 /** @effect-expect-leaking Db */
@@ -176,11 +198,15 @@ export class EventStore extends Context.Service<
       traceIds: readonly string[],
     ) => Effect.Effect<Readonly<Record<string, number>>, StoreError, Db>
     readonly compressBody: (raw: RawEvent) => Effect.Effect<Uint8Array, CorruptError>
-    readonly writeBody: (
+    readonly insertBody: (
       event: ProjectEvent,
       receivedAt: number,
+      compressedRaw: Uint8Array,
+    ) => Effect.Effect<void, StoreError | DuplicateEvent, TxDb>
+    readonly restoreBody: (
+      event: ProjectEvent,
       compressedRaw?: Uint8Array,
-    ) => Effect.Effect<void, StoreError, Db>
+    ) => Effect.Effect<void, StoreError, TxDb>
     readonly prune: (
       before: Date,
       batchSize: number,
@@ -222,6 +248,7 @@ export class EventStore extends Context.Service<
           location: metadata.location,
           tags: columns.tags,
         }).pipe(atDecode)
+        yield* insertBody(event, metadata.receivedAt, metadata.compressedRaw)
         const rows = yield* db
           .insert(events)
           .values(values)
@@ -229,7 +256,6 @@ export class EventStore extends Context.Service<
           .returning({ id: events.id })
           .pipe(atDatabase)
         if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
-        yield* putNode(db, event, toDate(metadata.receivedAt), metadata.compressedRaw)
         return undefined
       }),
       list: Effect.fn("EventStore.list")(function* (projectId, options) {
@@ -310,8 +336,9 @@ export class EventStore extends Context.Service<
             }
           }
           const [row] = yield* db
-            .select({ ...storedEventHeader, timestamp: sql<string>`${events.timestamp}::text` })
+            .select({ ...storedEventProjection, timestamp: sql<string>`${events.timestamp}::text` })
             .from(events)
+            .innerJoin(eventNodes, nodeKey)
             .where(and(scope, eq(events.eventId, target.value)))
             .limit(1)
             .pipe(atDatabase)
@@ -320,7 +347,7 @@ export class EventStore extends Context.Service<
           const position = sql`(${events.timestamp}, ${events.eventId})`
           const [selected, previous, next] = yield* Effect.all(
             [
-              loadStoredEvent(db, projectId, row, target.value),
+              loadStoredEvent(row),
               edge(desc, sql`${position} < ${key}`),
               edge(asc, sql`${position} > ${key}`),
             ],
@@ -338,13 +365,14 @@ export class EventStore extends Context.Service<
       get: Effect.fn("EventStore.get")(function* (projectId, eventId) {
         const db = yield* Db
         const [row] = yield* db
-          .select(storedEventHeader)
+          .select(storedEventProjection)
           .from(events)
-          .where(and(eq(events.projectId, projectId), eq(events.eventId, eventId)))
+          .innerJoin(eventNodes, nodeKey)
+          .where(eventKey(projectId, eventId))
           .limit(1)
           .pipe(atDatabase)
         if (row === undefined) return yield* new NotFoundError()
-        return yield* loadStoredEvent(db, projectId, row, eventId)
+        return yield* loadStoredEvent(row)
       }),
       listByTrace: Effect.fn("EventStore.listByTrace")(
         function* (projectIds, traceId): Effect.fn.Return<readonly TraceError[], StoreError, Db> {
@@ -388,9 +416,34 @@ export class EventStore extends Context.Service<
         return counts
       }),
       compressBody: compressNode,
-      writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt, compressedRaw) {
-        const db = yield* Db
-        yield* putNode(db, event, toDate(receivedAt), compressedRaw)
+      insertBody,
+      restoreBody: Effect.fn("EventStore.restoreBody")(function* (event, compressedRaw) {
+        const db = yield* TxDb
+        if (event.event.type === "transaction") {
+          const trace = event.event.contexts?.trace
+          const roots = yield* transactionRoot(db, event.project_id, event.event.event_id)
+            .for("key share")
+            .pipe(atDatabase)
+          const root = roots.find(
+            (row) =>
+              row.traceId === trace?.trace_id?.toLowerCase() &&
+              row.spanId === trace.span_id?.toLowerCase(),
+          )
+          if (root !== undefined) yield* putNode(db, event, root.receivedAt, compressedRaw)
+          return
+        }
+        const [indexed] = yield* db
+          .select({ receivedAt: events.receivedAt })
+          .from(events)
+          .where(
+            and(
+              eventKey(event.project_id, event.event.event_id),
+              eq(events.type, event.event.type),
+            ),
+          )
+          .for("key share")
+          .pipe(atDatabase)
+        if (indexed !== undefined) yield* putNode(db, event, indexed.receivedAt, compressedRaw)
       }),
       prune: Effect.fn("EventStore.prune")(function* (before, batchSize) {
         const db = yield* Db
@@ -403,7 +456,12 @@ export class EventStore extends Context.Service<
         const nodesCount = yield* deleteInBatches(
           db,
           eventNodes,
-          lt(eventNodes.receivedAt, before),
+          sql`${lt(eventNodes.receivedAt, before)} and ${notExists(
+            db
+              .select({ one: sql`1` })
+              .from(events)
+              .where(nodeKey),
+          )} and ${notExists(transactionRoot(db, eventNodes.projectId, eventNodes.eventId))}`,
           batchSize,
         )
         return { events: eventsCount, nodes: nodesCount }
