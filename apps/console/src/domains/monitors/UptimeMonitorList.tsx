@@ -37,6 +37,7 @@ export function UptimeMonitorList({
         t("uptime.table.lastResult"),
         t("uptime.table.lastCheck"),
       ]}
+      actions
     >
       {monitors.map((monitor) => (
         <TableRow key={monitor.id}>

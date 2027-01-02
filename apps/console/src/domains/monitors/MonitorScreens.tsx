@@ -184,14 +184,12 @@ export function MonitorListScreen({
           placeholder={cron ? t("filter.searchPlaceholder") : t("uptime.filter.searchPlaceholder")}
           className="max-w-xs"
         />
-        {rows === undefined ? (
+        {rows ?? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{cron ? t("empty.filtered") : t("uptime.empty.filtered")}</EmptyTitle>
             </EmptyHeader>
           </Empty>
-        ) : (
-          <div className="overflow-x-auto rounded-md border bg-card">{rows}</div>
         )}
       </div>
     )

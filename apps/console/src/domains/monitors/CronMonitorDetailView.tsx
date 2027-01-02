@@ -17,14 +17,7 @@ import { mutationToast } from "#/shared/query/mutations.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table.tsx"
+import { TableCell, TableRow } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
@@ -35,6 +28,7 @@ import {
   monitorHealthVariant,
   MonitorHistory,
   MonitorIncidentsTable,
+  MonitorTable,
   RecentMonitorTimeline,
 } from "./MonitorTables.tsx"
 import { monitorQueries, useSetCronMonitorEnvMuted } from "./queries.ts"
@@ -189,70 +183,65 @@ function CheckInsTab({
 
       <MonitorHistory query={query} emptyTitle={t("empty.checkins")}>
         {items !== undefined && <RecentTimeline checkIns={items} />}
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.status")}</TableHead>
-                <TableHead>{t("table.environment")}</TableHead>
-                <TableHead>{t("table.duration")}</TableHead>
-                <TableHead>{t("table.expected")}</TableHead>
-                <TableHead>{t("table.received")}</TableHead>
-                <TableHead>{t("table.trace")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items?.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant={checkInVariant(item.status)}>
-                      {checkInStatusLabel(t, item.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs">{item.environment}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {Option.match(item.duration_ms, {
-                        onNone: () => "—",
-                        onSome: formatDurationMs,
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.expected_time, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.date_added, i18n.language)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    {Option.match(item.trace_id, {
-                      onNone: () => <span className="text-xs text-muted-foreground">—</span>,
-                      onSome: (traceId) => (
-                        <Link
-                          to="/traces/$traceId"
-                          params={{ traceId }}
-                          search={{ projectId }}
-                          className="font-mono text-xs hover:underline"
-                        >
-                          {traceId.slice(0, 8)}
-                        </Link>
-                      ),
-                    })}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <MonitorTable
+          headers={[
+            t("table.status"),
+            t("table.environment"),
+            t("table.duration"),
+            t("table.expected"),
+            t("table.received"),
+            t("table.trace"),
+          ]}
+        >
+          {items?.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={checkInVariant(item.status)}>
+                  {checkInStatusLabel(t, item.status)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs">{item.environment}</span>
+              </TableCell>
+              <TableCell>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {Option.match(item.duration_ms, {
+                    onNone: () => "—",
+                    onSome: formatDurationMs,
+                  })}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {Option.match(item.expected_time, {
+                    onNone: () => "—",
+                    onSome: (ts) => formatTime(ts, i18n.language),
+                  })}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.date_added, i18n.language)}
+                </span>
+              </TableCell>
+              <TableCell>
+                {Option.match(item.trace_id, {
+                  onNone: () => <span className="text-xs text-muted-foreground">—</span>,
+                  onSome: (traceId) => (
+                    <Link
+                      to="/traces/$traceId"
+                      params={{ traceId }}
+                      search={{ projectId }}
+                      className="font-mono text-xs hover:underline"
+                    >
+                      {traceId.slice(0, 8)}
+                    </Link>
+                  ),
+                })}
+              </TableCell>
+            </TableRow>
+          ))}
+        </MonitorTable>
       </MonitorHistory>
     </div>
   )

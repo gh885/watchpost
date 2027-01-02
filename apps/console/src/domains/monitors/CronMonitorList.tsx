@@ -49,6 +49,7 @@ export function CronMonitorList({
         t("table.lastCheckin"),
         t("table.nextCheckin"),
       ]}
+      actions
     >
       {monitors.map((monitor) => {
         const lastCheckin = extremeTimestamp(

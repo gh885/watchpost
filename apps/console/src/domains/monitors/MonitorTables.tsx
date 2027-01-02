@@ -85,23 +85,28 @@ export function MonitorFilterSelect<T extends string>({
 
 export function MonitorTable({
   headers,
+  actions = false,
   children,
 }: {
-  readonly headers: readonly string[]
+  readonly headers: readonly (string | false)[]
+  readonly actions?: boolean
   readonly children: ReactNode
 }) {
+  const visibleHeaders = headers.filter((header): header is string => header !== false)
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {headers.map((header) => (
-            <TableHead key={header}>{header}</TableHead>
-          ))}
-          <TableHead className="w-28" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>{children}</TableBody>
-    </Table>
+    <div className="overflow-x-auto rounded-md border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {visibleHeaders.map((header) => (
+              <TableHead key={header}>{header}</TableHead>
+            ))}
+            {actions && <TableHead className="w-28" />}
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </div>
   )
 }
 
@@ -167,58 +172,51 @@ export function MonitorDeliveriesTable({
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.event")}</TableHead>
-                <TableHead>{t("table.status")}</TableHead>
-                <TableHead>{t("table.target")}</TableHead>
-                <TableHead>{t("table.attempts")}</TableHead>
-                <TableHead>{t("table.time")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge
-                      variant={item.event === "incident_resolved" ? "secondary" : "destructive"}
-                    >
-                      {deliveryEventLabel(t, item.event)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={item.state === "failed" ? "destructive" : "outline"}>
-                      {deliveryStateLabel(t, item.state)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-mono text-xs">
-                        {AlertActionSchema.match(item.target, {
-                          webhook: ({ url }) => url,
-                          email: ({ to }) => to,
-                        })}
-                      </span>
-                      {Option.isSome(item.lastError) && (
-                        <span className="text-xs text-destructive">{item.lastError.value}</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">{item.attempts}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.createdAt, i18n.language)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <MonitorTable
+          headers={[
+            t("table.event"),
+            t("table.status"),
+            t("table.target"),
+            t("table.attempts"),
+            t("table.time"),
+          ]}
+        >
+          {items.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={item.event === "incident_resolved" ? "secondary" : "destructive"}>
+                  {deliveryEventLabel(t, item.event)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <Badge variant={item.state === "failed" ? "destructive" : "outline"}>
+                  {deliveryStateLabel(t, item.state)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-mono text-xs">
+                    {AlertActionSchema.match(item.target, {
+                      webhook: ({ url }) => url,
+                      email: ({ to }) => to,
+                    })}
+                  </span>
+                  {Option.isSome(item.lastError) && (
+                    <span className="text-xs text-destructive">{item.lastError.value}</span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">{item.attempts}</span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.createdAt, i18n.language)}
+                </span>
+              </TableCell>
+            </TableRow>
+          ))}
+        </MonitorTable>
       )}
     </>
   )
@@ -234,59 +232,54 @@ export function MonitorIncidentsTable({
   const showEnvironment = first !== undefined && "environment" in first
   return (
     <MonitorHistory query={query} emptyTitle={t("empty.incidents")}>
-      <div className="overflow-x-auto rounded-md border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("table.status")}</TableHead>
-              {showEnvironment && <TableHead>{t("table.environment")}</TableHead>}
-              <TableHead>{t("table.startedAt")}</TableHead>
-              <TableHead>{t("table.resolvedAt")}</TableHead>
-              <TableHead>{t("table.lastOk")}</TableHead>
+      <MonitorTable
+        headers={[
+          t("table.status"),
+          showEnvironment && t("table.environment"),
+          t("table.startedAt"),
+          t("table.resolvedAt"),
+          t("table.lastOk"),
+        ]}
+      >
+        {query.data?.map((item) => {
+          const isResolved = Option.isSome(item.resolved_at)
+          return (
+            <TableRow key={item.id}>
+              <TableCell>
+                <Badge variant={isResolved ? "secondary" : "destructive"}>
+                  {isResolved ? t("status.resolved") : t("status.open")}
+                </Badge>
+              </TableCell>
+              {"environment" in item && (
+                <TableCell>
+                  <span className="text-xs">{item.environment}</span>
+                </TableCell>
+              )}
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {formatTime(item.starting_timestamp, i18n.language)}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {Option.match(item.resolved_at, {
+                    onNone: () => "—",
+                    onSome: (ts) => formatTime(ts, i18n.language),
+                  })}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="text-xs text-muted-foreground">
+                  {Option.match(item.last_successful_timestamp, {
+                    onNone: () => "—",
+                    onSome: (ts) => formatTime(ts, i18n.language),
+                  })}
+                </span>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {query.data?.map((item) => {
-              const isResolved = Option.isSome(item.resolved_at)
-              return (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant={isResolved ? "secondary" : "destructive"}>
-                      {isResolved ? t("status.resolved") : t("status.open")}
-                    </Badge>
-                  </TableCell>
-                  {"environment" in item && (
-                    <TableCell>
-                      <span className="text-xs">{item.environment}</span>
-                    </TableCell>
-                  )}
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.starting_timestamp, i18n.language)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.resolved_at, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.last_successful_timestamp, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
+          )
+        })}
+      </MonitorTable>
     </MonitorHistory>
   )
 }
