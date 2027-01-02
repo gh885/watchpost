@@ -7,6 +7,7 @@ import {
   type ProjectId,
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
+import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
@@ -20,6 +21,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
+  ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item.tsx"
 import { Label } from "@/components/ui/label.tsx"
@@ -118,10 +120,8 @@ export function CreateTokenDialog(p: {
                         const currentLevel = field.state.value[resource.id] ?? "none"
                         const label = permissionResourceLabel(t, resource.id)
                         return (
-                          <div
-                            key={resource.id}
-                            className={index > 0 ? "border-t border-border" : undefined}
-                          >
+                          <Fragment key={resource.id}>
+                            {index > 0 && <ItemSeparator className="-my-1" />}
                             <Item size="xs">
                               <ItemContent>
                                 <ItemTitle className="font-normal">{label}</ItemTitle>
@@ -169,7 +169,7 @@ export function CreateTokenDialog(p: {
                                 </Select>
                               </ItemActions>
                             </Item>
-                          </div>
+                          </Fragment>
                         )
                       })}
                     </ItemGroup>

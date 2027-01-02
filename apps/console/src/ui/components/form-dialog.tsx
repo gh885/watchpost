@@ -5,6 +5,7 @@ import { AppForm } from "@/components/form/form.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -54,9 +55,9 @@ export function FormDialog({
         <AppForm form={form} className="flex flex-col gap-4">
           {children}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <DialogClose render={<Button type="button" variant="outline" />}>
               {cancelLabel ?? t("actions.cancel")}
-            </Button>
+            </DialogClose>
             <form.SubmitButton disabled={submitDisabled}>
               {submitLabel ?? t("actions.save")}
             </form.SubmitButton>
