@@ -401,7 +401,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           const pid = projectId("202")
           const releaseId = "019845e1-682f-4b02-a706-3b2422d13a01"
 
-          const { issueId } = yield* inTx(
+          const { issueId, hashId } = yield* inTx(
             store.record(
               makeRecord({
                 projectId: pid,
@@ -419,7 +419,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           })
           yield* inTx(
             store.recordRelease({
-              issueId,
+              hashId,
               releaseId,
               environment: "prod",
               timestamp: 1_700_002_000,
@@ -453,7 +453,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           const remainingReleases = yield* db
             .select()
             .from(groupReleases)
-            .where(eq(groupReleases.issueId, issueId))
+            .where(eq(groupReleases.hashId, hashId))
             .pipe(Effect.orDie)
 
           assert.strictEqual(remainingEvents.length, 0)
@@ -886,7 +886,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           createdIds.push(result.issueId)
           yield* inTx(
             store.recordRelease({
-              issueId: result.issueId,
+              hashId: result.hashId,
               releaseId: index % 2 === 0 ? releaseA : releaseB,
               environment: "prod",
               timestamp: ts,

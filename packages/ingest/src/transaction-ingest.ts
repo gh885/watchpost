@@ -67,7 +67,7 @@ export const saveTransaction = Effect.fnUntraced(function* (
       for (const [index, problem] of problems.entries()) {
         const hash = problemHashes[index]
         if (hash === undefined) continue
-        const { issueId, isNew } = yield* deps.issues.record({
+        const { issueId, hashId, isNew } = yield* deps.issues.record({
           projectId,
           release: Option.map(release, ({ createdAt }) => ({ createdAt })),
           type: "transaction",
@@ -101,7 +101,7 @@ export const saveTransaction = Effect.fnUntraced(function* (
         yield* linkIssueRelease(
           deps,
           projectId,
-          issueId,
+          hashId,
           isNew,
           release,
           environment,

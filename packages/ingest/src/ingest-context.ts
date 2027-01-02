@@ -81,7 +81,7 @@ export interface IngestDeps {
 export const linkIssueRelease = (
   deps: Pick<IngestDeps, "issues" | "releases">,
   projectId: ProjectEvent["project_id"],
-  issueId: Parameters<IssueStore["Service"]["recordRelease"]>[0]["issueId"],
+  hashId: Parameters<IssueStore["Service"]["recordRelease"]>[0]["hashId"],
   isNew: boolean,
   release: Option.Option<{
     readonly id: Parameters<ReleaseStore["Service"]["markNewIssue"]>[0]["releaseId"]
@@ -95,7 +95,7 @@ export const linkIssueRelease = (
     onSome: ({ id }) =>
       Effect.gen(function* () {
         yield* deps.issues.recordRelease({
-          issueId,
+          hashId,
           releaseId: id,
           environment: Option.getOrElse(environment, () => ""),
           timestamp,

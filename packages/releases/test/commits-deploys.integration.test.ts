@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { groupReleases, issues } from "@watchpost/issues/db"
+import { groupHashes, groupReleases, issues } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
@@ -370,10 +370,16 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           .pipe(Effect.orDie)
         const issueId = insertedIssues[0]?.id
         assert.isDefined(issueId, "Issue 写入失败")
+        const [hash] = yield* db
+          .insert(groupHashes)
+          .values({ issueId, projectId: p1, strategy: "message", hash: "guard" })
+          .returning({ id: groupHashes.id })
+          .pipe(Effect.orDie)
+        assert.isDefined(hash)
         yield* db
           .insert(groupReleases)
           .values({
-            issueId,
+            hashId: hash.id,
             releaseId: created.release.id,
             environment: "production",
             firstSeen: toDate(1_700_500_000),
@@ -393,7 +399,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           (yield* db
             .select()
             .from(groupReleases)
-            .where(eq(groupReleases.issueId, issueId))
+            .where(eq(groupReleases.hashId, hash.id))
             .pipe(Effect.orDie)).length,
           0,
         )

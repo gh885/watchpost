@@ -5,7 +5,7 @@ import { Option } from "effect"
 
 import { factScope, type FactScope, type FactSource } from "../fact-scope.ts"
 import type { ListOptions } from "../issue-store.ts"
-import { groupReleases, issues } from "../schema.ts"
+import { groupHashes, groupReleases, issues } from "../schema.ts"
 import type { IssueSearchNode } from "../search/parse.ts"
 import { factCondition, isFactCondition, type FactCondition } from "./fact-conditions.ts"
 import { buildFlags } from "./insights.ts"
@@ -99,7 +99,8 @@ export const issueConditions = (
         db
           .select({ value: sql`1` })
           .from(groupReleases)
-          .where(and(eq(groupReleases.issueId, issues.id), eq(groupReleases.releaseId, id))),
+          .innerJoin(groupHashes, eq(groupHashes.id, groupReleases.hashId))
+          .where(and(eq(groupHashes.issueId, issues.id), eq(groupReleases.releaseId, id))),
       ),
     ),
     filterByTime ? sql`${issues.lastSeen} >= ${startDate}` : undefined,

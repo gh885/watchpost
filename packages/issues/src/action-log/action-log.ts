@@ -18,6 +18,7 @@ import { and, asc, eq, getTableName, gt, inArray, lt, lte, ne, sql } from "drizz
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Layer, Option, Predicate, Schema } from "effect"
 
+import type { GroupHashId } from "../issue/model.ts"
 import {
   ACTION_CONSUMER_VALUES,
   type ActionConsumer,
@@ -252,9 +253,12 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   )
 })
 
-export type RecordActionInput = Omit<RecordedAction, "position"> & {
+export type RecordActionInput = Omit<RecordedAction, "position" | "source"> & {
   readonly idempotencyKey: Option.Option<string>
-}
+} & (
+    | { readonly source: "ingest"; readonly hashId: GroupHashId }
+    | { readonly source: Exclude<RecordedAction["source"], "ingest"> }
+  )
 
 export type ReadOptions = {
   readonly cursor: Option.Option<ActionPosition>

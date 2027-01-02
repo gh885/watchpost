@@ -48,7 +48,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
         onSome: (version) =>
           deps.releases.ensure({ projectId, version, environment, timestamp: data.timestamp }),
       })
-      const { issueId, isNew } = yield* deps.issues.record({
+      const { issueId, hashId, isNew } = yield* deps.issues.record({
         projectId,
         release: Option.map(release, ({ createdAt }) => ({ createdAt })),
         type: data.type,
@@ -62,7 +62,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
         environment,
         userKey: eventColumns(event.raw).user,
       })
-      yield* linkIssueRelease(deps, projectId, issueId, isNew, release, environment, data.timestamp)
+      yield* linkIssueRelease(deps, projectId, hashId, isNew, release, environment, data.timestamp)
       yield* deps.events.insert(event, {
         issueId,
         receivedAt: options.receivedAt,

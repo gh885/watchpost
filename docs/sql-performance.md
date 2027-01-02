@@ -14,7 +14,7 @@
 
 - `events_project_issue_timestamp_idx`：Issue 列表窗口事件数走 Bitmap Index Scan；按 `received_at` 的索引对 `timestamp` 过滤无效。
 - `events_project_environment_timestamp_idx` 与 `issue_occurrences_project_env_timestamp_idx`：`issueStats` 按 `issue_category` 拆分查询，避免错误 Issue 扫 `issue_occurrences` 或性能 Issue 扫 `events`。
-- `issue_action_log_issue_activity_idx` 与 `issue_action_log_occurrence_occurred_at_idx`：将时间线/回归查询与高频 `event_counted` 清理隔离。
+- `issue_action_log_issue_activity_idx` 与 `issue_action_log_occurrence_occurred_at_idx`：将时间线查询与高频 `event_counted` 清理隔离。
 - `spans_transactions_desc_start_idx` 与 `spans_project_start_trace_idx`：覆盖事务摘要筛选与 Trace 列表两阶段聚合。
 - 默认 `last_seen desc` 在单项目占比高时走顺序扫描合理；高选择度过滤走 `issues_project_status_last_seen_idx`。
 

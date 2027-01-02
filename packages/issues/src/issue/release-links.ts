@@ -1,9 +1,9 @@
-import { atDatabase, epochOf, type Queryable } from "@watchpost/postgres"
+import { atDatabase, type Queryable } from "@watchpost/postgres"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, max, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { groupReleases, issues } from "./schema.ts"
+import { groupHashes, groupReleases, issues } from "./schema.ts"
 
 export const issueReleaseLinks = Effect.fn("issues.releaseLinks")(function* (
   db: Queryable,
@@ -14,13 +14,14 @@ export const issueReleaseLinks = Effect.fn("issues.releaseLinks")(function* (
     .select({
       releaseId: groupReleases.releaseId,
       environment: groupReleases.environment,
-      first_seen: epochOf(groupReleases.firstSeen),
-      last_seen: epochOf(groupReleases.lastSeen),
+      first_seen: sql<number>`extract(epoch from min(${groupReleases.firstSeen}))`.mapWith(Number),
+      last_seen: sql<number>`extract(epoch from max(${groupReleases.lastSeen}))`.mapWith(Number),
     })
     .from(groupReleases)
-    .innerJoin(issues, and(eq(issues.id, groupReleases.issueId), eq(issues.projectId, projectId)))
-    .where(eq(groupReleases.issueId, issueId))
-    .orderBy(desc(groupReleases.lastSeen))
+    .innerJoin(groupHashes, eq(groupHashes.id, groupReleases.hashId))
+    .where(and(eq(groupHashes.issueId, issueId), eq(groupHashes.projectId, projectId)))
+    .groupBy(groupReleases.releaseId, groupReleases.environment)
+    .orderBy(desc(max(groupReleases.lastSeen)), groupReleases.releaseId, groupReleases.environment)
     .pipe(atDatabase)
 })
 
@@ -29,9 +30,10 @@ export const hasUnresolvedReleaseIssues = Effect.fn("issues.hasUnresolvedRelease
   releaseId: string,
 ) {
   const rows = yield* db
-    .select({ issueId: groupReleases.issueId })
+    .select({ issueId: issues.id })
     .from(groupReleases)
-    .innerJoin(issues, eq(issues.id, groupReleases.issueId))
+    .innerJoin(groupHashes, eq(groupHashes.id, groupReleases.hashId))
+    .innerJoin(issues, eq(issues.id, groupHashes.issueId))
     .where(and(eq(groupReleases.releaseId, releaseId), eq(issues.status, "unresolved")))
     .limit(1)
     .pipe(atDatabase)
@@ -46,7 +48,7 @@ export const removeReleaseLinks = Effect.fn("issues.removeReleaseLinks")(functio
   const removed = yield* db
     .delete(groupReleases)
     .where(inArray(groupReleases.releaseId, releaseIds))
-    .returning({ issueId: groupReleases.issueId })
+    .returning({ hashId: groupReleases.hashId })
     .pipe(atDatabase)
   return removed.length
 })

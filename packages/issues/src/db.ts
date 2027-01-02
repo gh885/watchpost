@@ -2,7 +2,7 @@ export { actionLogCursors, issueActionLog } from "./action-log/schema.ts"
 export {
   groupHashes,
   groupReleases,
-  issueMerges,
+  groupSummaries,
   issueOccurrences,
   issueRedirects,
   groupResolutions,

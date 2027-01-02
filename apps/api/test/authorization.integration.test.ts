@@ -1411,8 +1411,8 @@ withTestPostgresLayer(
                   INSERT INTO release_projects (release_id, project_id, first_seen, last_seen)
                   SELECT id, ${projA2.projectId}, now(), now() FROM rel
                 )
-                INSERT INTO group_releases (issue_id, release_id, environment, first_seen, last_seen)
-                SELECT ${issueA2}::uuid, id, 'prod', now(), now() FROM rel`,
+                INSERT INTO group_releases (hash_id, release_id, environment, first_seen, last_seen)
+                SELECT h.id, rel.id, 'prod', now(), now() FROM rel, group_hashes h WHERE h.issue_id = ${issueA2}::uuid`,
                 )
                 .pipe(Effect.orDie)
 

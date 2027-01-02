@@ -22,6 +22,7 @@ import { expireSnoozes } from "./ignore.ts"
 import { listIssues } from "./list/query.ts"
 import { listMergedIssues, mergeIssues, resolveIssueId, unmergeIssue } from "./merge.ts"
 import type {
+  GroupHashId,
   Issue,
   IssueCategory,
   IssueListCursor,
@@ -113,7 +114,7 @@ export type IssueIgnoreInput = {
 }
 
 export type IssueReleaseInput = {
-  readonly issueId: IssueId
+  readonly hashId: GroupHashId
   readonly releaseId: string
   readonly environment: string
   readonly timestamp: number
@@ -152,7 +153,11 @@ export class IssueStore extends Context.Service<
   {
     readonly record: (
       input: RecordInput,
-    ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, TxDb>
+    ) => Effect.Effect<
+      { readonly issueId: IssueId; readonly hashId: GroupHashId; readonly isNew: boolean },
+      IssueError,
+      TxDb
+    >
     readonly recordOccurrence: (
       input: RecordOccurrenceInput,
     ) => Effect.Effect<boolean, IssueError, TxDb>

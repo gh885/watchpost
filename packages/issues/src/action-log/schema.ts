@@ -20,6 +20,7 @@ export const issueActionLog = snakeCase.table(
     id: bigserial({ mode: "number" }).primaryKey(),
     projectId: text().notNull(),
     issueId: uuid().notNull(),
+    originHashId: uuid(),
     type: text({ enum: ISSUE_ACTION_TYPE_VALUES }).notNull(),
     source: text({ enum: ACTION_SOURCE_VALUES }).notNull(),
     actorId: text(),
