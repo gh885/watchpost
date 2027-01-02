@@ -15,6 +15,7 @@ import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { apiRoutes } from "./api.ts"
 import { cachedProjectAuthLayer } from "./auth-cache.ts"
 import { bufferedOutcomeStoreLayer } from "./outcome-buffer.ts"
+import { QuotaGate } from "./quota-gate.ts"
 
 export type RelayServerOptions = HttpLogOptions & {
   readonly maxBodyBytes: bigint
@@ -56,4 +57,4 @@ export const relayServerLayer = (options: RelayServerOptions) =>
           HttpMiddleware.tracer,
         ),
     }),
-  ).pipe(Layer.provide(problemErrorReporter))
+  ).pipe(Layer.provide([problemErrorReporter, QuotaGate.layer]))
