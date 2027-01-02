@@ -3,7 +3,7 @@
 ## 协作与流程
 
 - 中文交流、文档与 Conventional Commits 提交信息，简短直白；提交前删改过时文档，不叠加。
-- 文档分工：包内 `AGENTS.md` 只写代码表达不了的约束；`README.md` 写运行事实；`docs/` 写协议、不变量与取舍；阶段目标与缺口只记 `docs/roadmap.md`。
+- 文档分工：`docs/README.md` 是文档索引；包内 `AGENTS.md` 只写代码表达不了的局部约束；`README.md` 写运行事实；`docs/domains/` 写各领域模型、不变量与 Sentry 取舍；`docs/` 其余写协议、运维与跨包约定；阶段目标与缺口只记 `docs/roadmap.md`。
 - GitHub Flow：从 `main` 开短期分支；开 PR 前先征得用户同意，跑 `vp run ready` 并确认 `fallow audit` 与 `fallow security --gate new` 通过；提交与推送可直接做。
 - 快速反馈用 `vp check --fix` 与 `vp test run --since-last-run`；选取为空或不确定时跑全量，收尾必须跑 `vp run ready` 与 `vp run test:browser`，不以增量结果代替完整门禁；缓存排查用 `vp run --dry-run --json <task>`。
 - 本地只用仓库 `compose.yaml` 与 `.env`，不连共享实例；WSL Docker 用 `wsl.exe -- docker compose ps` 查看；`vp run` 不透传环境变量，入口自读 `.env`。
