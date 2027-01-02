@@ -37,56 +37,65 @@ export const dedupePages = <TPage, TItem>(
 
 export type CursorPage = { readonly nextCursor: Option.Option<Cursor> }
 
-export type ApiCall<TData> = (api: ApiClient["Service"]) => Effect.Effect<TData, Error>
+export type ApiCall<TData, TError> = (api: ApiClient["Service"]) => Effect.Effect<TData, TError>
 
-export type PageFetcher<TPage extends CursorPage> = (
+export type PageFetcher<TPage extends CursorPage, TError> = (
   api: ApiClient["Service"],
   cursor: Cursor | undefined,
-) => Effect.Effect<TPage, Error>
+) => Effect.Effect<TPage, TError>
 
-export type ApiInfiniteOptions<TPage, TData> = UnusedSkipTokenInfiniteOptions<
+export type ApiInfiniteOptions<TPage, TData, TError> = UnusedSkipTokenInfiniteOptions<
   TPage,
-  Error,
+  TError,
   TData,
   QueryKey,
   Cursor | undefined
 >
 
 const pageQueryFn =
-  <TPage extends CursorPage>(fetchPage: PageFetcher<TPage>) =>
+  <TPage extends CursorPage, TError>(fetchPage: PageFetcher<TPage, TError>) =>
   ({ pageParam, signal }: QueryFunctionContext<QueryKey, Cursor | undefined>) =>
     runApi((api) => fetchPage(api, pageParam), signal)
 
-export const apiQuery = <TData>(queryKey: QueryKey, call: ApiCall<TData>) =>
-  queryOptions({
+export const apiQuery = <TData, TError = Error>(queryKey: QueryKey, call: ApiCall<TData, TError>) =>
+  queryOptions<TData, TError, TData>({
     queryKey,
     queryFn: ({ signal }) => runApi(call, signal),
   })
 
-export const apiQueryWhen = <TData>(queryKey: QueryKey, call: ApiCall<TData> | undefined) =>
-  queryOptions({
+export const apiQueryWhen = <TData, TError = Error>(
+  queryKey: QueryKey,
+  call: ApiCall<TData, TError> | undefined,
+) =>
+  queryOptions<TData, TError, TData>({
     queryKey,
     queryFn:
       call === undefined ? skipToken : ({ signal }: QueryFunctionContext) => runApi(call, signal),
   })
 
-export const apiInfiniteQuery = <TPage extends CursorPage>(
+export const apiInfiniteQuery = <TPage extends CursorPage, TError = Error>(
   queryKey: QueryKey,
-  fetchPage: PageFetcher<TPage>,
-): ApiInfiniteOptions<TPage, InfiniteData<TPage, Cursor | undefined>> =>
-  infiniteQueryOptions({
+  fetchPage: PageFetcher<TPage, TError>,
+): ApiInfiniteOptions<TPage, InfiniteData<TPage, Cursor | undefined>, TError> =>
+  infiniteQueryOptions<
+    TPage,
+    TError,
+    InfiniteData<TPage, Cursor | undefined>,
+    QueryKey,
+    Cursor | undefined
+  >({
     queryKey,
     initialPageParam: initialCursor,
     queryFn: pageQueryFn(fetchPage),
     getNextPageParam: (page: TPage) => Option.getOrUndefined(page.nextCursor),
   })
 
-export const apiInfinitePagesQuery = <TPage extends CursorPage, TData>(
+export const apiInfinitePagesQuery = <TPage extends CursorPage, TData, TError = Error>(
   queryKey: QueryKey,
-  fetchPage: PageFetcher<TPage>,
+  fetchPage: PageFetcher<TPage, TError>,
   selectPages: (pages: readonly TPage[]) => TData,
-): ApiInfiniteOptions<TPage, TData> =>
-  infiniteQueryOptions({
+): ApiInfiniteOptions<TPage, TData, TError> =>
+  infiniteQueryOptions<TPage, TError, TData, QueryKey, Cursor | undefined>({
     queryKey,
     initialPageParam: initialCursor,
     queryFn: pageQueryFn(fetchPage),
