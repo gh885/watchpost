@@ -4,6 +4,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schem
 import {
   bytea,
   check,
+  foreignKey,
   index,
   jsonb,
   primaryKey,
@@ -60,6 +61,19 @@ const inboxQueueChecks = (
   check(`${tableName}_attempts_check`, sql`${table.attempts} >= 0`),
 ]
 
+export const ingestDedup = snakeCase.table(
+  "ingest_dedup",
+  {
+    projectId: text().notNull(),
+    eventId: text().notNull(),
+    receivedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "ingest_dedup_pkey", columns: [table.projectId, table.eventId] }),
+    index("ingest_dedup_received_at_idx").on(table.receivedAt),
+  ],
+)
+
 const defineEventInboxTable = (tableName: string, prefix: string) =>
   snakeCase.table(
     tableName,
@@ -76,6 +90,11 @@ const defineEventInboxTable = (tableName: string, prefix: string) =>
     },
     (table) => [
       uniqueIndex(`${prefix}_project_event_idx`).on(table.projectId, table.eventId),
+      foreignKey({
+        name: `${prefix}_dedup_fk`,
+        columns: [table.projectId, table.eventId],
+        foreignColumns: [ingestDedup.projectId, ingestDedup.eventId],
+      }).onDelete("restrict"),
       ...inboxQueueIndexes(prefix, table),
       ...inboxQueueChecks(tableName, table),
     ],
@@ -107,19 +126,6 @@ export const itemInbox = snakeCase.table(
   (table) => [
     ...inboxQueueIndexes("ingest_item", table),
     ...inboxQueueChecks("ingest_item_inbox", table),
-  ],
-)
-
-export const ingestDedup = snakeCase.table(
-  "ingest_dedup",
-  {
-    projectId: text().notNull(),
-    eventId: text().notNull(),
-    receivedAt: timestamp({ withTimezone: true }).notNull(),
-  },
-  (table) => [
-    primaryKey({ name: "ingest_dedup_pkey", columns: [table.projectId, table.eventId] }),
-    index("ingest_dedup_received_at_idx").on(table.receivedAt),
   ],
 )
 

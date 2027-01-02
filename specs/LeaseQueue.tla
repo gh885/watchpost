@@ -327,7 +327,6 @@ PruneInbox ==
 DedupAgeOut ==
   /\ dedupPresent
   /\ ~dedupPrunable
-  /\ rowState \in {"absent", "failed"}
   /\ dedupPrunable' = TRUE
   /\ UNCHANGED <<
        dedupPresent,
@@ -338,6 +337,7 @@ DedupAgeOut ==
      >>
 
 PruneDedup ==
+  /\ rowState = "absent"
   /\ dedupPresent
   /\ dedupPrunable
   /\ dedupPresent' = FALSE
@@ -428,6 +428,8 @@ TypeOK ==
   /\ wAttempts \in [Workers -> Nat]
   /\ wRetryable \in [Workers -> BOOLEAN]
   /\ wErrKind \in [Workers -> ErrKinds]
+
+QueuedEventHasDedup == rowState # "absent" => dedupPresent
 
 LeaseFieldsConsistent ==
   /\ (rowState = "processing") => (leaseToken > 0)

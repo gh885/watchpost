@@ -240,11 +240,14 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         const corruptEventId = eventId(40)
         const validEventId = eventId(41)
 
+        yield* queue.insert(makePayload({ eventId: corruptEventId }))
         yield* db
-          .execute(
-            sql`INSERT INTO ingest_error_inbox (project_id, event_id, payload, received_at, state, available_at)
-                VALUES ('101', ${corruptEventId}, '{"version":999,"broken":true}'::jsonb, now() - interval '10 seconds', 'pending', now() - interval '10 seconds')`,
-          )
+          .update(errorInbox)
+          .set({
+            payload: sql`'{"version":999,"broken":true}'::jsonb`,
+            availableAt: sql`now() - interval '10 seconds'`,
+          })
+          .where(eq(errorInbox.eventId, corruptEventId))
           .pipe(Effect.orDie)
 
         yield* queue.insert(makePayload({ eventId: validEventId, message: "后续合法任务" }))

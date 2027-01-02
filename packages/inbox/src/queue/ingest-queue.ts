@@ -9,7 +9,7 @@ import {
   exhaustLease,
   failLease,
 } from "@watchpost/postgres"
-import { eq, lt, sql } from "drizzle-orm"
+import { and, eq, lt, notExists, sql } from "drizzle-orm"
 import { Context, Effect, Layer, Schema, type Option } from "effect"
 
 import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
@@ -102,8 +102,7 @@ export class IngestQueue extends Context.Service<
             )
             insert into ${table} (project_id, event_id, payload, received_at)
             select ${values.projectId}, ${values.eventId}, ${encodedPayload}::jsonb, ${values.receivedAt}
-            from dedup
-            on conflict (project_id, event_id) do nothing`,
+            from dedup`,
           )
           .pipe(atDatabase)
         return (result.rowCount ?? 0) > 0
@@ -158,10 +157,22 @@ export class IngestQueue extends Context.Service<
           sql`${eq(transactionInbox.state, "failed")} and ${lt(transactionInbox.availableAt, before)}`,
           batchSize,
         )
+        const absentFrom = (inbox: typeof errorInbox) =>
+          notExists(
+            db
+              .select({ one: sql`1` })
+              .from(inbox)
+              .where(
+                and(
+                  eq(inbox.projectId, ingestDedup.projectId),
+                  eq(inbox.eventId, ingestDedup.eventId),
+                ),
+              ),
+          )
         const dedup = yield* deleteInBatches(
           db,
           ingestDedup,
-          lt(ingestDedup.receivedAt, before),
+          sql`${lt(ingestDedup.receivedAt, before)} and ${absentFrom(errorInbox)} and ${absentFrom(transactionInbox)}`,
           batchSize,
         )
         return { error, transaction, dedup }
