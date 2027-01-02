@@ -69,7 +69,7 @@ const commitColumns = {
   committed_at: epochOfNullable(commits.committedAt),
 }
 
-export const orgReleaseWhere = (organizationId: string, version: string) =>
+const orgReleaseWhere = (organizationId: string, version: string) =>
   and(eq(releases.organizationId, organizationId), eq(releases.version, version))
 
 export const projectReleaseWhere = (projectId: string, version: string) =>

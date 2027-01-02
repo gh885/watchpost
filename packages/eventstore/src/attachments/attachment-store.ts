@@ -62,6 +62,19 @@ const attachmentTarget = (projectId: string, eventId: string, attachmentId: stri
     eq(eventAttachments.id, attachmentId),
   )
 
+const selectAttachmentRow = (projectId: ProjectId, eventId: EventId, attachmentId: AttachmentId) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    const [row] = yield* db
+      .select(attachmentProjection)
+      .from(eventAttachments)
+      .leftJoin(events, attachmentEvent)
+      .where(attachmentTarget(projectId, eventId, attachmentId))
+      .limit(1)
+      .pipe(atDatabase)
+    return row
+  })
+
 /** @effect-expect-leaking Db */
 export class AttachmentStore extends Context.Service<
   AttachmentStore,
@@ -184,35 +197,27 @@ export class AttachmentStore extends Context.Service<
         }),
 
         get: Effect.fn("AttachmentStore.get")(function* (projectId, eventId, attachmentId) {
-          const db = yield* Db
-          const [row] = yield* db
-            .select(attachmentProjection)
-            .from(eventAttachments)
-            .leftJoin(events, attachmentEvent)
-            .where(attachmentTarget(projectId, eventId, attachmentId))
-            .limit(1)
-            .pipe(atDatabase)
+          const row = yield* selectAttachmentRow(projectId, eventId, attachmentId)
           if (row === undefined) return yield* new NotFoundError()
           return yield* decodeAttachment(row)
         }),
 
         download: Effect.fn("AttachmentStore.download")(
           function* (projectId, eventId, attachmentId) {
+            const row = yield* selectAttachmentRow(projectId, eventId, attachmentId)
+            if (row === undefined) return yield* new NotFoundError()
+            const attachment = yield* decodeAttachment(row)
             const db = yield* Db
-            const [row] = yield* db
-              .select({
-                ...attachmentProjection,
-                data: eventAttachments.data,
-              })
+            const [dataRow] = yield* db
+              .select({ data: eventAttachments.data })
               .from(eventAttachments)
-              .leftJoin(events, attachmentEvent)
               .where(attachmentTarget(projectId, eventId, attachmentId))
               .limit(1)
               .pipe(atDatabase)
-            if (row === undefined) return yield* new NotFoundError()
-            const { data: compressed, ...meta } = row
-            const attachment = yield* decodeAttachment(meta)
-            const decompressed = yield* attemptDecode(() => new Uint8Array(inflateSync(compressed)))
+            if (dataRow === undefined) return yield* new NotFoundError()
+            const decompressed = yield* attemptDecode(
+              () => new Uint8Array(inflateSync(dataRow.data)),
+            )
             return { attachment, data: decompressed }
           },
         ),
