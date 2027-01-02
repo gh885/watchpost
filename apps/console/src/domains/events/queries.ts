@@ -1,4 +1,3 @@
-import { queryOptions, skipToken } from "@tanstack/react-query"
 import type {
   AttachmentId,
   EventId,
@@ -17,6 +16,7 @@ import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import {
   apiInfinitePagesQuery,
   apiQuery,
+  apiQueryWhen,
   dedupePages,
   hasId,
   projectScope,
@@ -64,26 +64,19 @@ export const eventQueries = {
       api.events.getEvent({ params: { projectId, eventId } }),
     ),
   detailOptional: (projectId: ProjectId, eventId?: EventId) =>
-    queryOptions({
-      queryKey: [...eventQueries.details(projectId), eventId] as const,
-      queryFn:
-        eventId === undefined
-          ? skipToken
-          : ({ signal }) =>
-              runApi((api) => api.events.getEvent({ params: { projectId, eventId } }), signal),
-    }),
+    apiQueryWhen(
+      [...eventQueries.details(projectId), eventId] as const,
+      eventId === undefined
+        ? undefined
+        : (api) => api.events.getEvent({ params: { projectId, eventId } }),
+    ),
   attachments: (projectId?: ProjectId, eventId?: EventId, enabled = true) =>
-    queryOptions({
-      queryKey: [...eventQueries.details(projectId), eventId, "attachments"] as const,
-      queryFn:
-        enabled && hasId(projectId) && hasId(eventId)
-          ? ({ signal }) =>
-              runApi(
-                (api) => api.events.listEventAttachments({ params: { projectId, eventId } }),
-                signal,
-              )
-          : skipToken,
-    }),
+    apiQueryWhen(
+      [...eventQueries.details(projectId), eventId, "attachments"] as const,
+      enabled && hasId(projectId) && hasId(eventId)
+        ? (api) => api.events.listEventAttachments({ params: { projectId, eventId } })
+        : undefined,
+    ),
 }
 
 export const feedbackQueries = {

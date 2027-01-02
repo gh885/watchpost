@@ -1,6 +1,7 @@
 import {
   infiniteQueryOptions,
   queryOptions,
+  skipToken,
   type InfiniteData,
   type QueryFunctionContext,
   type QueryKey,
@@ -60,6 +61,13 @@ export const apiQuery = <TData>(queryKey: QueryKey, call: ApiCall<TData>) =>
   queryOptions({
     queryKey,
     queryFn: ({ signal }) => runApi(call, signal),
+  })
+
+export const apiQueryWhen = <TData>(queryKey: QueryKey, call: ApiCall<TData> | undefined) =>
+  queryOptions({
+    queryKey,
+    queryFn:
+      call === undefined ? skipToken : ({ signal }: QueryFunctionContext) => runApi(call, signal),
   })
 
 export const apiInfiniteQuery = <TPage extends CursorPage>(
