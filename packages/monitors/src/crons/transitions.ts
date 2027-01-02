@@ -152,7 +152,7 @@ const recentTerminalCheckIns = Effect.fnUntraced(function* (
     .pipe(atDatabase)
 })
 
-type CheckInTransition = {
+export type CheckInTransition = {
   readonly checkinId: string
   readonly checkinStatus: CheckInStatus
   readonly checkinAt: number

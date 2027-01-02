@@ -37,29 +37,42 @@ import {
 
 const isHttpMethod = Schema.is(UptimeHttpMethodSchema)
 
-const initialFormValues = (existing?: UptimeMonitor): UptimeMonitorFormValues => ({
-  name: existing?.name ?? "",
-  url: existing?.url ?? "",
-  method: existing?.method ?? "GET",
-  intervalSeconds: String(existing?.interval_seconds ?? DEFAULT_UPTIME_INTERVAL_SECONDS),
-  timeoutMs: String(existing?.timeout_ms ?? DEFAULT_UPTIME_TIMEOUT_MS),
-  environment: existing?.environment ?? DEFAULT_MONITOR_ENVIRONMENT,
-  expectedStatus:
-    existing !== undefined && Option.isSome(existing.expected_status)
-      ? String(existing.expected_status.value)
-      : "",
-  bodyContains:
-    existing !== undefined && Option.isSome(existing.body_contains)
-      ? existing.body_contains.value
-      : "",
-  headersText: formatUptimeHeaders(existing?.headers ?? []),
-  body: existing !== undefined && Option.isSome(existing.body) ? existing.body.value : "",
-  followRedirects: existing?.follow_redirects ?? true,
-  downtimeThreshold: String(existing?.downtime_threshold ?? DEFAULT_UPTIME_DOWNTIME_THRESHOLD),
-  recoveryThreshold: String(existing?.recovery_threshold ?? DEFAULT_UPTIME_RECOVERY_THRESHOLD),
-  ...extractAlertActionFields(existing?.alert_actions),
-  enabled: existing === undefined || existing.status === "active",
-  muted: existing?.is_muted ?? false,
+const newMonitorValues: UptimeMonitorFormValues = {
+  name: "",
+  url: "",
+  method: "GET",
+  intervalSeconds: String(DEFAULT_UPTIME_INTERVAL_SECONDS),
+  timeoutMs: String(DEFAULT_UPTIME_TIMEOUT_MS),
+  environment: DEFAULT_MONITOR_ENVIRONMENT,
+  expectedStatus: "",
+  bodyContains: "",
+  headersText: "",
+  body: "",
+  followRedirects: true,
+  downtimeThreshold: String(DEFAULT_UPTIME_DOWNTIME_THRESHOLD),
+  recoveryThreshold: String(DEFAULT_UPTIME_RECOVERY_THRESHOLD),
+  ...extractAlertActionFields(),
+  enabled: true,
+  muted: false,
+}
+
+const initialFormValues = (monitor: UptimeMonitor): UptimeMonitorFormValues => ({
+  name: monitor.name,
+  url: monitor.url,
+  method: monitor.method,
+  intervalSeconds: String(monitor.interval_seconds),
+  timeoutMs: String(monitor.timeout_ms),
+  environment: monitor.environment,
+  expectedStatus: Option.match(monitor.expected_status, { onNone: () => "", onSome: String }),
+  bodyContains: Option.getOrElse(monitor.body_contains, () => ""),
+  headersText: formatUptimeHeaders(monitor.headers),
+  body: Option.getOrElse(monitor.body, () => ""),
+  followRedirects: monitor.follow_redirects,
+  downtimeThreshold: String(monitor.downtime_threshold),
+  recoveryThreshold: String(monitor.recovery_threshold),
+  ...extractAlertActionFields(monitor.alert_actions),
+  enabled: monitor.status === "active",
+  muted: monitor.is_muted,
 })
 
 export function UptimeMonitorDialog({
@@ -80,7 +93,7 @@ export function UptimeMonitorDialog({
     (seconds) => ({ value: String(seconds), label: uptimeIntervalLabel(t, seconds) }),
   )
   const form = useAppForm({
-    defaultValues: initialFormValues(existing),
+    defaultValues: existing === undefined ? newMonitorValues : initialFormValues(existing),
     validators: { onDynamic: uptimeForm.validator(monitorError(t)) },
     onSubmit: ({ value }) => onSubmit(buildUptimeMonitorPayload(value, existing?.alert_actions)),
   })

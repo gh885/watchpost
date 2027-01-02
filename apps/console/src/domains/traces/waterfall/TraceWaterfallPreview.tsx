@@ -38,7 +38,7 @@ const rowPosition = (start: number): CSSProperties => ({
   transform: `translateY(${start}px)`,
 })
 
-type TraceWaterfallProps = {
+export type TraceWaterfallProps = {
   readonly trace: TraceResponse
   readonly traceId: TraceId
   readonly projectId: ProjectId

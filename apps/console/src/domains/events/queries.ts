@@ -29,7 +29,7 @@ export const eventAttachmentDownloadUrl = (
   `${API_BASE_URL}/api/${projectId}/events/${eventId}/attachments/${attachmentId}/download${inline ? "?inline=1" : ""}`
 
 export type EventFilters = Omit<ListEventsArgs["query"], "cursor" | "limit">
-type FeedbackFilters = Omit<ListFeedbackArgs["query"], "cursor" | "limit"> & {
+export type FeedbackFilters = Omit<ListFeedbackArgs["query"], "cursor" | "limit"> & {
   readonly range: string
 }
 

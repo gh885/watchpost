@@ -27,7 +27,7 @@ const debugIdOf = (headers: Readonly<Record<string, string>>): Option.Option<Deb
   return decodeDebugId(raw?.toLowerCase())
 }
 
-type IndexedFile = Omit<ArtifactBundleFile, "debugId"> & {
+export type IndexedFile = Omit<ArtifactBundleFile, "debugId"> & {
   readonly debugId: Option.Option<DebugId>
 }
 

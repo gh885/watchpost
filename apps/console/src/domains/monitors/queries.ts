@@ -190,7 +190,7 @@ export const useSetCronMonitorEnvMuted = (projectId: ProjectId, monitorId: CronM
     ],
   )
 
-type SaveMonitor =
+export type SaveMonitor =
   | {
       readonly kind: "cron"
       readonly monitorId: CronMonitorId | undefined

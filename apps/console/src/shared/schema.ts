@@ -47,10 +47,8 @@ export const formDecoder = <Values extends object, Parsed>(
 export const filteredStringSchema = (filter: (value: string) => true | string) =>
   Schema.String.check(Schema.makeFilter(filter))
 
-export const trimmedStringSchema = Schema.Trim
-
 export const trimmedFilteredStringSchema = (filter: (value: string) => true | string) =>
-  trimmedStringSchema.pipe(Schema.check(Schema.makeFilter(filter)))
+  Schema.Trim.check(Schema.makeFilter(filter))
 
 export const localizedStandardSchema = <S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,

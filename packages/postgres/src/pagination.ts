@@ -36,7 +36,7 @@ export const msCursorBeforeInt = (
   id: number,
 ): SQL => msCursorBeforeWith(tsExpr, idExpr, timestampMs, sql`${id}`)
 
-type MsCursorRow = { readonly cursorAt: number; readonly id: string }
+export type MsCursorRow = { readonly cursorAt: number; readonly id: string }
 
 export const msRowCursor = (row: MsCursorRow) => ({ timestamp: row.cursorAt, id: row.id }) as const
 

@@ -85,7 +85,7 @@ export const incidentProjection = {
   resolved_at: epochOfNullable(cronIncidents.resolvedAt),
 }
 
-type MonitorRow = SelectResultFields<typeof monitorProjection>
+export type MonitorRow = SelectResultFields<typeof monitorProjection>
 
 export const hydrateMonitors = Effect.fnUntraced(function* (
   db: Queryable,

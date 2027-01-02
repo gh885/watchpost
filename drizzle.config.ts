@@ -19,13 +19,12 @@ const secretValue = (name: string): string => {
 const hasDatabaseUrl =
   (process.env.DATABASE_URL_FILE ?? "") !== "" || (process.env.DATABASE_URL ?? "") !== ""
 
-const config = defineConfig({
+const connection = hasDatabaseUrl ? { dbCredentials: { url: secretValue("DATABASE_URL") } } : {}
+
+export default defineConfig({
   dialect: "postgresql",
   schema: "./packages/*/src/**/schema.ts",
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations" },
+  ...connection,
 })
-
-export default hasDatabaseUrl
-  ? defineConfig({ ...config, dbCredentials: { url: secretValue("DATABASE_URL") } })
-  : config

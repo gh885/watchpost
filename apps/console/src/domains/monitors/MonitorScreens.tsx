@@ -28,7 +28,7 @@ import { useDeleteMonitor, useSaveMonitor } from "./queries.ts"
 import { UptimeMonitorDialog } from "./UptimeMonitorDialog.tsx"
 import { UptimeMonitorList } from "./UptimeMonitorList.tsx"
 
-type Monitor = CronMonitor | UptimeMonitor
+export type Monitor = CronMonitor | UptimeMonitor
 
 type MonitorDialogState =
   | { readonly kind: "cron"; readonly existing?: CronMonitor }
@@ -125,7 +125,7 @@ function MonitorDialog({
   )
 }
 
-type MonitorListSource =
+export type MonitorListSource =
   | { readonly kind: "cron"; readonly query: UseQueryResult<readonly CronMonitor[], unknown> }
   | { readonly kind: "uptime"; readonly query: UseQueryResult<readonly UptimeMonitor[], unknown> }
 

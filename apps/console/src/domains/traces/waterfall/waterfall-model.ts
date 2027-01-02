@@ -69,7 +69,7 @@ export type Tick = {
   readonly label: string
 }
 
-type CurrentItem = TraceError | TraceSpan | undefined
+export type CurrentItem = TraceError | TraceSpan | undefined
 
 const ratioOf = (timestamp: number, bounds: TraceBounds): number =>
   bounds.duration <= 0
