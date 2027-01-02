@@ -1,7 +1,6 @@
 import {
   infiniteQueryOptions,
   skipToken,
-  useMutation,
   useQueryClient,
   type QueryKey,
 } from "@tanstack/react-query"
@@ -26,7 +25,7 @@ import { Option, type Effect } from "effect"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
-import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { useApiMutation, useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import {
   apiQuery,
   apiQueryWhen,
@@ -261,7 +260,7 @@ const useIssueMutation = <A, E, TVariables>(
   operation: (api: ApiClient["Service"], variables: TVariables) => Effect.Effect<A, E>,
 ) =>
   useInvalidatingMutation(
-    (variables: TVariables) => runApi((api) => operation(api, variables)),
+    (variables: TVariables, api: ApiClient["Service"]) => operation(api, variables),
     () => keys,
   )
 
@@ -352,14 +351,12 @@ export const useDeleteSavedView = (projectId: ProjectId) =>
 
 export const useIssueStatus = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: IssueStatus | IssueStatusUpdate) =>
-      runApi((api) =>
-        api.issues.setIssueStatus({
-          params: issueParams(projectId, issueId),
-          payload: statusPayload(input),
-        }),
-      ),
+  return useApiMutation({
+    mutation: (input: IssueStatus | IssueStatusUpdate, api) =>
+      api.issues.setIssueStatus({
+        params: issueParams(projectId, issueId),
+        payload: statusPayload(input),
+      }),
     onSuccess: async (issue) => {
       await queryClient.cancelQueries({ queryKey: issueQueries.all(projectId) })
       queryClient.setQueriesData<Issue>(
@@ -389,9 +386,8 @@ export const useIssueStatus = (projectId: ProjectId, issueId: IssueId) => {
 
 export const useDeleteIssue = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      runApi((api) => api.issues.deleteIssue({ params: issueParams(projectId, issueId) })),
+  return useApiMutation({
+    mutation: (_: void, api) => api.issues.deleteIssue({ params: issueParams(projectId, issueId) }),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: issueQueries.detailScope(projectId, issueId) })
       await queryClient.invalidateQueries({ queryKey: issueQueries.lists(projectId) })

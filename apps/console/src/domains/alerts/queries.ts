@@ -5,7 +5,6 @@ import type {
   ProjectId,
 } from "@watchpost/contract"
 
-import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { apiQuery, projectScope } from "#/shared/query/queries.ts"
@@ -35,49 +34,44 @@ export const alertQueries = {
 
 export const useCreateAlertRule = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (payload: CreateAlertRuleArgs["payload"]) =>
-      runApi((api) =>
-        api.alerts.createAlertRule({
-          params: { projectId },
-          payload,
-        }),
-      ),
+    (payload: CreateAlertRuleArgs["payload"], api) =>
+      api.alerts.createAlertRule({
+        params: { projectId },
+        payload,
+      }),
     () => [alertQueries.rules(projectId).queryKey],
   )
 
 export const useUpdateAlertRule = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (input: {
-      readonly ruleId: AlertRuleView["id"]
-      readonly payload: CreateAlertRuleArgs["payload"]
-    }) =>
-      runApi((api) =>
-        api.alerts.updateAlertRule({
-          params: { projectId, ruleId: input.ruleId },
-          payload: input.payload,
-        }),
-      ),
+    (
+      input: {
+        readonly ruleId: AlertRuleView["id"]
+        readonly payload: CreateAlertRuleArgs["payload"]
+      },
+      api,
+    ) =>
+      api.alerts.updateAlertRule({
+        params: { projectId, ruleId: input.ruleId },
+        payload: input.payload,
+      }),
     () => [alertQueries.rules(projectId).queryKey],
   )
 
 export const useDeleteAlertRule = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (ruleId: AlertRuleView["id"]) =>
-      runApi((api) =>
-        api.alerts.deleteAlertRule({
-          params: { projectId, ruleId },
-        }),
-      ),
+    (ruleId: AlertRuleView["id"], api) =>
+      api.alerts.deleteAlertRule({
+        params: { projectId, ruleId },
+      }),
     () => [alertQueries.rules(projectId).queryKey],
   )
 
 export const useRetryAlertDelivery = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (deliveryId: string) =>
-      runApi((api) =>
-        api.alerts.retryAlertDelivery({
-          params: { projectId, deliveryId },
-        }),
-      ),
+    (deliveryId: string, api) =>
+      api.alerts.retryAlertDelivery({
+        params: { projectId, deliveryId },
+      }),
     () => [alertQueries.deliveriesPrefix(projectId)],
   )

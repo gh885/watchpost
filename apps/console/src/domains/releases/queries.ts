@@ -104,13 +104,14 @@ export const releaseQueries = {
 
 export const useUpdateReleaseStatus = (version: string) =>
   useInvalidatingMutation(
-    ({ projectId, status }: { readonly projectId: ProjectId; readonly status: ReleaseStatus }) =>
-      runApi((api) =>
-        api.releases.updateRelease({
-          params: { projectId, version },
-          payload: { status },
-        }),
-      ),
+    (
+      { projectId, status }: { readonly projectId: ProjectId; readonly status: ReleaseStatus },
+      api,
+    ) =>
+      api.releases.updateRelease({
+        params: { projectId, version },
+        payload: { status },
+      }),
     (_, { projectId }) => [
       releaseQueries.detailScope(projectId, version),
       releaseQueries.lists(projectId),

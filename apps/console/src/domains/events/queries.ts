@@ -8,7 +8,6 @@ import type {
   ProjectId,
 } from "@watchpost/contract"
 
-import { runApi } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/config.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
@@ -105,43 +104,44 @@ export const feedbackQueries = {
 
 export function useDeleteEventAttachment(projectId: ProjectId) {
   return useInvalidatingMutation(
-    ({
-      eventId,
-      attachmentId,
-    }: {
-      readonly eventId: EventId
-      readonly attachmentId: AttachmentId
-    }) =>
-      runApi((api) =>
-        api.events.deleteEventAttachment({ params: { projectId, eventId, attachmentId } }),
-      ),
+    (
+      {
+        eventId,
+        attachmentId,
+      }: {
+        readonly eventId: EventId
+        readonly attachmentId: AttachmentId
+      },
+      api,
+    ) => api.events.deleteEventAttachment({ params: { projectId, eventId, attachmentId } }),
     () => [projectScope(projectId)],
   )
 }
 
 export function useUpdateFeedbackStatus(projectId: ProjectId) {
   return useInvalidatingMutation(
-    ({
-      feedbackId,
-      status,
-    }: {
-      readonly feedbackId: FeedbackId
-      readonly status: FeedbackStatus
-    }) =>
-      runApi((api) =>
-        api.feedback.updateFeedbackStatus({
-          params: { projectId, feedbackId },
-          payload: { status },
-        }),
-      ),
+    (
+      {
+        feedbackId,
+        status,
+      }: {
+        readonly feedbackId: FeedbackId
+        readonly status: FeedbackStatus
+      },
+      api,
+    ) =>
+      api.feedback.updateFeedbackStatus({
+        params: { projectId, feedbackId },
+        payload: { status },
+      }),
     () => [projectScope(projectId)],
   )
 }
 
 export function useDeleteFeedback(projectId: ProjectId) {
   return useInvalidatingMutation(
-    (feedbackId: FeedbackId) =>
-      runApi((api) => api.feedback.deleteFeedback({ params: { projectId, feedbackId } })),
+    (feedbackId: FeedbackId, api) =>
+      api.feedback.deleteFeedback({ params: { projectId, feedbackId } }),
     () => [projectScope(projectId)],
   )
 }

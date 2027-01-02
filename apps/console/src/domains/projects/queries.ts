@@ -1,10 +1,4 @@
-import {
-  queryOptions,
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import type {
   CreateProjectArgs,
   CreateProjectKeyArgs,
@@ -19,7 +13,7 @@ import type {
 import { useActiveOrganization } from "#/auth/organization.ts"
 import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
-import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { useApiMutation, useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import {
   apiInfiniteQuery,
   apiQuery,
@@ -53,13 +47,11 @@ export const projectConfigQueries = {
 
 export const useUpdateProjectConfig = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (payload: UpdateProjectConfigArgs["payload"]) =>
-      runApi((api) =>
-        api.projects.updateProjectConfig({
-          params: { projectId },
-          payload,
-        }),
-      ),
+    (payload: UpdateProjectConfigArgs["payload"], api) =>
+      api.projects.updateProjectConfig({
+        params: { projectId },
+        payload,
+      }),
     () => [[...projectScope(projectId), "config"]],
   )
 
@@ -131,8 +123,7 @@ export function useProjects(projectId?: ProjectId) {
 export const useCreateProject = () => {
   const { organizationId } = useActiveOrganization()
   return useInvalidatingMutation(
-    (payload: CreateProjectArgs["payload"]) =>
-      runApi((api) => api.projects.createProject({ payload })),
+    (payload: CreateProjectArgs["payload"], api) => api.projects.createProject({ payload }),
     () => [projectQueries.byOrganization(organizationId)],
   )
 }
@@ -140,13 +131,11 @@ export const useCreateProject = () => {
 export const useUpdateProject = (projectId: ProjectId) => {
   const { organizationId } = useActiveOrganization()
   return useInvalidatingMutation(
-    (payload: UpdateProjectArgs["payload"]) =>
-      runApi((api) =>
-        api.projects.updateProject({
-          params: { projectId },
-          payload,
-        }),
-      ),
+    (payload: UpdateProjectArgs["payload"], api) =>
+      api.projects.updateProject({
+        params: { projectId },
+        payload,
+      }),
     () => [projectQueries.byOrganization(organizationId)],
   )
 }
@@ -154,8 +143,8 @@ export const useUpdateProject = (projectId: ProjectId) => {
 export const useDeleteProject = (projectId: ProjectId) => {
   const { organizationId } = useActiveOrganization()
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => runApi((api) => api.projects.deleteProject({ params: { projectId } })),
+  return useApiMutation({
+    mutation: (_: void, api) => api.projects.deleteProject({ params: { projectId } }),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: projectScope(projectId) })
       await queryClient.invalidateQueries({
@@ -167,50 +156,45 @@ export const useDeleteProject = (projectId: ProjectId) => {
 
 export const useCreateProjectKey = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (input?: CreateProjectKeyArgs["payload"]) =>
-      runApi((api) =>
-        api.projects.createProjectKey({
-          params: { projectId },
-          payload: compact({ name: input?.name }),
-        }),
-      ),
+    (input: CreateProjectKeyArgs["payload"] | undefined, api) =>
+      api.projects.createProjectKey({
+        params: { projectId },
+        payload: compact({ name: input?.name }),
+      }),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
 
 export const useUpdateProjectKey = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    ({
-      publicKey,
-      name,
-      enabled,
-    }: Pick<UpdateProjectKeyArgs["params"], "publicKey"> & UpdateProjectKeyArgs["payload"]) =>
-      runApi((api) =>
-        api.projects.updateProjectKey({
-          params: { projectId, publicKey },
-          payload: compact({ name, enabled }),
-        }),
-      ),
+    (
+      {
+        publicKey,
+        name,
+        enabled,
+      }: Pick<UpdateProjectKeyArgs["params"], "publicKey"> & UpdateProjectKeyArgs["payload"],
+      api,
+    ) =>
+      api.projects.updateProjectKey({
+        params: { projectId, publicKey },
+        payload: compact({ name, enabled }),
+      }),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
 
 export const useDeleteProjectKey = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (publicKey: string) =>
-      runApi((api) =>
-        api.projects.deleteProjectKey({
-          params: { projectId, publicKey },
-        }),
-      ),
+    (publicKey: string, api) =>
+      api.projects.deleteProjectKey({
+        params: { projectId, publicKey },
+      }),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
 
 export const useDeleteArtifactBundle = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (bundleId: string) =>
-      runApi((api) =>
-        api.artifacts.deleteArtifactBundle({
-          params: { projectId, bundleId },
-        }),
-      ),
+    (bundleId: string, api) =>
+      api.artifacts.deleteArtifactBundle({
+        params: { projectId, bundleId },
+      }),
     () => [artifactQueries.all(projectId)],
   )
