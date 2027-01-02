@@ -159,9 +159,6 @@ const buildRequest = (monitor: DueUptimeMonitor): HttpClientRequest.HttpClientRe
   return request
 }
 
-const discardBody = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
-  response.stream.pipe(Stream.take(1), Stream.runDrain, Effect.ignore)
-
 const failureOutcome = (
   reason: UptimeFailureReason,
   durationMs: number,
@@ -182,7 +179,6 @@ const evaluateFinalResponse = (
 ): Effect.Effect<ProbeOutcome, HttpClientError.HttpClientError> =>
   Effect.gen(function* () {
     if (!isExpectedUptimeStatus(response.status, monitor.expectedStatus)) {
-      yield* discardBody(response)
       const expectedLabel = Option.match(monitor.expectedStatus, {
         onNone: () => "2xx",
         onSome: (code) => String(code),
@@ -207,8 +203,6 @@ const evaluateFinalResponse = (
           "响应正文未包含预期关键字",
         )
       }
-    } else {
-      yield* discardBody(response)
     }
 
     return {
@@ -225,7 +219,7 @@ const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonit
   const elapsed = Effect.map(Clock.currentTimeMillis, (now) =>
     Math.max(0, Math.round(now - startedAt)),
   )
-  const baseClient = yield* HttpClient.HttpClient
+  const baseClient = yield* Effect.map(HttpClient.HttpClient, HttpClient.withScope)
   const client = monitor.followRedirects
     ? baseClient.pipe(HttpClient.followRedirects(MAX_UPTIME_REDIRECTS))
     : baseClient
@@ -236,7 +230,6 @@ const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonit
     if (monitor.followRedirects && REDIRECT_STATUSES.has(response.status)) {
       const location = Headers.get(response.headers, "location")
       if (Option.isSome(location)) {
-        yield* discardBody(response)
         const baseUrl = response.url === "" ? monitor.url : response.url
         const nextUrl = URL.parse(location.value, baseUrl)
         const durationMs = yield* elapsed
@@ -258,6 +251,7 @@ const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonit
     }
     return yield* evaluateFinalResponse(response, monitor, elapsed)
   }).pipe(
+    Effect.scoped,
     Effect.timeoutOption(Duration.millis(monitor.timeoutMs)),
     Effect.flatMap(
       Option.match({

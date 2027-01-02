@@ -1,4 +1,5 @@
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/db"
+import { TimeoutError } from "@watchpost/failure"
 import {
   IngestItemPayloadSchema,
   type DataCategory,
@@ -17,7 +18,7 @@ import { Database } from "@watchpost/postgres"
 import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../queue/polling.ts"
-import { runWithLeaseTimeout } from "./failure.ts"
+import { runIngest } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
 import { recordInvalidOutcome } from "./outcomes.ts"
 
@@ -132,7 +133,7 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         )
 
       const execute = Effect.fn("ingest.item.process")(function* (delivery: ItemDelivery) {
-        return yield* runWithLeaseTimeout(
+        return yield* runIngest(
           commitIngest(
             database,
             delivery.payload.projectId,
@@ -142,8 +143,6 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
             ),
           ),
           {
-            leaseSeconds: options.leaseSeconds,
-            timeoutReason: "入站项处理超时",
             errorMessage: "入站项处理失败",
             logContext: {
               itemType: delivery.payload.kind,
@@ -164,7 +163,9 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         maxAttempts: options.maxAttempts,
         backoffCapSeconds: options.retryBackoffCapSeconds,
         concurrency: options.concurrency,
-        claim: (limit) => queue.claim(options.leaseSeconds, limit),
+        leaseSeconds: options.leaseSeconds,
+        timeoutFailure: new TimeoutError({ reason: "入站项处理超时" }),
+        claim: queue.claim,
         execute,
         exhaust: queue.exhaust,
         complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),
