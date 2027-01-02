@@ -33,49 +33,36 @@ const fromOutcomeKeys = <T>(build: (key: UsageOutcomeKey) => T): Record<UsageOut
   clientDiscard: build("clientDiscard"),
 })
 
-export const outcomeLabel = (t: TFunction<"settings">, key: UsageOutcomeKey | "total"): string => {
-  switch (key) {
-    case "total":
-      return t("usage.outcome.total")
-    case "accepted":
-      return t("usage.outcome.accepted")
-    case "filtered":
-      return t("usage.outcome.filtered")
-    case "rateLimited":
-      return t("usage.outcome.rateLimited")
-    case "invalid":
-      return t("usage.outcome.invalid")
-    case "clientDiscard":
-      return t("usage.outcome.clientDiscard")
-    default:
-      return key satisfies never
-  }
-}
+type SettingsLabel = (t: TFunction<"settings">) => string
+
+const outcomeLabels = {
+  total: (t) => t("usage.outcome.total"),
+  accepted: (t) => t("usage.outcome.accepted"),
+  filtered: (t) => t("usage.outcome.filtered"),
+  rateLimited: (t) => t("usage.outcome.rateLimited"),
+  invalid: (t) => t("usage.outcome.invalid"),
+  clientDiscard: (t) => t("usage.outcome.clientDiscard"),
+} satisfies Record<UsageOutcomeKey | "total", SettingsLabel>
+
+export const outcomeLabel = (t: TFunction<"settings">, key: UsageOutcomeKey | "total"): string =>
+  outcomeLabels[key](t)
 
 export const categoryLabel = (t: TFunction<"settings">, category: UsageCategory): string =>
   category === "transaction" ? t("usage.category.transaction") : t("usage.category.error")
+
+const summaryLabels = {
+  total: (t, category) => t("usage.cards.total", { category }),
+  accepted: (t, category) => t("usage.cards.accepted", { category }),
+  filtered: (t, category) => t("usage.cards.filtered", { category }),
+  rateLimited: (t, category) => t("usage.cards.rateLimited", { category }),
+  invalid: (t, category) => t("usage.cards.invalid", { category }),
+} satisfies Record<UsageSummaryKey, (t: TFunction<"settings">, category: string) => string>
 
 export const summaryLabel = (
   t: TFunction<"settings">,
   category: UsageCategory,
   key: UsageSummaryKey,
-): string => {
-  const name = categoryLabel(t, category)
-  switch (key) {
-    case "total":
-      return t("usage.cards.total", { category: name })
-    case "accepted":
-      return t("usage.cards.accepted", { category: name })
-    case "filtered":
-      return t("usage.cards.filtered", { category: name })
-    case "rateLimited":
-      return t("usage.cards.rateLimited", { category: name })
-    case "invalid":
-      return t("usage.cards.invalid", { category: name })
-    default:
-      return key satisfies never
-  }
-}
+): string => summaryLabels[key](t, categoryLabel(t, category))
 
 export type ProjectUsageRow = {
   readonly projectId: ProjectId

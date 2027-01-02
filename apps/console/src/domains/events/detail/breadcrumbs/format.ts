@@ -20,64 +20,34 @@ export type FilterOption =
       readonly label: string
     }
 
-export const filterTypeKey = (type: string): string => {
-  switch (type) {
-    case "user":
-    case "ui":
-      return "ui"
-    case "navigation":
-    case "debug":
-    case "info":
-    case "error":
-    case "http":
-    case "warning":
-    case "query":
-    case "system":
-    case "session":
-    case "transaction":
-    case "device":
-    case "network":
-    case "connectivity":
-      return type
-    default:
-      return "default"
-  }
+type IssuesLabel = (t: TFunction<"issues">) => string
+
+const typeLabels: Readonly<Record<string, IssuesLabel>> = {
+  ui: (t) => t("detail.breadcrumbs.type.ui"),
+  navigation: (t) => t("detail.breadcrumbs.type.navigation"),
+  debug: (t) => t("detail.breadcrumbs.type.debug"),
+  info: (t) => t("detail.breadcrumbs.type.info"),
+  error: (t) => t("detail.breadcrumbs.type.error"),
+  http: (t) => t("detail.breadcrumbs.type.http"),
+  warning: (t) => t("detail.breadcrumbs.type.warning"),
+  query: (t) => t("detail.breadcrumbs.type.query"),
+  system: (t) => t("detail.breadcrumbs.type.system"),
+  session: (t) => t("detail.breadcrumbs.type.session"),
+  transaction: (t) => t("detail.breadcrumbs.type.transaction"),
+  device: (t) => t("detail.breadcrumbs.type.device"),
+  network: (t) => t("detail.breadcrumbs.type.network"),
+  connectivity: (t) => t("detail.breadcrumbs.type.connectivity"),
 }
 
-export const typeFilterLabel = (type: string, t: TFunction<"issues">): string => {
-  switch (type) {
-    case "ui":
-      return t("detail.breadcrumbs.type.ui")
-    case "navigation":
-      return t("detail.breadcrumbs.type.navigation")
-    case "debug":
-      return t("detail.breadcrumbs.type.debug")
-    case "info":
-      return t("detail.breadcrumbs.type.info")
-    case "error":
-      return t("detail.breadcrumbs.type.error")
-    case "http":
-      return t("detail.breadcrumbs.type.http")
-    case "warning":
-      return t("detail.breadcrumbs.type.warning")
-    case "query":
-      return t("detail.breadcrumbs.type.query")
-    case "system":
-      return t("detail.breadcrumbs.type.system")
-    case "session":
-      return t("detail.breadcrumbs.type.session")
-    case "transaction":
-      return t("detail.breadcrumbs.type.transaction")
-    case "device":
-      return t("detail.breadcrumbs.type.device")
-    case "network":
-      return t("detail.breadcrumbs.type.network")
-    case "connectivity":
-      return t("detail.breadcrumbs.type.connectivity")
-    default:
-      return t("detail.breadcrumbs.type.default")
-  }
+const defaultTypeLabel: IssuesLabel = (t) => t("detail.breadcrumbs.type.default")
+
+export const filterTypeKey = (type: string): string => {
+  if (type === "user") return "ui"
+  return Object.hasOwn(typeLabels, type) ? type : "default"
 }
+
+export const typeFilterLabel = (type: string, t: TFunction<"issues">): string =>
+  (typeLabels[type] ?? defaultTypeLabel)(t)
 
 const titleCase = (value: string): string =>
   value

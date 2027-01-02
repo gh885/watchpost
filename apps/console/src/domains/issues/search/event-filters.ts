@@ -20,43 +20,29 @@ import {
 
 const NON_TAG_FIELD_KEYS = new Set<string>(["id", "title", "event.type", "level", "timestamp"])
 
+type IssuesLabel = (t: TFunction<"issues">) => string
+
+const eventFieldLabels = {
+  id: (t) => t("detail.eventSearch.keyId"),
+  title: (t) => t("detail.eventSearch.keyTitle"),
+  "event.type": (t) => t("detail.eventSearch.keyType"),
+  level: (t) => t("search.keyLevel"),
+  release: (t) => t("search.keyRelease"),
+  transaction: (t) => t("detail.eventSearch.keyTransaction"),
+  trace: (t) => t("detail.eventSearch.keyTrace"),
+  user: (t) => t("detail.eventSearch.keyUser"),
+  browser: (t) => t("detail.eventSearch.keyBrowser"),
+  os: (t) => t("detail.eventSearch.keyOs"),
+  device: (t) => t("detail.eventSearch.keyDevice"),
+  url: (t) => t("detail.eventSearch.keyUrl"),
+  platform: (t) => t("detail.eventSearch.keyPlatform"),
+  timestamp: (t) => t("detail.eventSearch.keyTimestamp"),
+} satisfies Record<(typeof EVENT_SEARCH_FIELD_KEYS)[number], IssuesLabel>
+
 const eventFieldDescription = (
   key: (typeof EVENT_SEARCH_FIELD_KEYS)[number],
   t: TFunction<"issues">,
-): string => {
-  switch (key) {
-    case "id":
-      return t("detail.eventSearch.keyId")
-    case "title":
-      return t("detail.eventSearch.keyTitle")
-    case "event.type":
-      return t("detail.eventSearch.keyType")
-    case "level":
-      return t("search.keyLevel")
-    case "release":
-      return t("search.keyRelease")
-    case "transaction":
-      return t("detail.eventSearch.keyTransaction")
-    case "trace":
-      return t("detail.eventSearch.keyTrace")
-    case "user":
-      return t("detail.eventSearch.keyUser")
-    case "browser":
-      return t("detail.eventSearch.keyBrowser")
-    case "os":
-      return t("detail.eventSearch.keyOs")
-    case "device":
-      return t("detail.eventSearch.keyDevice")
-    case "url":
-      return t("detail.eventSearch.keyUrl")
-    case "platform":
-      return t("detail.eventSearch.keyPlatform")
-    case "timestamp":
-      return t("detail.eventSearch.keyTimestamp")
-    default:
-      return key satisfies never
-  }
-}
+): string => eventFieldLabels[key](t)
 
 const eventFieldKeyOptions = (
   queryClient: QueryClient,

@@ -9,50 +9,43 @@ import { nullableIntStringSchema } from "#/shared/schema.ts"
 
 export const tokenExpiryDaysSchema = nullableIntStringSchema(TokenExpiresInDaysSchema, "invalid")
 
+type SettingsLabel = (t: TFunction<"settings">) => string
+
+const resourceLabels = {
+  project: (t) => t("tokens.permissions.project"),
+  event: (t) => t("tokens.permissions.event"),
+  alert: (t) => t("tokens.permissions.alert"),
+} satisfies Record<PermissionResourceId, SettingsLabel>
+
+const resourceDescriptions = {
+  project: (t) => t("tokens.permissions.projectDescription"),
+  event: (t) => t("tokens.permissions.eventDescription"),
+  alert: (t) => t("tokens.permissions.alertDescription"),
+} satisfies Record<PermissionResourceId, SettingsLabel>
+
 export function permissionResourceLabel(
   t: TFunction<"settings">,
   id: PermissionResourceId,
 ): string {
-  switch (id) {
-    case "project":
-      return t("tokens.permissions.project")
-    case "event":
-      return t("tokens.permissions.event")
-    case "alert":
-      return t("tokens.permissions.alert")
-    default:
-      return id satisfies never
-  }
+  return resourceLabels[id](t)
 }
 
 export function permissionResourceDescription(
   t: TFunction<"settings">,
   id: PermissionResourceId,
 ): string {
-  switch (id) {
-    case "project":
-      return t("tokens.permissions.projectDescription")
-    case "event":
-      return t("tokens.permissions.eventDescription")
-    case "alert":
-      return t("tokens.permissions.alertDescription")
-    default:
-      return id satisfies never
-  }
+  return resourceDescriptions[id](t)
 }
+
+const levelLabels = {
+  none: (t) => t("tokens.permissions.none"),
+  read: (t) => t("tokens.permissions.read"),
+  write: (t) => t("tokens.permissions.write"),
+} satisfies Record<PermissionLevelId | "none", SettingsLabel>
 
 export function permissionLevelLabel(
   t: TFunction<"settings">,
   level: PermissionLevelId | "none",
 ): string {
-  switch (level) {
-    case "none":
-      return t("tokens.permissions.none")
-    case "read":
-      return t("tokens.permissions.read")
-    case "write":
-      return t("tokens.permissions.write")
-    default:
-      return level satisfies never
-  }
+  return levelLabels[level](t)
 }

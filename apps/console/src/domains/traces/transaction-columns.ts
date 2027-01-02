@@ -30,27 +30,19 @@ export const NUMERIC_COLUMNS: readonly NumericTransactionColumn[] = [
   { key: "user_misery", field: "user_misery", format: formatMisery },
 ]
 
-export const transactionColumnLabel = (t: TFunction<"traces">, key: NumericSortKey): string => {
-  switch (key) {
-    case "tpm":
-      return t("columns.tpm")
-    case "p50":
-      return t("columns.p50")
-    case "p75":
-      return t("columns.p75")
-    case "p95":
-      return t("columns.p95")
-    case "p99":
-      return t("columns.p99")
-    case "failure_rate":
-      return t("columns.failureRate")
-    case "apdex":
-      return t("columns.apdex")
-    case "users":
-      return t("columns.users")
-    case "user_misery":
-      return t("columns.userMisery")
-    default:
-      return key satisfies never
-  }
-}
+type TracesLabel = (t: TFunction<"traces">) => string
+
+const columnLabels = {
+  tpm: (t) => t("columns.tpm"),
+  p50: (t) => t("columns.p50"),
+  p75: (t) => t("columns.p75"),
+  p95: (t) => t("columns.p95"),
+  p99: (t) => t("columns.p99"),
+  failure_rate: (t) => t("columns.failureRate"),
+  apdex: (t) => t("columns.apdex"),
+  users: (t) => t("columns.users"),
+  user_misery: (t) => t("columns.userMisery"),
+} satisfies Record<NumericSortKey, TracesLabel>
+
+export const transactionColumnLabel = (t: TFunction<"traces">, key: NumericSortKey): string =>
+  columnLabels[key](t)

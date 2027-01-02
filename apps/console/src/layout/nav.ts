@@ -46,44 +46,30 @@ export function useActiveSettingsScope(): SettingsScope {
   })
 }
 
-export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string => {
-  switch (section) {
-    case "issues":
-      return t("sections.issues")
-    case "events":
-      return t("sections.explore")
-    case "performance":
-      return t("sections.performance")
-    case "dashboards":
-      return t("sections.dashboards")
-    case "monitors":
-      return t("sections.monitors")
-    case "settings":
-      return t("sections.settings")
-    default:
-      return section satisfies never
-  }
-}
+type NavLabel = (t: TFunction<"nav">) => string
 
-export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string => {
-  switch (view) {
-    case "feed":
-      return t("issues.feed")
-    case "errors":
-      return t("issues.errors")
-    case "metrics":
-      return t("issues.metrics")
-    case "warnings":
-      return t("issues.warnings")
-    case "feedback":
-      return t("issues.feedback")
-    case "autofix":
-      return t("issues.overview")
-    case "recent":
-      return t("issues.recent")
-    case "views":
-      return t("issues.views")
-    default:
-      return view satisfies never
-  }
-}
+const sectionLabels = {
+  issues: (t) => t("sections.issues"),
+  events: (t) => t("sections.explore"),
+  performance: (t) => t("sections.performance"),
+  dashboards: (t) => t("sections.dashboards"),
+  monitors: (t) => t("sections.monitors"),
+  settings: (t) => t("sections.settings"),
+} satisfies Record<SectionId, NavLabel>
+
+export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string =>
+  sectionLabels[section](t)
+
+const issueViewLabels = {
+  feed: (t) => t("issues.feed"),
+  errors: (t) => t("issues.errors"),
+  metrics: (t) => t("issues.metrics"),
+  warnings: (t) => t("issues.warnings"),
+  feedback: (t) => t("issues.feedback"),
+  autofix: (t) => t("issues.overview"),
+  recent: (t) => t("issues.recent"),
+  views: (t) => t("issues.views"),
+} satisfies Record<IssueFeedView, NavLabel>
+
+export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string =>
+  issueViewLabels[view](t)
