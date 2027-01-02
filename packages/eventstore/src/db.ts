@@ -10,6 +10,7 @@ export {
 } from "./attachments/attachment-store.ts"
 export {
   EventStore,
+  deleteIssueEvents,
   type EventFilters,
   type EventMetadata,
   type IssueEventEdge,

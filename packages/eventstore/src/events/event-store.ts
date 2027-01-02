@@ -22,7 +22,9 @@ import {
   decodeMsCursorPage,
   decodeRow,
   decodeRows,
+  deleteBatch,
   deleteInBatches,
+  type Queryable,
   epochOf,
   inOrEq,
   msCursorBefore,
@@ -36,6 +38,7 @@ import { parseEventSearch, searchParseError } from "@watchpost/search"
 import { transactionRoot } from "@watchpost/traces/db"
 import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
 import { and, asc, desc, eq, gte, inArray, lt, notExists, sql } from "drizzle-orm"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Option, Layer, Result } from "effect"
 
@@ -119,13 +122,54 @@ const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
 
 const projectIdsCondition = (projectIds: readonly string[]) => inOrEq(events.projectId, projectIds)
 
-const eventKey = (projectId: ProjectId, eventId: EventId) =>
+const eventKey = (projectId: ProjectId | AnyPgColumn, eventId: EventId | AnyPgColumn) =>
   and(eq(events.projectId, projectId), eq(events.eventId, eventId))
 
-const nodeKey = and(
-  eq(events.projectId, eventNodes.projectId),
-  eq(events.eventId, eventNodes.eventId),
-)
+const nodeKey = eventKey(eventNodes.projectId, eventNodes.eventId)
+
+const unreferenced = (
+  db: Queryable,
+  projectId: ProjectId | AnyPgColumn,
+  eventId: EventId | AnyPgColumn,
+) => {
+  const indexed = db
+    .select({ one: sql`1` })
+    .from(events)
+    .where(eventKey(projectId, eventId))
+  const roots = transactionRoot(db, projectId, eventId)
+  return sql`${notExists(indexed)} and ${notExists(roots)}`
+}
+
+export const deleteIssueEvents = Effect.fn("eventstore.deleteIssueEvents")(function* (
+  projectId: ProjectId,
+  issueId: IssueId,
+  batchSize: number,
+) {
+  const db = yield* TxDb
+  const target = sql`${events.projectId} = ${projectId} and ${events.issueId} = ${issueId}`
+  const orphan = unreferenced(db, eventNodes.projectId, eventNodes.eventId)
+  let size = batchSize
+  while (size > 0 && size === batchSize) {
+    const removed = yield* deleteBatch(db, events, target, batchSize)
+      .returning({ eventId: events.eventId })
+      .pipe(atDatabase)
+    size = removed.length
+    if (size === 0) break
+    yield* db
+      .delete(eventNodes)
+      .where(
+        and(
+          eq(eventNodes.projectId, projectId),
+          inArray(
+            eventNodes.eventId,
+            removed.map((row) => row.eventId),
+          ),
+          orphan,
+        ),
+      )
+      .pipe(atDatabase)
+  }
+})
 
 const insertBody = Effect.fn("EventStore.insertBody")(function* (
   event: ProjectEvent,
@@ -137,17 +181,12 @@ const insertBody = Effect.fn("EventStore.insertBody")(function* (
     project_id: projectId,
     event: { event_id: eventId },
   } = event
-  const indexed = db
-    .select({ one: sql`1` })
-    .from(events)
-    .where(eventKey(projectId, eventId))
-  const roots = transactionRoot(db, projectId, eventId)
   const inserted = yield* putNode(
     db,
     event,
     toDate(receivedAt),
     compressedRaw,
-    sql`${notExists(indexed)} and ${notExists(roots)}`,
+    unreferenced(db, projectId, eventId),
   )
   if (!inserted) return yield* new DuplicateEvent({ eventId })
   return undefined
@@ -456,12 +495,7 @@ export class EventStore extends Context.Service<
         const nodesCount = yield* deleteInBatches(
           db,
           eventNodes,
-          sql`${lt(eventNodes.receivedAt, before)} and ${notExists(
-            db
-              .select({ one: sql`1` })
-              .from(events)
-              .where(nodeKey),
-          )} and ${notExists(transactionRoot(db, eventNodes.projectId, eventNodes.eventId))}`,
+          sql`${lt(eventNodes.receivedAt, before)} and ${unreferenced(db, eventNodes.projectId, eventNodes.eventId)}`,
           batchSize,
         )
         return { events: eventsCount, nodes: nodesCount }

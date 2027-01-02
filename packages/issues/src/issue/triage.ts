@@ -1,4 +1,4 @@
-import { events } from "@watchpost/eventstore/db"
+import { deleteIssueEvents } from "@watchpost/eventstore/db"
 import { CorruptError, NotFoundError } from "@watchpost/failure"
 import {
   Db,
@@ -206,12 +206,7 @@ export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
   const { rows } = yield* lockIssueGroups(db, projectId, [issueId])
   if (rows.length === 0) return false
   const target = issueTarget(projectId, issueId)
-  yield* deleteInBatches(
-    db,
-    events,
-    sql`${events.projectId} = ${projectId} and ${events.issueId} = ${issueId}`,
-    DELETE_BATCH_SIZE,
-  )
+  yield* deleteIssueEvents(projectId, issueId, DELETE_BATCH_SIZE)
   yield* deleteInBatches(
     db,
     issueOccurrences,

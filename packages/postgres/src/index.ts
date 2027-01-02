@@ -25,7 +25,7 @@ export {
   decodeRow,
   decodeRows,
 } from "./failure.ts"
-export { deleteInBatches } from "./batch.ts"
+export { deleteBatch, deleteInBatches } from "./batch.ts"
 export {
   combineSql,
   containsPattern,
