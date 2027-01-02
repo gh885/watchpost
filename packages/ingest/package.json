@@ -16,6 +16,7 @@
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
     "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",
     "@watchpost/traces": "workspace:*",

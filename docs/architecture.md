@@ -5,7 +5,7 @@
 - 领域包统一两个出口：根入口（`src/index.ts`，浏览器安全的纯 Schema / Brand ID / 纯函数，不得引入 `node:` 内建或存储，浏览器与契约只许用它）与 `./db`（`src/db.ts`，Drizzle 表 + 服务 + 仅 Node 可用的函数与运维查询）。包内按聚合分目录，单聚合包以包根为聚合：`model.ts` 是纯领域定义，`schema.ts` 是 Drizzle 表，二者互不依赖也不依赖服务文件；一个 `Context.Service` 一个文件，文件名为类名的 kebab-case，Layer 以 `static readonly layer` 挂在类上且只做声明与接线，SQL 与逻辑按能力拆文件并由 `lint/watchpost.ts` 机审；跨包不建数据库外键，归属校验由调用方显式保证；跨域查询与清理经所有者包导出函数，不直接导入他域表（`issues` 例外，直接使用 `eventstore` 的真实 `events` 表，`eventstore` 不反向依赖 `issues`）；跨领域共享的实体标识（`ProjectId`、`OrganizationId`、`TeamId`、`IssueId` 与 slug 规则）归 `wire`，单领域实体标识归所属领域包。无存储的纯词汇包（`wire`、`events`、`envelope`、`search`）只保留根入口且须浏览器安全；依赖 `node:` 内建的入站过滤引擎归 `relay`，不入词汇包。
 - 依赖严格单向无环（`.fallowrc.json` 与 `vite.config.ts` 机审）：`apps/*` 零互引；`apps/console` 仅依赖 `@watchpost/contract`；跨领域写入管线收口在 `@watchpost/ingest`；搜索语法引擎收口在 `@watchpost/search`。
 - 时间范围统一半开区间 `[start, end)`；并发不变量由数据库约束与行锁承载；Schema 只做边界解码；迁移统一收在根 `drizzle/`。
-- 接收时间与项目配置快照在入口固化，重试不得以当前配置替换任务。
+- 接收时间与项目配置快照在入口固化，重试不得以当前配置替换任务。项目是否启用不属于快照。
 - 性能问题的检测证据与原始 check-in 配置属于入站事实词汇，不依附问题存储或监控归一化；共用模型不得导致检测、协议解析与领域存储互相依赖。原始 schedule unit 保持宽字符串，合法性与默认值由监控领域归一化。参考 Sentry `src/sentry/issues/issue_occurrence.py`、`src/sentry/monitors/types.py`；不沿用 Django 实体、整数 GroupType 注册或 Kafka 传输模型。
 - 外部通知一律经同事务 Outbox 发布，禁止在业务事务内发起外部 HTTP/SMTP。
 - span 命名与函数名一致（`<域>.<动作>`），路径标识用 `Effect.annotateCurrentSpan`，不另起 `Effect.withSpan`。
@@ -15,6 +15,10 @@
 参考 Sentry `src/sentry/post_process_forwarder/post_process_forwarder.py` 的“先处理后提交 offset”；不沿用 Kafka 分区分配与 Arroyo，改由 PostgreSQL 事务级 advisory lock 串行化同名消费者的处理与游标重置。每批业务写入与游标同事务，禁止在事务内引入外部 I/O 或无限批量。过期计数事实只清理至所有消费者都已提交的位置；缺少任一游标时暂停清理。
 
 序列取号不代表提交。活动流必须使用 `READ COMMITTED`，只在插入时由默认序列取号（`CACHE 1`，不预取、不回拨）。连续批次直接消费；遇到空洞时用短暂的 `SHARE` 表锁等已取号的写事务结束，回滚到保存点释放锁，再用新快照重读至首读上界。不能把重读范围延伸至新写入，否则又会遇到未经确认的空洞。锁等待超时则整批回滚重试，不凭事实年龄跳过空洞。
+
+## 项目停用
+
+对照 Sentry `src/sentry/deletions/defaults/project.py` 的项目级生命周期边界。这里软停用而非级联销毁历史。入站写入与重放补正文先在各自事务中对启用项目取 `FOR SHARE`，与停用更新互斥。停用先提交时，任务只按有效租约确认出队，不生成业务事实或重复计入用量；写入先取得锁时，停用等业务和出队一起提交或回滚。
 
 ## 上报重放与清理
 

@@ -108,7 +108,7 @@ export const saveTransaction = Effect.fnUntraced(function* (
           data.timestamp,
         )
       }
-      return { kind: "transaction", eventId: data.event_id } as const
+      return { kind: "transaction" } as const
     }),
   )
 })

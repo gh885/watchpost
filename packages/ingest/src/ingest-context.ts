@@ -1,30 +1,31 @@
 import type { DuplicateEvent, ProjectEvent } from "@watchpost/events"
 import type { EventStore, StoreError } from "@watchpost/eventstore/db"
-import type { IngestError } from "@watchpost/inbox/db"
 import type { IssueError, IssueStore } from "@watchpost/issues/db"
 import { type Database, type Db, TxDb, lockEventLink } from "@watchpost/postgres"
 import type { ReleaseError, ReleaseStore } from "@watchpost/releases/db"
 import type { TraceStoreError } from "@watchpost/traces/db"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 import type { Digest } from "effect/crypto"
+
+import { commitIngest, type IngestCompletion } from "./commit-ingest.ts"
 
 export type SaveOptions = {
   readonly receivedAt: number
   readonly configRevision: number
-  readonly complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>
+  readonly complete: IngestCompletion
   readonly projectRoot: Option.Option<string>
 }
 
-export type SaveResult =
-  | { readonly kind: "stored"; readonly eventId: string; readonly issueId: string }
-  | { readonly kind: "transaction"; readonly eventId: string }
-  | { readonly kind: "duplicate"; readonly eventId: string }
-  | { readonly kind: "lease_lost"; readonly eventId: string }
+export type EventWrite =
+  | { readonly kind: "stored"; readonly issueId: string }
+  | { readonly kind: "transaction" }
 
-class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: unique symbol }>()(
-  "LeaseLost",
-  {},
-) {}
+export type SaveResult = { readonly eventId: string } & (
+  | EventWrite
+  | { readonly kind: "duplicate" }
+  | { readonly kind: "project_disabled" }
+  | { readonly kind: "lease_lost" }
+)
 
 export const commitEvent = Effect.fnUntraced(function* (
   deps: IngestDeps,
@@ -32,40 +33,25 @@ export const commitEvent = Effect.fnUntraced(function* (
   options: SaveOptions,
   compressedRaw: Uint8Array,
   write: Effect.Effect<
-    Extract<SaveResult, { kind: "stored" | "transaction" }>,
+    EventWrite,
     StoreError | IssueError | TraceStoreError | ReleaseError | DuplicateEvent,
     Db | TxDb
   >,
 ) {
   const eventId = event.event.event_id
-  const complete = Option.match(options.complete, {
-    onNone: () => Effect.void,
-    onSome: (effect) =>
-      Effect.flatMap(effect, (settled) => (settled ? Effect.void : Effect.fail(new LeaseLost()))),
-  })
   const lock = Effect.flatMap(TxDb, (tx) => lockEventLink(tx, event.project_id, eventId))
-  return yield* deps.database
-    .transaction(
-      lock.pipe(
-        Effect.andThen(write),
-        Effect.tap(() => complete),
+  const commit = <A, E>(body: Effect.Effect<A, E, Db | TxDb>) =>
+    commitIngest(deps.database, event.project_id, options.complete, Effect.andThen(lock, body))
+  const result = yield* commit(write).pipe(
+    Effect.catchTag("DuplicateEvent", () =>
+      commit(
+        deps.events
+          .restoreBody(event, compressedRaw)
+          .pipe(Effect.as({ kind: "duplicate" } as const)),
       ),
-    )
-    .pipe(
-      Effect.catchTag("DuplicateEvent", () =>
-        deps.database.transaction(
-          Effect.gen(function* () {
-            yield* lock
-            yield* deps.events.restoreBody(event, compressedRaw)
-            yield* complete
-            return { kind: "duplicate", eventId } as const
-          }),
-        ),
-      ),
-      Effect.catchTag("LeaseLost", () =>
-        Effect.succeed<SaveResult>({ kind: "lease_lost", eventId }),
-      ),
-    )
+    ),
+  )
+  return { ...result, eventId }
 })
 
 export const textEncoder = new TextEncoder()

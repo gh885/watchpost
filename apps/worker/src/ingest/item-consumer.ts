@@ -12,26 +12,15 @@ import {
   type ItemDelivery,
   type OutcomeRecord,
 } from "@watchpost/inbox/db"
+import { commitIngest } from "@watchpost/ingest"
 import { CronMonitorStore } from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../queue/polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
 import { recordInvalidOutcome } from "./outcomes.ts"
-
-class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
-  "ItemLeaseLost",
-  {},
-) {}
-
-type ItemProcessResult =
-  | { readonly kind: "lease_lost" }
-  | {
-      readonly kind: IngestItemPayload["kind"]
-      readonly outcome: Option.Option<OutcomeRecord>
-    }
 
 type ItemStores = {
   readonly attachments: AttachmentStore["Service"]
@@ -148,20 +137,14 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
 
       const execute = Effect.fn("ingest.item.process")(function* (delivery: ItemDelivery) {
         return yield* runWithLeaseTimeout(
-          database
-            .transaction(
-              Effect.gen(function* () {
-                const outcome = yield* saveItemInTx(stores, delivery)
-                const completed = yield* queue.complete(delivery)
-                if (!completed) return yield* new ItemLeaseLost()
-                return { kind: delivery.payload.kind, outcome } satisfies ItemProcessResult
-              }),
-            )
-            .pipe(
-              Effect.catchTag("ItemLeaseLost", () =>
-                Effect.succeed<ItemProcessResult>({ kind: "lease_lost" }),
-              ),
+          commitIngest(
+            database,
+            delivery.payload.projectId,
+            Option.some(queue.complete(delivery)),
+            saveItemInTx(stores, delivery).pipe(
+              Effect.map((outcome) => ({ kind: delivery.payload.kind, outcome })),
             ),
+          ),
           {
             leaseSeconds: options.leaseSeconds,
             timeoutReason: "入站项处理超时",
@@ -193,7 +176,7 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         completedMetric: (value) => value.kind,
         onCompleted: (delivery, value) =>
           Effect.gen(function* () {
-            if (value.kind !== "lease_lost" && Option.isSome(value.outcome)) {
+            if ("outcome" in value && Option.isSome(value.outcome)) {
               yield* recorded
                 .record(delivery.payload.projectId, delivery.payload.receivedAt, [
                   value.outcome.value,

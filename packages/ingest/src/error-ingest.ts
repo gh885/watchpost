@@ -72,7 +72,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
         grouping: { ...grouping, hash },
         compressedRaw,
       })
-      return { kind: "stored", eventId: data.event_id, issueId } as const
+      return { kind: "stored", issueId } as const
     }),
   )
 })

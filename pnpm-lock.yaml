@@ -1366,6 +1366,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
+      '@watchpost/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@watchpost/releases':
         specifier: workspace:*
         version: link:../releases
