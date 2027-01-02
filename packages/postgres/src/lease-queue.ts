@@ -38,7 +38,7 @@ export type LeaseHandle = {
 }
 
 const leaseOwned = (table: LeaseTable, lease: LeaseHandle) =>
-  sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing'`
+  sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing' and ${table.leaseUntil} > clock_timestamp()`
 
 const executeLeaseUpdate = (db: Queryable, query: SQL) =>
   db.execute(query).pipe(
@@ -91,7 +91,7 @@ export const claimLeaseBatch = (
         state = 'processing',
         attempts = ${table.attempts} + 1,
         lease_token = gen_random_uuid(),
-        lease_until = now() + ${leaseSeconds} * interval '1 second'
+        lease_until = clock_timestamp() + ${leaseSeconds} * interval '1 second'
       from candidates
       where ${table.id} = candidates.id
       returning ${returningColumns(table)}`,
@@ -151,7 +151,7 @@ export const completeLease = (
 ): Effect.Effect<boolean, UnavailableError> =>
   executeLeaseUpdate(
     db,
-    sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
+    sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)}`,
   )
 
 export const deleteLease = (
@@ -159,10 +159,7 @@ export const deleteLease = (
   table: LeaseTable,
   lease: LeaseHandle,
 ): Effect.Effect<boolean, UnavailableError> =>
-  executeLeaseUpdate(
-    db,
-    sql`delete from ${table} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
-  )
+  executeLeaseUpdate(db, sql`delete from ${table} where ${leaseOwned(table, lease)}`)
 
 export const failLease = (
   db: Queryable,
@@ -171,9 +168,9 @@ export const failLease = (
   options: { readonly retryAfter: Option.Option<number>; readonly lastError: string },
 ): Effect.Effect<boolean, UnavailableError> => {
   const schedule = Option.match(options.retryAfter, {
-    onNone: () => sql`state = 'failed', available_at = now()`,
+    onNone: () => sql`state = 'failed', available_at = clock_timestamp()`,
     onSome: (seconds) =>
-      sql`state = 'pending', available_at = now() + ${seconds} * interval '1 second'`,
+      sql`state = 'pending', available_at = clock_timestamp() + ${seconds} * interval '1 second'`,
   })
   return executeLeaseUpdate(
     db,
@@ -244,7 +241,13 @@ export const deliveryLeaseOps = <Decoded, E>(
   }),
   complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
     const db = yield* Db
-    return yield* completeLease(db, table, delivery, "delivered", sql`delivered_at = now()`)
+    return yield* completeLease(
+      db,
+      table,
+      delivery,
+      "delivered",
+      sql`delivered_at = clock_timestamp()`,
+    )
   }),
   fail: Effect.fn(`${options.spanPrefix}.fail`)(function* (
     delivery: LeaseHandle,

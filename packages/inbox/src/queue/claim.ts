@@ -5,8 +5,13 @@ import {
   toFailureRecord,
   UnavailableError,
 } from "@watchpost/failure"
-import { atDatabase, claimLeaseBatch, type LeaseTable, type Queryable } from "@watchpost/postgres"
-import { eq } from "drizzle-orm"
+import {
+  atDatabase,
+  claimLeaseBatch,
+  failLease,
+  type LeaseTable,
+  type Queryable,
+} from "@watchpost/postgres"
 import { Effect, Option, Schema } from "effect"
 
 import type { IngestError } from "./ingest-queue.ts"
@@ -33,17 +38,21 @@ export const claimDecodedBatch = <Row extends { readonly leaseToken: Option.Opti
       for (const raw of claimed) {
         const decoded = yield* decode(raw)
         if (Option.isNone(decoded)) {
-          const id = typeof raw.id === "string" ? raw.id : undefined
-          if (id !== undefined) {
-            const lastError = yield* encodeIngestFailure(
-              new CorruptError({ reason: "PayloadDecodeFailed" }),
-            ).pipe(atDatabase)
-            yield* db
-              .update(table)
-              .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })
-              .where(eq(table.id, id))
-              .pipe(atDatabase)
+          if (typeof raw.id !== "string" || typeof raw.leaseToken !== "string") {
+            return yield* new UnavailableError({ reason: "领取没有返回有效租约" })
           }
+          const lastError = yield* encodeIngestFailure(
+            new CorruptError({ reason: "PayloadDecodeFailed" }),
+          ).pipe(atDatabase)
+          yield* failLease(
+            db,
+            table,
+            { id: raw.id, token: raw.leaseToken },
+            {
+              retryAfter: Option.none(),
+              lastError,
+            },
+          )
           continue
         }
         const row = decoded.value
