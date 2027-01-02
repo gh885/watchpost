@@ -29,6 +29,7 @@ import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import {
+  apiQuery,
   dedupePages,
   hasId,
   initialCursor,
@@ -127,14 +128,9 @@ export const issueQueries = {
   overviewPrefix: (projectId?: ProjectId, issueId?: IssueId) =>
     [...issueQueries.detailScope(projectId, issueId), "overview"] as const,
   detail: (projectId: ProjectId, issueId: IssueId, filters: IssueDetailFilters = {}) =>
-    queryOptions({
-      queryKey: [...issueQueries.overviewPrefix(projectId, issueId), filters] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) => api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
-          signal,
-        ),
-    }),
+    apiQuery([...issueQueries.overviewPrefix(projectId, issueId), filters] as const, (api) =>
+      api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
+    ),
   event: (
     projectId?: ProjectId,
     issueId?: IssueId,

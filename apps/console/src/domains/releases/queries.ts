@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions, skipToken, type QueryKey } from "@tanstack/react-query"
+import { queryOptions, skipToken, type QueryKey } from "@tanstack/react-query"
 import {
   RELEASE_PAGE_DEFAULT,
   type IssueId,
@@ -6,13 +6,13 @@ import {
   type ProjectId,
   type ReleaseStatus,
 } from "@watchpost/contract"
-import { Option, type Effect } from "effect"
+import type { Effect } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
+import { apiInfiniteQuery, apiQuery, hasId, projectScope } from "#/shared/query/queries.ts"
 
 const releaseTargetQuery = <A, E, T extends string = string>(
   queryKey: QueryKey,
@@ -32,39 +32,23 @@ export const releaseQueries = {
   all: (projectId?: ProjectId) => [...projectScope(projectId), "releases"] as const,
   lists: (projectId?: ProjectId) => [...releaseQueries.all(projectId), "list"] as const,
   list: (projectId: ProjectId, query?: string) =>
-    infiniteQueryOptions({
-      queryKey: [...releaseQueries.lists(projectId), { query }] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.releases.listReleases({
-              params: { projectId },
-              query: compact({
-                query: query === undefined || query === "" ? undefined : query,
-                cursor: pageParam,
-                limit: RELEASE_PAGE_DEFAULT,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-    }),
+    apiInfiniteQuery([...releaseQueries.lists(projectId), { query }] as const, (api, cursor) =>
+      api.releases.listReleases({
+        params: { projectId },
+        query: compact({
+          query: query === undefined || query === "" ? undefined : query,
+          cursor,
+          limit: RELEASE_PAGE_DEFAULT,
+        }),
+      }),
+    ),
   details: (projectId?: ProjectId) => [...releaseQueries.all(projectId), "detail"] as const,
   detailScope: (projectId?: ProjectId, version?: string) =>
     [...releaseQueries.details(projectId), version] as const,
   detail: (projectId: ProjectId, version: string) =>
-    queryOptions({
-      queryKey: [...releaseQueries.detailScope(projectId, version), "info"] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.releases.getRelease({
-              params: { projectId, version },
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...releaseQueries.detailScope(projectId, version), "info"] as const, (api) =>
+      api.releases.getRelease({ params: { projectId, version } }),
+    ),
   commits: (projectId?: ProjectId, version?: string) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "commits"] as const,

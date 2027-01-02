@@ -1,17 +1,13 @@
-import { queryOptions } from "@tanstack/react-query"
 import type { CreateTokenArgs, ProjectId } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { apiQuery } from "#/shared/query/queries.ts"
 
 export const tokenQueries = {
   all: ["tokens"] as const,
-  list: () =>
-    queryOptions({
-      queryKey: [...tokenQueries.all, "list"] as const,
-      queryFn: ({ signal }) => runApi((api) => api.tokens.listTokens(), signal),
-    }),
+  list: () => apiQuery([...tokenQueries.all, "list"] as const, (api) => api.tokens.listTokens()),
 }
 
 export const useCreateToken = () =>

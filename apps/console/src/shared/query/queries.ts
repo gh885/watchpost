@@ -1,4 +1,15 @@
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  type InfiniteData,
+  type QueryFunctionContext,
+  type QueryKey,
+  type UnusedSkipTokenInfiniteOptions,
+} from "@tanstack/react-query"
 import type { Cursor, ListIssuesArgs, OrganizationId, ProjectId } from "@watchpost/contract"
+import { type Effect, Option } from "effect"
+
+import { runApi, type ApiClient } from "#/shared/api/client.ts"
 
 export const initialCursor: Cursor | undefined = undefined
 export const initialListCursor: ListIssuesArgs["query"]["cursor"] = undefined
@@ -22,3 +33,55 @@ export const dedupePages = <TPage, TItem>(
 ): TItem[] => [
   ...new Map(pages.flatMap(itemsOf).map((item) => [keyOf(item), item] as const)).values(),
 ]
+
+type CursorPage = { readonly nextCursor: Option.Option<Cursor> }
+
+type ApiCall<TData> = (api: ApiClient["Service"]) => Effect.Effect<TData, Error>
+
+type PageFetcher<TPage extends CursorPage> = (
+  api: ApiClient["Service"],
+  cursor: Cursor | undefined,
+) => Effect.Effect<TPage, Error>
+
+type ApiInfiniteOptions<TPage, TData> = UnusedSkipTokenInfiniteOptions<
+  TPage,
+  Error,
+  TData,
+  QueryKey,
+  Cursor | undefined
+>
+
+const pageQueryFn =
+  <TPage extends CursorPage>(fetchPage: PageFetcher<TPage>) =>
+  ({ pageParam, signal }: QueryFunctionContext<QueryKey, Cursor | undefined>) =>
+    runApi((api) => fetchPage(api, pageParam), signal)
+
+export const apiQuery = <TData>(queryKey: QueryKey, call: ApiCall<TData>) =>
+  queryOptions({
+    queryKey,
+    queryFn: ({ signal }) => runApi(call, signal),
+  })
+
+export const apiInfiniteQuery = <TPage extends CursorPage>(
+  queryKey: QueryKey,
+  fetchPage: PageFetcher<TPage>,
+): ApiInfiniteOptions<TPage, InfiniteData<TPage, Cursor | undefined>> =>
+  infiniteQueryOptions({
+    queryKey,
+    initialPageParam: initialCursor,
+    queryFn: pageQueryFn(fetchPage),
+    getNextPageParam: (page: TPage) => Option.getOrUndefined(page.nextCursor),
+  })
+
+export const apiInfinitePagesQuery = <TPage extends CursorPage, TData>(
+  queryKey: QueryKey,
+  fetchPage: PageFetcher<TPage>,
+  selectPages: (pages: readonly TPage[]) => TData,
+): ApiInfiniteOptions<TPage, TData> =>
+  infiniteQueryOptions({
+    queryKey,
+    initialPageParam: initialCursor,
+    queryFn: pageQueryFn(fetchPage),
+    getNextPageParam: (page: TPage) => Option.getOrUndefined(page.nextCursor),
+    select: (data) => selectPages(data.pages),
+  })

@@ -1,5 +1,4 @@
 import {
-  infiniteQueryOptions,
   queryOptions,
   skipToken,
   useMutation,
@@ -16,13 +15,18 @@ import type {
   UpdateProjectConfigArgs,
   UpdateProjectKeyArgs,
 } from "@watchpost/contract"
-import { Option } from "effect"
 
 import { useActiveOrganization } from "#/auth/organization.ts"
 import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, initialCursor, organizationScope, projectScope } from "#/shared/query/queries.ts"
+import {
+  apiInfiniteQuery,
+  apiQuery,
+  hasId,
+  organizationScope,
+  projectScope,
+} from "#/shared/query/queries.ts"
 
 export const projectQueries = {
   byOrganization: (organizationId?: OrganizationId) =>
@@ -42,11 +46,9 @@ export const projectQueries = {
 
 export const projectConfigQueries = {
   detail: (projectId: ProjectId) =>
-    queryOptions({
-      queryKey: [...projectScope(projectId), "config"] as const,
-      queryFn: ({ signal }) =>
-        runApi((api) => api.projects.getProjectConfig({ params: { projectId } }), signal),
-    }),
+    apiQuery([...projectScope(projectId), "config"] as const, (api) =>
+      api.projects.getProjectConfig({ params: { projectId } }),
+    ),
 }
 
 export const useUpdateProjectConfig = (projectId: ProjectId) =>
@@ -63,48 +65,30 @@ export const useUpdateProjectConfig = (projectId: ProjectId) =>
 
 export const projectKeyQueries = {
   list: (projectId: ProjectId) =>
-    queryOptions({
-      queryKey: [...projectScope(projectId), "keys"] as const,
-      queryFn: ({ signal }) =>
-        runApi((api) => api.projects.listProjectKeys({ params: { projectId } }), signal),
-    }),
+    apiQuery([...projectScope(projectId), "keys"] as const, (api) =>
+      api.projects.listProjectKeys({ params: { projectId } }),
+    ),
 }
 
 export const artifactQueries = {
   all: (projectId: ProjectId) => [...projectScope(projectId), "artifacts"] as const,
   lists: (projectId: ProjectId) => [...artifactQueries.all(projectId), "list"] as const,
   list: (projectId: ProjectId, query?: string) =>
-    infiniteQueryOptions({
-      queryKey: [...artifactQueries.lists(projectId), { query }] as const,
-      initialPageParam: initialCursor,
-      queryFn: ({ pageParam, signal }) =>
-        runApi(
-          (api) =>
-            api.artifacts.listArtifactBundles({
-              params: { projectId },
-              query: compact({
-                limit: 25,
-                query: query === undefined || query === "" ? undefined : query,
-                cursor: pageParam,
-              }),
-            }),
-          signal,
-        ),
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-    }),
+    apiInfiniteQuery([...artifactQueries.lists(projectId), { query }] as const, (api, cursor) =>
+      api.artifacts.listArtifactBundles({
+        params: { projectId },
+        query: compact({
+          limit: 25,
+          query: query === undefined || query === "" ? undefined : query,
+          cursor,
+        }),
+      }),
+    ),
   details: (projectId: ProjectId) => [...artifactQueries.all(projectId), "detail"] as const,
   detail: (projectId: ProjectId, bundleId: string) =>
-    queryOptions({
-      queryKey: [...artifactQueries.details(projectId), bundleId] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.artifacts.getArtifactBundle({
-              params: { projectId, bundleId },
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...artifactQueries.details(projectId), bundleId] as const, (api) =>
+      api.artifacts.getArtifactBundle({ params: { projectId, bundleId } }),
+    ),
 }
 
 export const resolveProject = (

@@ -1,4 +1,3 @@
-import { queryOptions } from "@tanstack/react-query"
 import {
   DEFAULT_BREAKDOWN_SLICES,
   type EventFilterQuery,
@@ -11,9 +10,8 @@ import {
   type TraceId,
 } from "@watchpost/contract"
 
-import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
-import { organizationScope, projectScope } from "#/shared/query/queries.ts"
+import { apiQuery, organizationScope, projectScope } from "#/shared/query/queries.ts"
 import type { SearchPatch } from "#/shared/router/search.ts"
 
 import type { TracesSearch } from "./search.ts"
@@ -99,72 +97,36 @@ export const traceQueries = {
   organizationAll: (organizationId?: OrganizationId) =>
     [...organizationScope(organizationId), "traces"] as const,
   organizationDetail: (organizationId: OrganizationId, traceId: TraceId) =>
-    queryOptions({
-      queryKey: [...traceQueries.organizationAll(organizationId), "detail", traceId] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.traces.getOrganizationTrace({
-              params: {
-                organizationId,
-                traceId,
-              },
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...traceQueries.organizationAll(organizationId), "detail", traceId] as const, (api) =>
+      api.traces.getOrganizationTrace({ params: { organizationId, traceId } }),
+    ),
   organizationList: (organizationId: OrganizationId, filters: TraceListFilters) =>
-    queryOptions({
-      queryKey: [...traceQueries.organizationAll(organizationId), "list", filters] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.traces.listOrganizationTraces({
-              params: { organizationId },
-              query: listOrganizationTracesQuery(filters),
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...traceQueries.organizationAll(organizationId), "list", filters] as const, (api) =>
+      api.traces.listOrganizationTraces({
+        params: { organizationId },
+        query: listOrganizationTracesQuery(filters),
+      }),
+    ),
   transactions: (projectId: ProjectId, filters: TransactionListFilters) =>
-    queryOptions({
-      queryKey: [...traceQueries.all(projectId), "transactions", filters] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.traces.listTransactions({
-              params: { projectId },
-              query: listTransactionsQuery(filters),
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...traceQueries.all(projectId), "transactions", filters] as const, (api) =>
+      api.traces.listTransactions({
+        params: { projectId },
+        query: listTransactionsQuery(filters),
+      }),
+    ),
   transactionStats: (projectId: ProjectId, filters: TransactionStatsFilters) =>
-    queryOptions({
-      queryKey: [...traceQueries.all(projectId), "transaction-stats", filters] as const,
-      queryFn: ({ signal }) => {
-        const { transaction, op, ...window } = filters
-        return runApi(
-          (api) =>
-            api.traces.getTransactionStats({
-              params: { projectId },
-              query: compact({ ...window, transaction, op }),
-            }),
-          signal,
-        )
-      },
+    apiQuery([...traceQueries.all(projectId), "transaction-stats", filters] as const, (api) => {
+      const { transaction, op, ...window } = filters
+      return api.traces.getTransactionStats({
+        params: { projectId },
+        query: compact({ ...window, transaction, op }),
+      })
     }),
   transactionEvents: (projectId: ProjectId, filters: TransactionEventFilters) =>
-    queryOptions({
-      queryKey: [...traceQueries.all(projectId), "transaction-events", filters] as const,
-      queryFn: ({ signal }) =>
-        runApi(
-          (api) =>
-            api.traces.listTransactionEvents({
-              params: { projectId },
-              query: listTransactionEventsQuery(filters),
-            }),
-          signal,
-        ),
-    }),
+    apiQuery([...traceQueries.all(projectId), "transaction-events", filters] as const, (api) =>
+      api.traces.listTransactionEvents({
+        params: { projectId },
+        query: listTransactionEventsQuery(filters),
+      }),
+    ),
 }
