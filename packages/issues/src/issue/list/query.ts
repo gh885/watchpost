@@ -28,7 +28,7 @@ const listWindow = Effect.fnUntraced(function* (options: ListOptions) {
   const sort = Option.getOrElse(options.sort, () => "lastSeen" as const)
   const filterByTime = Option.isSome(options.start) || Option.isSome(options.end)
   if (Option.isNone(options.cursor)) {
-    const { start, end } = yield* resolveWindow(options, true)
+    const { start, end } = yield* resolveWindow(options)
     return { start, end, filterByTime, sort }
   }
   const cursor = options.cursor.value

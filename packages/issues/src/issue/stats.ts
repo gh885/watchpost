@@ -33,12 +33,8 @@ const trendBuckets = (
   }
 }
 
-export const resolveWindow = Effect.fnUntraced(function* (
-  options: TimeWindowOptions,
-  floorNow: boolean,
-) {
-  const rawNow = yield* nowEpochSeconds
-  const end = Option.getOrElse(options.end, () => (floorNow ? Math.floor(rawNow) : rawNow))
+export const resolveWindow = Effect.fnUntraced(function* (options: TimeWindowOptions) {
+  const end = Option.isSome(options.end) ? options.end.value : yield* nowEpochSeconds
   const start = Option.getOrElse(options.start, () => Math.max(0, end - DEFAULT_WINDOW_SECONDS))
   if (start > end) return yield* new InvalidError({ detail: "统计开始时间不能晚于结束时间" })
   return { start, end }

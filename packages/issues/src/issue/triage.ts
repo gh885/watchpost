@@ -66,7 +66,7 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
     .limit(1)
     .pipe(atDatabase)
   if (row === undefined) return yield* new NotFoundError()
-  const window = yield* resolveWindow(options, false)
+  const window = yield* resolveWindow(options)
   const stats = yield* issueStats(
     db,
     projectId,
