@@ -8,6 +8,7 @@ import {
   deleteInBatches,
   deleteLease,
   exhaustLease,
+  failedBefore,
   failLease,
 } from "@watchpost/postgres"
 import { and, eq, lt, notExists, sql } from "drizzle-orm"
@@ -148,13 +149,13 @@ export class IngestQueue extends Context.Service<
         const error = yield* deleteInBatches(
           db,
           errorInbox,
-          sql`${eq(errorInbox.state, "failed")} and ${lt(errorInbox.availableAt, before)}`,
+          failedBefore(errorInbox, before),
           batchSize,
         )
         const transaction = yield* deleteInBatches(
           db,
           transactionInbox,
-          sql`${eq(transactionInbox.state, "failed")} and ${lt(transactionInbox.availableAt, before)}`,
+          failedBefore(transactionInbox, before),
           batchSize,
         )
         const absentFrom = (inbox: typeof errorInbox) =>

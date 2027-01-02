@@ -8,10 +8,10 @@ import {
   deleteInBatches,
   deleteLease,
   exhaustLease,
+  failedBefore,
   failLease,
   toDate,
 } from "@watchpost/postgres"
-import { eq, lt, sql } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 
 import { corruptPayloadFailure, encodeIngestFailure } from "./claim.ts"
@@ -111,12 +111,7 @@ export class IngestItemQueue extends Context.Service<
       }),
       prune: Effect.fn("IngestItemQueue.prune")(function* (before, batchSize = 1000) {
         const db = yield* Db
-        return yield* deleteInBatches(
-          db,
-          itemInbox,
-          sql`${eq(itemInbox.state, "failed")} and ${lt(itemInbox.availableAt, before)}`,
-          batchSize,
-        )
+        return yield* deleteInBatches(db, itemInbox, failedBefore(itemInbox, before), batchSize)
       }),
     }),
   )

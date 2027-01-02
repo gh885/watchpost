@@ -76,6 +76,8 @@ Release 行是入站、部署、提交替换和删除的互斥点。自动清理
 
 Worker 从发起领取时开始计时，同批共享执行截止点，为数据库结算预留租期的 20%。预算不足不再启动外部调用；超时走正常重试策略。外部投递仍是至少一次语义，不能从超时判断对端是否已处理。对照 Sentry `src/sentry/sentry_apps/services/legacy_webhook/service.py` 的异步投递与 `src/sentry/uptime/consumers/results_consumer.py` 的响应处理，本地用 Effect HTTP 请求作用域管理连接和重定向，不等未使用的响应正文；仅配置正文断言时限量读取。
 
+Sentry `src/sentry/hybridcloud/models/outbox.py` 在处理后删除消息；这里保留投递历史和失败重放窗口。积压和重试时间不能抵扣终态保留期。成功通知按 `delivered_at` 清理；失败任务（含重试耗尽）的 `available_at` 记最终失败时间，耗尽不覆盖最后一次实际错误。重放后再次结算重新起算。
+
 ## 删除与审计
 
 成功修改与审计同事务，审计失败必须回滚修改；授权与外部目标校验在事务前完成。无实际修改不记审计，“未找到”不算成功修改。

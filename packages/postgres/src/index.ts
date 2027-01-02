@@ -37,11 +37,11 @@ export {
 export {
   LEASE_RESET_VALUES,
   claimLeaseBatch,
-  completeLease,
   deleteLease,
   deliveryLeaseColumns,
   deliveryLeaseOps,
   exhaustLease,
+  failedBefore,
   failLease,
   leaseQueueColumns,
   leaseQueueStateCounts,

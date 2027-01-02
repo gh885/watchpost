@@ -651,7 +651,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         yield* db
           .execute(
             sql`UPDATE notification_outbox
-                SET created_at = ${new Date(expiredSec * 1000)}, state = 'delivered'
+                SET created_at = ${new Date(expiredSec * 1000)},
+                    delivered_at = ${new Date(expiredSec * 1000)}, state = 'delivered'
                 WHERE hit_id IN (SELECT id FROM alert_hits WHERE event_id = ${expiredEid})`,
           )
           .pipe(Effect.orDie)
