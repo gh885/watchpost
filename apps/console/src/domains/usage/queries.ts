@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query"
-import type { OrganizationId, ProjectId, UsageGroupBy } from "@watchpost/contract"
+import type { OrganizationId, ProjectId } from "@watchpost/contract"
 import { DateTime } from "effect"
 
 import { runApi } from "#/shared/api/client.ts"
@@ -20,18 +20,9 @@ const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: num
 const DAY_SECONDS = 86_400
 
 export const usageQueries = {
-  organization: (
-    range: UsageRange,
-    groupBy: readonly UsageGroupBy[],
-    organizationId: OrganizationId,
-    category: UsageCategory,
-  ) =>
+  organization: (range: UsageRange, organizationId: OrganizationId, category: UsageCategory) =>
     queryOptions({
-      queryKey: [
-        ...organizationScope(organizationId),
-        "usage",
-        { range, groupBy, category },
-      ] as const,
+      queryKey: [...organizationScope(organizationId), "usage", { range, category }] as const,
       queryFn: ({ signal }) => {
         const end = Math.floor(DateTime.toEpochMillis(DateTime.nowUnsafe()) / 1000)
         const [seconds, intervalSeconds] = RANGE_SECONDS[range]
@@ -43,7 +34,7 @@ export const usageQueries = {
                 start: end - seconds,
                 end,
                 intervalSeconds,
-                groupBy: [...groupBy],
+                groupBy: ["project", "outcome"],
                 category: [category],
               },
             }),

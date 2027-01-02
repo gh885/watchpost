@@ -11,7 +11,6 @@ import {
   type UsageGroup,
   type UsageGroupBy,
   type UsageSeries,
-  USAGE_OUTCOME_VALUES,
   expandDataCategories,
   normalizeDataCategory,
   outcomeBucketOf,
@@ -295,15 +294,15 @@ export class OutcomeStore extends Context.Service<
         const buckets = result.intervals.map((start) => ({
           start,
           accepted: 0,
+          filtered: 0,
           rate_limited: 0,
           invalid: 0,
+          abuse: 0,
           client_discard: 0,
         }))
         for (const group of result.groups) {
-          const outcome = USAGE_OUTCOME_VALUES.find((value) =>
-            Option.contains(group.outcome, value),
-          )
-          if (outcome === undefined) continue
+          if (Option.isNone(group.outcome)) continue
+          const outcome = group.outcome.value
           for (const [index, bucket] of buckets.entries())
             bucket[outcome] += group.series[index] ?? 0
         }

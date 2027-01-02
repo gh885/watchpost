@@ -1,4 +1,10 @@
-import type { ProjectId, UsageBucket, UsageGroup } from "@watchpost/contract"
+import {
+  OUTCOME_VALUES,
+  type Outcome,
+  type ProjectId,
+  type UsageBucket,
+  type UsageGroup,
+} from "@watchpost/contract"
 import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
 
@@ -76,19 +82,13 @@ export type ProjectUsageRow = {
   readonly totals: UsageTotals
 }
 
-const bucketOf = (outcome: string): UsageOutcomeKey => {
-  switch (outcome) {
-    case "accepted":
-      return "accepted"
-    case "filtered":
-      return "filtered"
-    case "invalid":
-      return "invalid"
-    case "client_discard":
-      return "clientDiscard"
-    default:
-      return "rateLimited"
-  }
+const outcomeKey: Readonly<Record<Outcome, UsageOutcomeKey>> = {
+  accepted: "accepted",
+  filtered: "filtered",
+  rate_limited: "rateLimited",
+  abuse: "rateLimited",
+  invalid: "invalid",
+  client_discard: "clientDiscard",
 }
 
 export function collectSeries(
@@ -98,7 +98,7 @@ export function collectSeries(
   const series = fromOutcomeKeys(() => Array.makeBy(intervalCount, () => 0))
   for (const group of groups) {
     if (Option.isNone(group.outcome)) continue
-    const buckets = series[bucketOf(group.outcome.value)]
+    const buckets = series[outcomeKey[group.outcome.value]]
     group.series.forEach((value, index) => {
       if (value !== 0) buckets[index] = (buckets[index] ?? 0) + value
     })
@@ -109,7 +109,7 @@ export function collectSeries(
 export function collectTotals(groups: readonly UsageGroup[]): UsageTotals {
   const totals = fromOutcomeKeys(() => 0)
   for (const group of groups) {
-    if (Option.isSome(group.outcome)) totals[bucketOf(group.outcome.value)] += group.totals
+    if (Option.isSome(group.outcome)) totals[outcomeKey[group.outcome.value]] += group.totals
   }
   return {
     ...totals,
@@ -139,19 +139,21 @@ export function collectProjectRows(groups: readonly UsageGroup[]): readonly Proj
     .toSorted((left, right) => right.totals.total - left.totals.total)
 }
 
-export type ProjectBucketTotals = Pick<
-  UsageTotals,
-  "accepted" | "rateLimited" | "invalid" | "clientDiscard"
->
+export type ProjectUsagePoint = {
+  readonly interval: number
+  readonly values: Readonly<Record<UsageOutcomeKey, number>>
+}
 
-export function collectBucketTotals(buckets: readonly UsageBucket[]): ProjectBucketTotals {
-  return buckets.reduce<ProjectBucketTotals>(
-    (sum, bucket) => ({
-      accepted: sum.accepted + bucket.accepted,
-      rateLimited: sum.rateLimited + bucket.rate_limited,
-      invalid: sum.invalid + bucket.invalid,
-      clientDiscard: sum.clientDiscard + bucket.client_discard,
-    }),
-    { accepted: 0, rateLimited: 0, invalid: 0, clientDiscard: 0 },
-  )
+export function collectProjectUsage(buckets: readonly UsageBucket[]) {
+  const totals = fromOutcomeKeys(() => 0)
+  const points = buckets.map((bucket): ProjectUsagePoint => {
+    const values = fromOutcomeKeys(() => 0)
+    for (const outcome of OUTCOME_VALUES) {
+      const key = outcomeKey[outcome]
+      values[key] += bucket[outcome]
+      totals[key] += bucket[outcome]
+    }
+    return { interval: bucket.start, values }
+  })
+  return { points, totals }
 }

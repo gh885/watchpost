@@ -46,24 +46,9 @@ export const Route = createFileRoute("/_app/settings/organization/stats")({
   }),
   loader: async ({ context, deps }) => {
     if (context.organizationId === undefined) return
-    await Promise.all([
-      context.queryClient.query(
-        usageQueries.organization(
-          deps.range,
-          ["outcome", "reason"],
-          context.organizationId,
-          deps.category,
-        ),
-      ),
-      context.queryClient.query(
-        usageQueries.organization(
-          deps.range,
-          ["project", "outcome"],
-          context.organizationId,
-          deps.category,
-        ),
-      ),
-    ])
+    await context.queryClient.query(
+      usageQueries.organization(deps.range, context.organizationId, deps.category),
+    )
   },
   head: pageHead("settings:usage.title"),
   pendingComponent: OrganizationStatsPending,
@@ -187,14 +172,11 @@ function OrganizationStatsContent({
   const { t, i18n } = useTranslation("settings")
   const clientDiscardId = useId()
   const { projects } = useProjects()
-  const chart = useSuspenseQuery(
-    usageQueries.organization(range, ["outcome", "reason"], organizationId, category),
+  const { data: usage } = useSuspenseQuery(
+    usageQueries.organization(range, organizationId, category),
   )
-  const table = useSuspenseQuery(
-    usageQueries.organization(range, ["project", "outcome"], organizationId, category),
-  )
-  const totals = collectTotals(chart.data.groups)
-  const rows = collectProjectRows(table.data.groups)
+  const totals = collectTotals(usage.groups)
+  const rows = collectProjectRows(usage.groups)
   const format = numberFormat(i18n.language)
 
   return (
@@ -219,9 +201,9 @@ function OrganizationStatsContent({
         <div className="p-4">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
             <UsageChart
-              groups={chart.data.groups}
-              intervals={chart.data.intervals}
-              intervalSeconds={chart.data.intervalSeconds}
+              groups={usage.groups}
+              intervals={usage.intervals}
+              intervalSeconds={usage.intervalSeconds}
               transform={transform}
               showClientDiscard={clientDiscard}
             />

@@ -23,11 +23,9 @@ export {
   outcomeBucketOf,
   OutcomeSchema,
   USAGE_GROUP_BY_VALUES,
-  USAGE_OUTCOME_VALUES,
   UsageBucketSchema,
   UsageGroupBySchema,
   UsageGroupSchema,
-  UsageOutcomeSchema,
   UsageSeriesSchema,
 } from "./outcome/model.ts"
 export type {
@@ -36,6 +34,5 @@ export type {
   UsageBucket,
   UsageGroup,
   UsageGroupBy,
-  UsageOutcome,
   UsageSeries,
 } from "./outcome/model.ts"

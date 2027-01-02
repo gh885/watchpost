@@ -2,7 +2,7 @@ import { barY, defineChart, stack } from "@tanstack/charts"
 import { crosshair } from "@tanstack/charts/crosshair"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
-import type { UsageBucket, UsageGroup } from "@watchpost/contract"
+import type { UsageGroup } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatUtcChartTime, numberFormat } from "#/shared/format.ts"
@@ -16,7 +16,14 @@ import {
   usageColorScale,
 } from "./chart-options.ts"
 import type { UsageTransform } from "./search.ts"
-import { accumulateAll, collectSeries, OUTCOME_KEYS, type UsageOutcomeKey } from "./series.ts"
+import {
+  accumulateAll,
+  collectSeries,
+  OUTCOME_KEYS,
+  outcomeLabel,
+  type ProjectUsagePoint,
+  type UsageOutcomeKey,
+} from "./series.ts"
 
 type UsageDatum = {
   readonly interval: number
@@ -24,12 +31,35 @@ type UsageDatum = {
   readonly value: number
 }
 
-const PROJECT_SERIES = [
-  { key: "accepted", field: "accepted" },
-  { key: "rateLimited", field: "rate_limited" },
-  { key: "invalid", field: "invalid" },
-  { key: "clientDiscard", field: "client_discard" },
-] as const
+export function UsageLegend({
+  order,
+  totals,
+}: {
+  readonly order: readonly UsageOutcomeKey[]
+  readonly totals?: Readonly<Record<UsageOutcomeKey, number>>
+}) {
+  const { t, i18n } = useTranslation("settings")
+  const format = numberFormat(i18n.language)
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      {order.map((key) => (
+        <span key={key} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2 rounded-xs"
+            style={{ backgroundColor: USAGE_SERIES_COLOR[key] }}
+          />
+          <span className="text-muted-foreground">{outcomeLabel(t, key)}</span>
+          {totals !== undefined && (
+            <span className="font-medium text-foreground tabular-nums">
+              {format.format(totals[key])}
+            </span>
+          )}
+        </span>
+      ))}
+    </div>
+  )
+}
 
 function StackedUsageBarChart({
   rows,
@@ -159,7 +189,6 @@ export function UsageChart({
 }) {
   const { t } = useTranslation("settings")
   const collected = collectSeries(groups, intervals.length)
-  const hasData = OUTCOME_KEYS.some((key) => collected[key].some((value) => value > 0))
   const series = transform === "cumulative" ? accumulateAll(collected) : collected
   const visible = OUTCOME_KEYS.filter((key) => key !== "clientDiscard" || showClientDiscard)
 
@@ -177,7 +206,7 @@ export function UsageChart({
     if (total > maxTotal) maxTotal = total
   }
 
-  if (!hasData) {
+  if (maxTotal === 0) {
     return (
       <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
         {t("usage.chartEmpty")}
@@ -186,47 +215,45 @@ export function UsageChart({
   }
 
   return (
-    <StackedUsageBarChart
-      rows={rows}
-      intervals={intervals}
-      order={visible}
-      showTime={intervalSeconds < 86_400}
-      paddingInner={0.2}
-      fontSize={12}
-      yTicks={
-        maxTotal > 0 && maxTotal < 5
-          ? { values: Array.from({ length: maxTotal + 1 }, (_, value) => value) }
-          : { count: 5 }
-      }
-      height={256}
-      initialWidth={720}
-      ariaLabel={t("usage.title")}
-    />
+    <div className="flex flex-col gap-3">
+      <UsageLegend order={visible} />
+      <StackedUsageBarChart
+        rows={rows}
+        intervals={intervals}
+        order={visible}
+        showTime={intervalSeconds < 86_400}
+        paddingInner={0.2}
+        fontSize={12}
+        yTicks={
+          maxTotal > 0 && maxTotal < 5
+            ? { values: Array.from({ length: maxTotal + 1 }, (_, value) => value) }
+            : { count: 5 }
+        }
+        height={256}
+        initialWidth={720}
+        ariaLabel={t("usage.title")}
+      />
+    </div>
   )
 }
 
 export function ProjectUsageChart({
-  buckets,
+  points,
   ariaLabel,
 }: {
-  readonly buckets: readonly UsageBucket[]
+  readonly points: readonly ProjectUsagePoint[]
   readonly ariaLabel: string
 }) {
-  const intervals = buckets.map((bucket) => bucket.start)
-  const order = PROJECT_SERIES.map((series) => series.key)
-  const rows: UsageDatum[] = buckets.flatMap((bucket) =>
-    PROJECT_SERIES.map((series) => ({
-      interval: bucket.start,
-      outcome: series.key,
-      value: bucket[series.field],
-    })),
+  const intervals = points.map((point) => point.interval)
+  const rows: UsageDatum[] = points.flatMap(({ interval, values }) =>
+    OUTCOME_KEYS.map((outcome) => ({ interval, outcome, value: values[outcome] })),
   )
 
   return (
     <StackedUsageBarChart
       rows={rows}
       intervals={intervals}
-      order={order}
+      order={OUTCOME_KEYS}
       showTime
       paddingInner={0.15}
       fontSize={11}
