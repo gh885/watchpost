@@ -82,7 +82,7 @@ export class CronMonitorStore extends Context.Service<
     readonly remove: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
-    ) => Effect.Effect<Pick<CronMonitor, "id" | "name">, MonitorStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Pick<CronMonitor, "id" | "name">, MonitorStoreError | NotFoundError, TxDb>
     readonly setEnvironmentMuted: (
       projectId: ProjectId,
       monitorId: CronMonitorId,

@@ -14,6 +14,7 @@ export {
 } from "./channel/webhook.ts"
 export {
   AlertStore,
+  stopProjectAlerts,
   type AlertError,
   type AlertStoreError,
   type CreateRuleInput,

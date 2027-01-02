@@ -7,6 +7,7 @@ import { and, desc, eq, ne } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Result, Schema } from "effect"
 
+import { cancelMonitorNotifications } from "../stop.ts"
 import { refreshDeadlines } from "./deadlines.ts"
 import {
   CronMonitorIdSchema,
@@ -165,13 +166,14 @@ export const removeMonitor = Effect.fn("CronMonitorStore.remove")(function* (
   projectId: ProjectId,
   monitorId: CronMonitorId,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const [deleted] = yield* db
     .delete(cronMonitors)
     .where(monitorTarget(projectId, monitorId))
     .returning({ id: cronMonitors.id, name: cronMonitors.name })
     .pipe(atDatabase)
   if (deleted === undefined) return yield* new NotFoundError()
+  yield* cancelMonitorNotifications(projectId, { kind: "cron", id: monitorId })
   return yield* decodeRemovedMonitor(deleted)
 })
 

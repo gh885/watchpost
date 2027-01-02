@@ -1,5 +1,5 @@
 import type { NotFoundError } from "@watchpost/failure"
-import { Database, Db } from "@watchpost/postgres"
+import { Database, Db, type TxDb } from "@watchpost/postgres"
 import type { Cursor, Page, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 
@@ -88,7 +88,7 @@ export class UptimeMonitorStore extends Context.Service<
     readonly remove: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
-    ) => Effect.Effect<Pick<UptimeMonitor, "id" | "name">, MonitorStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Pick<UptimeMonitor, "id" | "name">, MonitorStoreError | NotFoundError, TxDb>
     readonly listChecks: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,

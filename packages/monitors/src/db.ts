@@ -4,6 +4,7 @@ export {
   cronMonitorEnvironments,
   cronMonitors,
 } from "./crons/schema.ts"
+export { stopProjectMonitors } from "./stop.ts"
 export { monitorNotifications } from "./notifications/schema.ts"
 export { uptimeChecks, uptimeIncidents, uptimeMonitors } from "./uptime/schema.ts"
 export {

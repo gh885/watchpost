@@ -16,7 +16,7 @@ import {
 } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
-import { Context, Effect, Option, Layer } from "effect"
+import { Context, Effect, Option, Layer, Struct } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
@@ -88,6 +88,7 @@ const decodeSummaries = decodeRows(ProjectSummarySchema)
 const decodeConfig = decodeRow(ProjectConfigSchema)
 const decodeConfigFirst = decodeFirst(ProjectConfigSchema)
 const decodeDescriptor = decodeRow(ProjectDescriptorSchema)
+const decodeRemoved = decodeFirst(ProjectDescriptorSchema.mapFields(Struct.pick(["slug"])))
 
 const projectSummaryQuery = (db: Queryable) =>
   db
@@ -131,7 +132,9 @@ export class ProjectStore extends Context.Service<
       projectId: ProjectId,
       input: UpdateProjectInput,
     ) => Effect.Effect<Option.Option<ProjectSummary>, ProjectError, TxDb>
-    readonly remove: (projectId: ProjectId) => Effect.Effect<boolean, ProjectError, Db>
+    readonly remove: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<Pick<ProjectDescriptor, "slug">>, ProjectError, TxDb>
   }
 >()("watchpost/projects/ProjectStore") {
   static readonly layer = Layer.effect(
@@ -216,13 +219,13 @@ export class ProjectStore extends Context.Service<
           return Option.some(summary)
         }),
         remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
-          const db = yield* Db
-          const result = yield* db
+          const db = yield* TxDb
+          return yield* db
             .update(projects)
             .set({ enabled: false })
             .where(enabledProject(projectId))
-            .pipe(atDatabase)
-          return (result.rowCount ?? 0) > 0
+            .returning({ slug: projects.slug })
+            .pipe(atDatabase, Effect.flatMap(decodeRemoved))
         }),
         authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
           if (key === "") return yield* new DeniedError()

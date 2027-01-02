@@ -1,11 +1,12 @@
 import { encodeAlertActions } from "@watchpost/alerts"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { Db, atDatabase, atDecode } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, atDecode } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { desc, eq, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 
 import { DEFAULT_MONITOR_ENVIRONMENT } from "../model.ts"
+import { cancelMonitorNotifications } from "../stop.ts"
 import {
   DEFAULT_UPTIME_DOWNTIME_THRESHOLD,
   DEFAULT_UPTIME_INTERVAL_SECONDS,
@@ -144,12 +145,13 @@ export const removeMonitor = Effect.fn("UptimeMonitorStore.remove")(function* (
   projectId: ProjectId,
   monitorId: UptimeMonitorId,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const [deleted] = yield* db
     .delete(uptimeMonitors)
     .where(uptimeTarget(projectId, monitorId))
     .returning({ id: uptimeMonitors.id, name: uptimeMonitors.name })
     .pipe(atDatabase)
   if (deleted === undefined) return yield* new NotFoundError()
+  yield* cancelMonitorNotifications(projectId, { kind: "uptime", id: monitorId })
   return yield* decodeRemovedMonitor(deleted)
 })
