@@ -16,7 +16,7 @@ import {
   type AnyPgColumn,
   type ExtraConfigColumn,
 } from "drizzle-orm/pg-core"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 import {
   INGEST_ITEM_TYPE_VALUES,
@@ -129,23 +129,16 @@ export const itemInbox = snakeCase.table(
   ],
 )
 
-const queueRowOverrides = {
-  state: () => Schema.Literals(INBOX_STATE_VALUES),
-  attempts: () => Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  receivedAt: () => epochSeconds,
-  availableAt: () => epochSeconds,
-} as const
-
-const inboxRow = createSelectSchema(errorInbox, {
+export const inboxColumns = createSelectSchema(errorInbox, {
   payload: () => EventPayloadSchema,
-  ...queueRowOverrides,
 })
-
-export const inboxColumns = Schema.Struct({
-  ...inboxRow.fields,
-  leaseToken: Schema.OptionFromNullOr(Schema.String),
-  leaseUntil: Schema.OptionFromNullOr(epochSeconds),
-})
+  .mapFields(Struct.pick(["id", "projectId", "eventId", "payload", "attempts"]))
+  .check(
+    Schema.makeFilter(
+      ({ projectId, eventId, payload }) =>
+        projectId === payload.event.project_id && eventId === payload.event.event.event_id,
+    ),
+  )
 
 export const encodeInboxInsert = Schema.encodeEffect(
   createInsertSchema(errorInbox, {
@@ -154,21 +147,14 @@ export const encodeInboxInsert = Schema.encodeEffect(
   }),
 )
 
-const itemInboxRow = createSelectSchema(itemInbox, {
+export const itemInboxColumns = createSelectSchema(itemInbox, {
   payload: () => IngestItemPayloadSchema,
-  ...queueRowOverrides,
+  blob: Schema.OptionFromNullOr(Schema.Uint8Array),
 })
-
-export const itemInboxColumns = Schema.Struct({
-  id: itemInboxRow.fields.id,
-  projectId: itemInboxRow.fields.projectId,
-  itemType: itemInboxRow.fields.itemType,
-  payload: itemInboxRow.fields.payload,
-  receivedAt: itemInboxRow.fields.receivedAt,
-  state: itemInboxRow.fields.state,
-  attempts: itemInboxRow.fields.attempts,
-  availableAt: itemInboxRow.fields.availableAt,
-  leaseToken: Schema.OptionFromNullOr(Schema.String),
-  leaseUntil: Schema.OptionFromNullOr(epochSeconds),
-  lastError: itemInboxRow.fields.lastError,
-})
+  .mapFields(Struct.pick(["id", "projectId", "itemType", "payload", "attempts", "blob"]))
+  .check(
+    Schema.makeFilter(
+      ({ projectId, itemType, payload }) =>
+        projectId === payload.projectId && itemType === payload.kind,
+    ),
+  )

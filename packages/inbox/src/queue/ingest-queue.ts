@@ -4,15 +4,16 @@ import {
   TxDb,
   atDatabase,
   atDecode,
+  claimLeaseBatch,
   deleteInBatches,
   deleteLease,
   exhaustLease,
   failLease,
 } from "@watchpost/postgres"
 import { and, eq, lt, notExists, sql } from "drizzle-orm"
-import { Context, Effect, Layer, Schema, type Option } from "effect"
+import { Context, Effect, Layer, Schema, Option } from "effect"
 
-import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
+import { corruptPayloadFailure, encodeIngestFailure } from "./claim.ts"
 import {
   EventPayloadSchema,
   type EventPayload,
@@ -29,7 +30,7 @@ import {
 } from "./schema.ts"
 
 const encodePayloadJson = Schema.encodeEffect(Schema.fromJsonString(EventPayloadSchema))
-const decodeInbox = Schema.decodeUnknownEffect(inboxColumns)
+const decodeInbox = Schema.decodeUnknownOption(inboxColumns)
 
 export type IngestError = CorruptError | UnavailableError
 
@@ -113,18 +114,17 @@ export class IngestQueue extends Context.Service<
         limit?: number,
       ) {
         const db = yield* Db
-        return yield* claimDecodedBatch(
+        return yield* claimLeaseBatch(
           db,
           eventInboxTable(topic),
           leaseSeconds,
           limit ?? 1,
-          (raw) => decodeInbox(raw).pipe(Effect.option),
-          (row, token): Delivery => ({
-            id: row.id,
-            token,
-            attempts: row.attempts,
-            payload: row.payload,
-          }),
+          (raw) =>
+            Option.filter(
+              decodeInbox(raw),
+              ({ payload }) => topicOfEventType(payload.event.event.type) === topic,
+            ),
+          corruptPayloadFailure,
         )
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (topic, delivery) {
@@ -132,7 +132,7 @@ export class IngestQueue extends Context.Service<
         return yield* deleteLease(db, eventInboxTable(topic), delivery)
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (topic, delivery, options) {
-        const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
+        const lastError = yield* encodeIngestFailure(options.failure)
         const db = yield* Db
         return yield* failLease(db, eventInboxTable(topic), delivery, {
           retryAfter: options.retryAfter,

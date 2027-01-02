@@ -1,5 +1,4 @@
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/db"
-import { CorruptError } from "@watchpost/failure"
 import {
   IngestItemPayloadSchema,
   type DataCategory,
@@ -36,18 +35,15 @@ const categoryOfItem = (payload: IngestItemPayload): DataCategory =>
   })
 
 const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: ItemDelivery) {
-  const { payload } = delivery
-  if (IngestItemPayloadSchema.guards.attachment(payload)) {
-    if (Option.isNone(delivery.blob)) {
-      return yield* new CorruptError({ reason: "附件载荷缺少二进制内容" })
-    }
+  const { payload, blob } = delivery
+  if (blob !== undefined) {
     yield* stores.attachments.save({
       projectId: payload.projectId,
       eventId: payload.eventId,
       name: payload.filename,
       type: payload.attachmentType,
       contentType: payload.contentType,
-      data: delivery.blob.value,
+      data: blob,
       receivedAt: payload.receivedAt,
     })
     return Option.none<OutcomeRecord>()

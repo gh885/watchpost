@@ -4,6 +4,7 @@ import {
   TxDb,
   atDatabase,
   atDecode,
+  claimLeaseBatch,
   deleteInBatches,
   deleteLease,
   exhaustLease,
@@ -13,28 +14,39 @@ import {
 import { eq, lt, sql } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 
-import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
+import { corruptPayloadFailure, encodeIngestFailure } from "./claim.ts"
 import type { Delivery, IngestError } from "./ingest-queue.ts"
-
-const encodeItemPayload = Schema.encodeEffect(IngestItemPayloadSchema)
-const decodeItemInbox = Schema.decodeUnknownEffect(itemInboxColumns)
 import { IngestItemPayloadSchema, type IngestItemPayload } from "./model.ts"
 import { itemInbox, itemInboxColumns } from "./schema.ts"
+
+const encodeItemPayload = Schema.encodeEffect(IngestItemPayloadSchema)
+const decodeItemInbox = Schema.decodeUnknownOption(itemInboxColumns)
 
 type FailOptions = {
   readonly retryAfter: Option.Option<number>
   readonly failure: Failure
 }
 
-export type ItemDelivery = Omit<Delivery, "payload"> & {
-  readonly payload: IngestItemPayload
-  readonly blob: Option.Option<Uint8Array>
-}
+export type EnqueueItemInput =
+  | {
+      readonly payload: Extract<IngestItemPayload, { kind: "attachment" }>
+      readonly blob: Uint8Array
+    }
+  | { readonly payload: Exclude<IngestItemPayload, { kind: "attachment" }>; readonly blob?: never }
 
-export type EnqueueItemInput = {
-  readonly payload: IngestItemPayload
-  readonly blob?: Uint8Array
-}
+type ClaimedItem = Pick<Delivery, "id" | "attempts"> & EnqueueItemInput
+export type ItemDelivery = Omit<Delivery, "payload"> & EnqueueItemInput
+
+const decodeItem = (raw: unknown) =>
+  Option.flatMap(
+    decodeItemInbox(raw),
+    ({ id, attempts, payload, blob }): Option.Option<ClaimedItem> => {
+      if (payload.kind === "attachment") {
+        return Option.map(blob, (data) => ({ id, attempts, payload, blob: data }))
+      }
+      return Option.isNone(blob) ? Option.some({ id, attempts, payload }) : Option.none()
+    },
+  )
 
 export class IngestItemQueue extends Context.Service<
   IngestItemQueue,
@@ -72,22 +84,13 @@ export class IngestItemQueue extends Context.Service<
       }),
       claim: Effect.fn("IngestItemQueue.claim")(function* (leaseSeconds: number, limit?: number) {
         const db = yield* Db
-        return yield* claimDecodedBatch(
+        return yield* claimLeaseBatch(
           db,
           itemInbox,
           leaseSeconds,
           limit ?? 1,
-          (raw) => decodeItemInbox(raw).pipe(Effect.option),
-          (row, token, raw): ItemDelivery => ({
-            id: row.id,
-            token,
-            attempts: row.attempts,
-            payload: row.payload,
-            blob:
-              raw.blob instanceof Uint8Array
-                ? Option.some(new Uint8Array(raw.blob))
-                : Option.none<Uint8Array>(),
-          }),
+          decodeItem,
+          corruptPayloadFailure,
         )
       }),
       complete: Effect.fn("IngestItemQueue.complete")(function* (delivery) {
@@ -95,7 +98,7 @@ export class IngestItemQueue extends Context.Service<
         return yield* deleteLease(db, itemInbox, delivery)
       }),
       fail: Effect.fn("IngestItemQueue.fail")(function* (delivery, options) {
-        const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
+        const lastError = yield* encodeIngestFailure(options.failure)
         const db = yield* Db
         return yield* failLease(db, itemInbox, delivery, {
           retryAfter: options.retryAfter,

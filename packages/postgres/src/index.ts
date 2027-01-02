@@ -37,7 +37,6 @@ export {
 export {
   LEASE_RESET_VALUES,
   claimLeaseBatch,
-  claimLeaseBatchDecoded,
   completeLease,
   deleteLease,
   deliveryLeaseColumns,

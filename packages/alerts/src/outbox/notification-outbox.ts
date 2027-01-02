@@ -4,7 +4,6 @@ import {
   LEASE_RESET_VALUES,
   atDatabase,
   decodeFirst,
-  decodeRow,
   decodeRows,
   deliveryLeaseOps,
   epochOf,
@@ -18,7 +17,7 @@ import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
-import { Context, Effect, type Option, Layer, Struct } from "effect"
+import { Context, Effect, type Option, Layer, Schema, Struct } from "effect"
 
 import { type AlertAction, type DeliveryState, AlertActionSchema } from "../channel/model.ts"
 import type { AlertError, AlertStoreError, HitInput } from "../rule/alert-store.ts"
@@ -70,11 +69,13 @@ export type FailOptions = OutboxFailOptions
 
 const decodeDeliveryFirst = decodeFirst(DeliveryRecordSchema)
 const decodeDeliveries = decodeRows(DeliveryRecordSchema)
-const decodeClaimed = decodeRow(
+const decodeClaimed = Schema.decodeUnknownOption(
   createSelectSchema(notificationOutbox, {
     target: AlertActionSchema,
     payload: NotificationPayloadSchema,
-  }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
+  })
+    .mapFields(Struct.pick(["id", "attempts", "target", "payload", "ruleId"]))
+    .check(Schema.makeFilter(({ ruleId, payload }) => ruleId === payload.rule.id)),
 )
 
 const deliveryProjection = {

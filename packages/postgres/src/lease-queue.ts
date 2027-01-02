@@ -52,7 +52,7 @@ const returningColumns = (table: PgTable) =>
     sql`, `,
   )
 
-export const claimLeaseBatch = (
+const claimRows = (
   db: Queryable,
   table: LeaseTable,
   leaseSeconds: number,
@@ -120,27 +120,36 @@ export type DeliveryLeaseTable = LeaseTable & {
   readonly createdAt: AnyPgColumn
 }
 
-export const claimLeaseBatchDecoded = <Decoded, E>(
+const MAX_CLAIM_BATCHES = 2
+
+export const claimLeaseBatch = Effect.fnUntraced(function* <Decoded>(
   db: Queryable,
   table: LeaseTable,
   leaseSeconds: number,
   limit: number,
-  decode: (row: unknown) => Effect.Effect<Decoded, E>,
-): Effect.Effect<readonly (Decoded & { readonly token: string })[], UnavailableError | E> =>
-  Effect.gen(function* () {
-    const rows = yield* claimLeaseBatch(db, table, leaseSeconds, limit)
-    return yield* Effect.forEach(
-      rows,
-      (row): Effect.Effect<Decoded & { readonly token: string }, UnavailableError | E> => {
-        const token = row.leaseToken
-        if (typeof token !== "string") {
-          return Effect.fail(new UnavailableError({ reason: "领取没有返回租约令牌" }))
-        }
-        return Effect.map(decode(row), (decoded) => ({ ...decoded, token }))
-      },
-      { concurrency: 1 },
-    )
-  })
+  decode: (row: unknown) => Option.Option<Decoded>,
+  corruptFailure: Effect.Effect<string, UnavailableError>,
+) {
+  const valid: (Decoded & { readonly token: string })[] = []
+  for (let batch = 0; batch < MAX_CLAIM_BATCHES; batch++) {
+    const rows = yield* claimRows(db, table, leaseSeconds, limit)
+    for (const row of rows) {
+      const { id, leaseToken: token } = row
+      if (typeof id !== "string" || typeof token !== "string") {
+        return yield* new UnavailableError({ reason: "领取没有返回有效租约" })
+      }
+      const decoded = decode(row)
+      if (Option.isSome(decoded)) {
+        valid.push({ ...decoded.value, token })
+        continue
+      }
+      const lastError = yield* corruptFailure
+      yield* failLease(db, table, { id, token }, { retryAfter: Option.none(), lastError })
+    }
+    if (valid.length > 0 || rows.length < limit) break
+  }
+  return valid
+})
 
 export const completeLease = (
   db: Queryable,
@@ -228,16 +237,23 @@ export const lockEventLink = (
     .execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${projectId}:${eventId}`}, 0))`)
     .pipe(atDatabase, Effect.asVoid)
 
-export const deliveryLeaseOps = <Decoded, E>(
+export const deliveryLeaseOps = <Decoded>(
   table: DeliveryLeaseTable,
   options: {
     readonly spanPrefix: string
-    readonly decode: (row: unknown) => Effect.Effect<Decoded, E>
+    readonly decode: (row: unknown) => Option.Option<Decoded>
   },
 ) => ({
   claim: Effect.fn(`${options.spanPrefix}.claim`)(function* (leaseSeconds: number, limit?: number) {
     const db = yield* Db
-    return yield* claimLeaseBatchDecoded(db, table, leaseSeconds, limit ?? 1, options.decode)
+    return yield* claimLeaseBatch(
+      db,
+      table,
+      leaseSeconds,
+      limit ?? 1,
+      options.decode,
+      Effect.succeed("payload_decode_failed"),
+    )
   }),
   complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
     const db = yield* Db
