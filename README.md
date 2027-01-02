@@ -25,6 +25,8 @@ vp run ops#issue-token ci --email dev@example.com --scopes event:read,event:writ
 
 存量内部 ID 重写迁移会短暂锁定事件与入站队列表；执行前暂停 Worker 并等待有效租约结束，迁移不清库。旧的事件分页游标与任务 ID 需重新获取，客户端 `event_id` 与业务关联不变。
 
+升级到 Uptime 租约令牌迁移前，先停止旧 Worker，等在途拨测结束后再迁移并启动新版。迁移会清空旧租约，保留拨测历史和下一次计划时间。
+
 ## 数据库诊断
 
 仓库 Compose 已预加载 `pg_stat_statements`，迁移在当前库安装扩展。已有容器执行 `docker compose up -d --wait postgres` 与 `vp run db:migrate`（会短暂断开连接但保留数据卷）；外部 PostgreSQL 需管理员预加载该模块并启用 `compute_query_id` 后迁移。

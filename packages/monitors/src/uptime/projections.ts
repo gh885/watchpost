@@ -91,11 +91,7 @@ export const requireUptimeMonitor = Effect.fnUntraced(function* (
   monitorId: UptimeMonitorId,
 ) {
   const [found] = yield* db
-    .select({
-      id: uptimeMonitors.id,
-      status: uptimeMonitors.status,
-      nextCheckAt: uptimeMonitors.nextCheckAt,
-    })
+    .select({ id: uptimeMonitors.id })
     .from(uptimeMonitors)
     .where(uptimeTarget(projectId, monitorId))
     .limit(1)

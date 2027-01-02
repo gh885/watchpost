@@ -24,8 +24,8 @@ import {
 import { periodicTask } from "../queue/polling.ts"
 
 const POLL_INTERVAL = Duration.seconds(5)
-const CLAIM_BATCH_SIZE = 20
 const PROBE_CONCURRENCY = 5
+const MAX_BATCHES_PER_SWEEP = 4
 const uptimeChecks = Metric.frequency("uptime.checks")
 const uptimeDuration = Metric.histogram("uptime.check.duration", {
   description: "Uptime 拨测耗时（毫秒）",
@@ -279,40 +279,41 @@ const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonit
 
 const sweepDueUptime = Effect.fn("uptime.sweep")(function* () {
   const store = yield* UptimeMonitorStore
-  const nowSeconds = yield* nowEpochSeconds
-  const due = yield* store.claimDue(nowSeconds, CLAIM_BATCH_SIZE)
-  if (due.length === 0) return
+  for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
+    const due = yield* store.claim({ kind: "due", limit: PROBE_CONCURRENCY })
+    if (due.length === 0) return
 
-  yield* Effect.forEach(
-    due,
-    (monitor) =>
-      Effect.gen(function* () {
-        const outcome = yield* probeUptime(monitor)
-        yield* Metric.update(
-          uptimeChecks,
-          outcome.status === "success"
-            ? "success"
-            : Option.getOrElse(outcome.reason, () => "unknown"),
-        )
-        yield* Metric.update(uptimeDuration, outcome.durationMs)
-        const checkedAt = yield* nowEpochSeconds
-        yield* store.recordCheckResult({
-          monitorId: monitor.id,
-          status: outcome.status,
-          reason: outcome.reason,
-          httpStatusCode: outcome.httpStatusCode,
-          durationMs: outcome.durationMs,
-          errorMessage: outcome.errorMessage,
-          checkedAt,
-        })
-      }).pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterrupts(cause),
-          (cause) => Effect.logError("单次 Uptime 拨测记录失败", { monitorId: monitor.id, cause }),
+    yield* Effect.forEach(
+      due,
+      (monitor) =>
+        Effect.gen(function* () {
+          const outcome = yield* probeUptime(monitor)
+          const checkedAt = yield* nowEpochSeconds
+          const recorded = yield* store.recordCheckResult({
+            monitorId: monitor.id,
+            token: monitor.token,
+            checkedAt,
+            ...outcome,
+          })
+          if (!recorded) return
+          yield* Metric.update(
+            uptimeChecks,
+            outcome.status === "success"
+              ? "success"
+              : Option.getOrElse(outcome.reason, () => "unknown"),
+          )
+          yield* Metric.update(uptimeDuration, outcome.durationMs)
+        }).pipe(
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterrupts(cause),
+            (cause) =>
+              Effect.logError("单次 Uptime 拨测记录失败", { monitorId: monitor.id, cause }),
+          ),
         ),
-      ),
-    { concurrency: PROBE_CONCURRENCY, discard: true },
-  )
+      { concurrency: PROBE_CONCURRENCY, discard: true },
+    )
+    if (due.length < PROBE_CONCURRENCY) return
+  }
 })
 
 export const uptimeChecker = Layer.effectDiscard(

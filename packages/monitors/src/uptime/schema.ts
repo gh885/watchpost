@@ -61,6 +61,7 @@ export const uptimeMonitors = snakeCase.table(
       .default([]),
     lastCheckAt: timestamp({ withTimezone: true }),
     nextCheckAt: timestamp({ withTimezone: true }),
+    leaseToken: uuid(),
     leaseUntil: timestamp({ withTimezone: true }),
     lastStatusCode: integer(),
     lastDurationMs: integer(),
@@ -76,6 +77,10 @@ export const uptimeMonitors = snakeCase.table(
     index("uptime_monitors_due_idx")
       .on(table.nextCheckAt)
       .where(sql`${table.status} = 'active' and ${table.nextCheckAt} is not null`),
+    check(
+      "uptime_monitors_lease_check",
+      sql`(${table.leaseToken} is null) = (${table.leaseUntil} is null) and (${table.leaseToken} is null or ${table.status} = 'active')`,
+    ),
     enumCheck("uptime_monitors_status_check", table.status, UPTIME_MONITOR_STATUS_VALUES),
     enumCheck(
       "uptime_monitors_uptime_status_check",
