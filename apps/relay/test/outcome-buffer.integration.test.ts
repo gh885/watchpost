@@ -2,15 +2,12 @@ import { assert } from "@effect/vitest"
 import { UnavailableError } from "@watchpost/failure"
 import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
 import { type Db } from "@watchpost/postgres"
-import { makeDecoder, waitUntil } from "@watchpost/testing/effect"
+import { waitUntil } from "@watchpost/testing/effect"
+import { projectId as project } from "@watchpost/testing/ids"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, Option, Ref } from "effect"
 
 import { bufferedOutcomeStoreLayer } from "../src/outcome-buffer.ts"
-
-const decodeProjectId = makeDecoder(ProjectIdSchema)
-const project = (raw: string): ProjectId => decodeProjectId(raw)
 
 const FLUSH_THRESHOLD_BUCKETS = 200
 const MINUTE_SECONDS = 60

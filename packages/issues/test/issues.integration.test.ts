@@ -1,10 +1,11 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId, type Location } from "@watchpost/events"
+import type { EventId, Location } from "@watchpost/events"
 import { events } from "@watchpost/eventstore/db"
 import { Db, toDate } from "@watchpost/postgres"
-import { collectCursorPages, makeDecoder } from "@watchpost/testing/effect"
+import { collectCursorPages } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
@@ -23,10 +24,6 @@ import {
 } from "../src/db.ts"
 
 const issuesLayer = Layer.merge(IssueStore.layer, ActionLog.layer)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const makeRecord = (
   overrides: Partial<RecordInput> & { readonly eventId: EventId; readonly timestamp: number },

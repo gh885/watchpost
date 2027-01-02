@@ -1,14 +1,13 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId } from "@watchpost/events"
 import { IssueStore, groupReleases } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import {
   type Cursor,
   OrganizationIdSchema,
-  ProjectIdSchema,
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/wire"
@@ -20,10 +19,7 @@ import { releaseProjectEnvironments, releaseProjects, releases } from "../src/sc
 
 const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer)
 
-const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const seedProject = Effect.fnUntraced(function* (
   organizationId: OrganizationId,

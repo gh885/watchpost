@@ -1,6 +1,6 @@
 import { assert, describe } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/db"
-import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events"
+import type { EventId, ProjectEvent } from "@watchpost/events"
 import { eventNodes, EventStore } from "@watchpost/eventstore/db"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
@@ -11,8 +11,9 @@ import { Database, Db } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { decodeJson, expectSome, makeDecoder, waitUntil } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import { IssueIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import {
   DateTime,
@@ -38,10 +39,7 @@ const storageLayer = Layer.merge(
 )
 const workerLayer = Layer.provideMerge(EventManager.layer, storageLayer)
 
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
 const issueId = makeDecoder(IssueIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const ORG_ID = "019845e1-682f-4b02-a706-3b2422d13e01"
 

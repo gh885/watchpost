@@ -3,17 +3,13 @@ import { Db } from "@watchpost/postgres"
 import { ConfigPatch } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
-import { makeDecoder } from "@watchpost/testing/effect"
+import { projectId as project } from "@watchpost/testing/ids"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 
 import { cachedProjectAuthLayer } from "../src/auth-cache.ts"
-
-const decodeProjectId = makeDecoder(ProjectIdSchema)
-const project = (raw: string): ProjectId => decodeProjectId(raw)
 
 const ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001"
 const AUTH_CACHE_TTL_SECONDS = 5

@@ -1,10 +1,11 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events"
+import type { EventId, ProjectEvent } from "@watchpost/events"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import { Db, toDate } from "@watchpost/postgres"
-import { decodeJson, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { decodeJson, expectSome } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import type { ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
@@ -19,10 +20,6 @@ import {
 import type { EventPayload } from "../src/queue/model.ts"
 
 const combinedLayer = Layer.mergeAll(IngestQueue.layer, IngestItemQueue.layer, OutcomeStore.layer)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const makePayload = (options: {
   readonly projectId?: ProjectId

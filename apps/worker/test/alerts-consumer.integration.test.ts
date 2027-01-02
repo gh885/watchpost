@@ -1,12 +1,13 @@
 import { assert, describe } from "@effect/vitest"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
-import { EventIdSchema, type EventId } from "@watchpost/events"
+import type { EventId } from "@watchpost/events"
 import type { IssueAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
-import { makeDecoder, nowSeconds, waitUntil } from "@watchpost/testing/effect"
+import { nowSeconds, waitUntil } from "@watchpost/testing/effect"
+import { eventId, issueId, projectId } from "@watchpost/testing/ids"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { sql } from "drizzle-orm"
 import { Effect, Layer, Option, References, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
@@ -20,15 +21,6 @@ const storageLayer = Layer.merge(
   workerStoresLayer({ artifactsRetentionDays: 30 }),
   Layer.succeed(References.MinimumLogLevel, "Error"),
 )
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeIssueId = makeDecoder(IssueIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-
-const issueId = (index: number): IssueId =>
-  decodeIssueId(`019845e1-682f-4b02-a706-${index.toString(16).padStart(12, "0")}`)
-
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const encodeActionData = Schema.encodeEffect(
   Schema.fromJsonString(

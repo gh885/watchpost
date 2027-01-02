@@ -1,9 +1,10 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId } from "@watchpost/events"
+import type { EventId } from "@watchpost/events"
 import { Db } from "@watchpost/postgres"
-import { expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { expectSome } from "@watchpost/testing/effect"
+import { eventId, issueId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, type IssueId, ProjectIdSchema } from "@watchpost/wire"
+import type { IssueId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
@@ -17,15 +18,6 @@ import {
 import type { AlertRule } from "../src/rule/model.ts"
 
 const alertsLayer = Layer.merge(AlertStore.layer, NotificationOutbox.layer)
-
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeIssueId = makeDecoder(IssueIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-
-const issueId = (index: number): IssueId =>
-  decodeIssueId(`019845e1-682f-4b02-a706-${index.toString(16).padStart(12, "0")}`)
-
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
   const outbox = yield* NotificationOutbox

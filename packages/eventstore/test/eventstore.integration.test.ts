@@ -1,6 +1,5 @@
 import { assert, describe } from "@effect/vitest"
 import {
-  EventIdSchema,
   GROUPING_STRATEGY,
   RAW_EVENT_VERSION,
   type EventId,
@@ -9,14 +8,9 @@ import {
 } from "@watchpost/events"
 import { Db, toDate } from "@watchpost/postgres"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import {
-  type Cursor,
-  IssueIdSchema,
-  type IssueId,
-  ProjectIdSchema,
-  type ProjectId,
-} from "@watchpost/wire"
+import { type Cursor, IssueIdSchema, type IssueId, type ProjectId } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option, Struct } from "effect"
 
@@ -29,11 +23,8 @@ import {
   type ListOptions,
 } from "../src/db.ts"
 
-const projectId = makeDecoder(ProjectIdSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
 const decodeIssueId = makeDecoder(IssueIdSchema)
 
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 const issueId = (suffix: string): IssueId =>
   decodeIssueId(`019845e1-682f-4b02-a706-3b2422d13${suffix}`)
 

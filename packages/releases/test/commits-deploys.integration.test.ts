@@ -3,11 +3,11 @@ import { groupHashes, groupReleases, issues } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import {
   type Cursor,
   OrganizationIdSchema,
-  ProjectIdSchema,
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/wire"
@@ -18,7 +18,6 @@ import { ReleaseStore } from "../src/db.ts"
 import type { ReleaseCommitInput, ReleaseStatus } from "../src/index.ts"
 import { commits } from "../src/schema.ts"
 
-const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)
 
 const ORG_A = orgId("019845e1-682f-4b02-a706-3b2422d13c01")

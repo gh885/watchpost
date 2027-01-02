@@ -4,7 +4,6 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/db"
 import { api } from "@watchpost/contract"
-import { EventIdSchema, type EventId } from "@watchpost/events"
 import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
 import {
@@ -23,6 +22,7 @@ import { Database, Db } from "@watchpost/postgres"
 import { projects as projectsTable, ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { decodeJson, makeDecoder, nowSeconds, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
+import { eventId, projectId as decodeProjectId } from "@watchpost/testing/ids"
 import {
   cleanDatabaseLayer,
   inTx,
@@ -32,7 +32,6 @@ import {
 } from "@watchpost/testing/postgres"
 import {
   OrganizationIdSchema,
-  ProjectIdSchema,
   SlugSchema,
   TeamIdSchema,
   type OrganizationId,
@@ -195,10 +194,7 @@ const authzExtensionLayer = Layer.provideMerge(
 
 const decodeOrgId = makeDecoder(OrganizationIdSchema)
 const decodeTeamId = makeDecoder(TeamIdSchema)
-const decodeProjectId = makeDecoder(ProjectIdSchema)
 const decodeSlug = makeDecoder(SlugSchema)
-const decodeEventId = makeDecoder(EventIdSchema)
-const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
 const AssembleResponseSchema = Schema.Struct({
   state: Schema.String,
