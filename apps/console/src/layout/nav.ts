@@ -49,26 +49,26 @@ export function useActiveSettingsScope(): SettingsScope {
 type NavLabel = (t: TFunction<"nav">) => string
 
 const sectionLabels = {
-  issues: (t) => t("sections.issues"),
-  events: (t) => t("sections.explore"),
-  performance: (t) => t("sections.performance"),
-  dashboards: (t) => t("sections.dashboards"),
-  monitors: (t) => t("sections.monitors"),
-  settings: (t) => t("sections.settings"),
+  issues: (t: TFunction<"nav">) => t("sections.issues"),
+  events: (t: TFunction<"nav">) => t("sections.explore"),
+  performance: (t: TFunction<"nav">) => t("sections.performance"),
+  dashboards: (t: TFunction<"nav">) => t("sections.dashboards"),
+  monitors: (t: TFunction<"nav">) => t("sections.monitors"),
+  settings: (t: TFunction<"nav">) => t("sections.settings"),
 } satisfies Record<SectionId, NavLabel>
 
 export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string =>
   sectionLabels[section](t)
 
 const issueViewLabels = {
-  feed: (t) => t("issues.feed"),
-  errors: (t) => t("issues.errors"),
-  metrics: (t) => t("issues.metrics"),
-  warnings: (t) => t("issues.warnings"),
-  feedback: (t) => t("issues.feedback"),
-  autofix: (t) => t("issues.overview"),
-  recent: (t) => t("issues.recent"),
-  views: (t) => t("issues.views"),
+  feed: (t: TFunction<"nav">) => t("issues.feed"),
+  errors: (t: TFunction<"nav">) => t("issues.errors"),
+  metrics: (t: TFunction<"nav">) => t("issues.metrics"),
+  warnings: (t: TFunction<"nav">) => t("issues.warnings"),
+  feedback: (t: TFunction<"nav">) => t("issues.feedback"),
+  autofix: (t: TFunction<"nav">) => t("issues.overview"),
+  recent: (t: TFunction<"nav">) => t("issues.recent"),
+  views: (t: TFunction<"nav">) => t("issues.views"),
 } satisfies Record<IssueFeedView, NavLabel>
 
 export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string =>

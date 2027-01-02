@@ -35,16 +35,16 @@ export const dedupePages = <TPage, TItem>(
   ...new Map(pages.flatMap(itemsOf).map((item) => [keyOf(item), item] as const)).values(),
 ]
 
-type CursorPage = { readonly nextCursor: Option.Option<Cursor> }
+export type CursorPage = { readonly nextCursor: Option.Option<Cursor> }
 
-type ApiCall<TData> = (api: ApiClient["Service"]) => Effect.Effect<TData, Error>
+export type ApiCall<TData> = (api: ApiClient["Service"]) => Effect.Effect<TData, Error>
 
-type PageFetcher<TPage extends CursorPage> = (
+export type PageFetcher<TPage extends CursorPage> = (
   api: ApiClient["Service"],
   cursor: Cursor | undefined,
 ) => Effect.Effect<TPage, Error>
 
-type ApiInfiniteOptions<TPage, TData> = UnusedSkipTokenInfiniteOptions<
+export type ApiInfiniteOptions<TPage, TData> = UnusedSkipTokenInfiniteOptions<
   TPage,
   Error,
   TData,
