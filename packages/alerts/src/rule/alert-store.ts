@@ -100,7 +100,7 @@ export class AlertStore extends Context.Service<
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
     readonly rulesForProjects: (
       projectIds: readonly ProjectId[],
-    ) => Effect.Effect<ReadonlyMap<ProjectId, readonly AlertRule[]>, AlertStoreError, Db>
+    ) => Effect.Effect<ReadonlyMap<ProjectId, readonly AlertRule[]>, AlertStoreError, TxDb>
     readonly allRules: (
       projectId: ProjectId,
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
@@ -143,12 +143,13 @@ export class AlertStore extends Context.Service<
         const unique = [...new Set(projectIds)]
         const grouped = new Map<ProjectId, AlertRule[]>()
         if (unique.length === 0) return grouped
-        const db = yield* Db
+        const db = yield* TxDb
         const rows = yield* db
           .select(ruleSelection)
           .from(alertRules)
           .where(and(inArray(alertRules.projectId, unique), eq(alertRules.enabled, true)))
           .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
+          .for("share")
           .pipe(atDatabase, Effect.flatMap(decodeRules))
         for (const rule of rows) {
           const list = grouped.get(rule.projectId)
@@ -192,7 +193,7 @@ export class AlertStore extends Context.Service<
           .where(
             and(
               eq(notificationOutbox.ruleId, ruleId),
-              inArray(notificationOutbox.state, ["pending", "failed"]),
+              inArray(notificationOutbox.state, ["pending", "processing", "failed"]),
             ),
           )
           .pipe(atDatabase)
@@ -296,7 +297,8 @@ export class AlertStore extends Context.Service<
               eq(alertRuleStates.issueId, input.issueId),
             ),
           )
-          .where(ruleTarget(input.projectId, input.ruleId))
+          .where(and(ruleTarget(input.projectId, input.ruleId), eq(alertRules.enabled, true)))
+          .for("share", { of: alertRules })
           .pipe(
             atDatabase,
             Effect.flatMap(
