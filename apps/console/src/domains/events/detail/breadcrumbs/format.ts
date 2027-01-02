@@ -23,23 +23,24 @@ export type FilterOption =
 type IssuesLabel = (t: TFunction<"issues">) => string
 
 const typeLabels: Readonly<Record<string, IssuesLabel>> = {
-  ui: (t) => t("detail.breadcrumbs.type.ui"),
-  navigation: (t) => t("detail.breadcrumbs.type.navigation"),
-  debug: (t) => t("detail.breadcrumbs.type.debug"),
-  info: (t) => t("detail.breadcrumbs.type.info"),
-  error: (t) => t("detail.breadcrumbs.type.error"),
-  http: (t) => t("detail.breadcrumbs.type.http"),
-  warning: (t) => t("detail.breadcrumbs.type.warning"),
-  query: (t) => t("detail.breadcrumbs.type.query"),
-  system: (t) => t("detail.breadcrumbs.type.system"),
-  session: (t) => t("detail.breadcrumbs.type.session"),
-  transaction: (t) => t("detail.breadcrumbs.type.transaction"),
-  device: (t) => t("detail.breadcrumbs.type.device"),
-  network: (t) => t("detail.breadcrumbs.type.network"),
-  connectivity: (t) => t("detail.breadcrumbs.type.connectivity"),
+  ui: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.ui"),
+  navigation: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.navigation"),
+  debug: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.debug"),
+  info: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.info"),
+  error: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.error"),
+  http: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.http"),
+  warning: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.warning"),
+  query: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.query"),
+  system: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.system"),
+  session: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.session"),
+  transaction: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.transaction"),
+  device: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.device"),
+  network: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.network"),
+  connectivity: (t: TFunction<"issues">) => t("detail.breadcrumbs.type.connectivity"),
 }
 
-const defaultTypeLabel: IssuesLabel = (t) => t("detail.breadcrumbs.type.default")
+const defaultTypeLabel: IssuesLabel = (t: TFunction<"issues">) =>
+  t("detail.breadcrumbs.type.default")
 
 export const filterTypeKey = (type: string): string => {
   if (type === "user") return "ui"

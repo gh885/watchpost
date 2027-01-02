@@ -25,16 +25,20 @@ export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
 }
 
 const alertRuleErrorLabels: Readonly<Record<AlertRuleFieldErrorKey, SettingsLabel>> = {
-  nameRequired: (t) => t("alerts.dialog.nameRequired"),
-  nameTooLong: (t) => t("alerts.dialog.nameTooLong", { max: MAX_ALERT_RULE_NAME_LENGTH }),
-  environmentTooLong: (t) => t("alerts.dialog.environmentTooLong", { max: MAX_ENVIRONMENT_LENGTH }),
-  environmentInvalid: (t) => t("alerts.dialog.environmentInvalid"),
-  nonNegativeInteger: (t) => t("alerts.dialog.nonNegativeInteger"),
-  positiveInteger: (t) => t("alerts.dialog.positiveInteger"),
-  throttleRange: (t) => t("alerts.dialog.throttleRange", { max: MAX_ALERT_THROTTLE_SECONDS }),
-  webhookInvalid: (t) => t("alerts.dialog.webhookInvalid"),
-  emailInvalid: (t) => t("alerts.dialog.emailInvalid"),
-  tooManyActions: (t) => t("alerts.dialog.tooManyActions", { max: MAX_ALERT_ACTIONS }),
+  nameRequired: (t: TFunction<"settings">) => t("alerts.dialog.nameRequired"),
+  nameTooLong: (t: TFunction<"settings">) =>
+    t("alerts.dialog.nameTooLong", { max: MAX_ALERT_RULE_NAME_LENGTH }),
+  environmentTooLong: (t: TFunction<"settings">) =>
+    t("alerts.dialog.environmentTooLong", { max: MAX_ENVIRONMENT_LENGTH }),
+  environmentInvalid: (t: TFunction<"settings">) => t("alerts.dialog.environmentInvalid"),
+  nonNegativeInteger: (t: TFunction<"settings">) => t("alerts.dialog.nonNegativeInteger"),
+  positiveInteger: (t: TFunction<"settings">) => t("alerts.dialog.positiveInteger"),
+  throttleRange: (t: TFunction<"settings">) =>
+    t("alerts.dialog.throttleRange", { max: MAX_ALERT_THROTTLE_SECONDS }),
+  webhookInvalid: (t: TFunction<"settings">) => t("alerts.dialog.webhookInvalid"),
+  emailInvalid: (t: TFunction<"settings">) => t("alerts.dialog.emailInvalid"),
+  tooManyActions: (t: TFunction<"settings">) =>
+    t("alerts.dialog.tooManyActions", { max: MAX_ALERT_ACTIONS }),
 }
 
 export const alertRuleError = (t: TFunction<"settings">) => (key: string) => {
@@ -43,8 +47,8 @@ export const alertRuleError = (t: TFunction<"settings">) => (key: string) => {
 }
 
 const alertActionChannelLabels: Readonly<Record<AlertAction["type"], SettingsLabel>> = {
-  webhook: (t) => t("alerts.delivery.channelWebhook"),
-  email: (t) => t("alerts.delivery.channelEmail"),
+  webhook: (t: TFunction<"settings">) => t("alerts.delivery.channelWebhook"),
+  email: (t: TFunction<"settings">) => t("alerts.delivery.channelEmail"),
 }
 
 export function alertActionChannelLabel(
@@ -93,19 +97,19 @@ export const alertConditionSummary = (
   })
 
 const throttleDurationLabels: Readonly<Partial<Record<number, SettingsLabel>>> = {
-  0: (t) => t("alerts.throttle.none"),
-  300: (t) => t("alerts.throttle.5m"),
-  1800: (t) => t("alerts.throttle.30m"),
-  3600: (t) => t("alerts.throttle.1h"),
-  86400: (t) => t("alerts.throttle.1d"),
+  0: (t: TFunction<"settings">) => t("alerts.throttle.none"),
+  300: (t: TFunction<"settings">) => t("alerts.throttle.5m"),
+  1800: (t: TFunction<"settings">) => t("alerts.throttle.30m"),
+  3600: (t: TFunction<"settings">) => t("alerts.throttle.1h"),
+  86400: (t: TFunction<"settings">) => t("alerts.throttle.1d"),
 }
 
 const windowDurationLabels: Readonly<Partial<Record<number, SettingsLabel>>> = {
-  300: (t) => t("alerts.window.5m"),
-  900: (t) => t("alerts.window.15m"),
-  3600: (t) => t("alerts.window.1h"),
-  21600: (t) => t("alerts.window.6h"),
-  86400: (t) => t("alerts.window.1d"),
+  300: (t: TFunction<"settings">) => t("alerts.window.5m"),
+  900: (t: TFunction<"settings">) => t("alerts.window.15m"),
+  3600: (t: TFunction<"settings">) => t("alerts.window.1h"),
+  21600: (t: TFunction<"settings">) => t("alerts.window.6h"),
+  86400: (t: TFunction<"settings">) => t("alerts.window.1d"),
 }
 
 export function alertDurationLabel(
@@ -121,10 +125,10 @@ export function alertDurationLabel(
 }
 
 const deliveryStateLabels: Readonly<Record<DeliveryState, SettingsLabel>> = {
-  pending: (t) => t("alerts.delivery.state.pending"),
-  processing: (t) => t("alerts.delivery.state.processing"),
-  delivered: (t) => t("alerts.delivery.state.delivered"),
-  failed: (t) => t("alerts.delivery.state.failed"),
+  pending: (t: TFunction<"settings">) => t("alerts.delivery.state.pending"),
+  processing: (t: TFunction<"settings">) => t("alerts.delivery.state.processing"),
+  delivered: (t: TFunction<"settings">) => t("alerts.delivery.state.delivered"),
+  failed: (t: TFunction<"settings">) => t("alerts.delivery.state.failed"),
 }
 
 export function alertDeliveryStateLabel(t: TFunction<"settings">, state: DeliveryState): string {
