@@ -7,6 +7,7 @@ import {
   type EventValidationErrorCode,
   type RawEvent,
 } from "@watchpost/events"
+import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
 import { ByteSize, Effect, Option, Result } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {
@@ -24,6 +25,20 @@ export type RelayAcceptedEvent = AcceptedEvent & {
   readonly drift: number
 }
 
+export type EventRejection = {
+  readonly error: InvalidPayload | PayloadTooLarge
+  readonly category: DataCategory
+}
+
+type ReadEventResult = Result.Result<Option.Option<RelayAcceptedEvent>, EventRejection>
+
+const rejected = (
+  error: InvalidPayload | PayloadTooLarge,
+  category: DataCategory,
+): ReadEventResult => Result.fail({ error, category })
+const accepted = (value: Option.Option<RelayAcceptedEvent>): ReadEventResult =>
+  Result.succeed(value)
+
 const withinLimit = (raw: unknown, limit: number) =>
   Buffer.byteLength(JSON.stringify(raw), "utf8") <= limit
 
@@ -35,24 +50,37 @@ export const readEvent = Effect.fnUntraced(function* (
     readonly sentAt: Option.Option<number>
   },
 ) {
-  const drift = computeClockDrift(options.sentAt, options.receivedAt)
-  const decoded = yield* decodeEvent(envelope, {
-    defaultTimestamp: options.receivedAt - drift,
-  }).pipe(
-    Effect.mapError(
-      ({ reason }) => new InvalidPayload({ detail: PAYLOAD_ERROR_DETAIL[reason], reason }),
-    ),
+  const item = envelope.items.find(
+    (candidate) => candidate.header.type === "event" || candidate.header.type === "transaction",
   )
-  if (Option.isNone(decoded)) return decoded
-  if (!withinLimit(decoded.value.raw, options.maxEventBytes)) {
-    return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: options.maxEventBytes })
+  const headerCategory = categoryOfEventType(item?.header.type ?? "error")
+  const decodeResult = yield* Effect.result(decodeEvent(envelope))
+  if (Result.isFailure(decodeResult)) {
+    const { reason } = decodeResult.failure
+    return rejected(
+      new InvalidPayload({ detail: PAYLOAD_ERROR_DETAIL[reason], reason }),
+      headerCategory,
+    )
   }
+  const decoded = decodeResult.success
+  if (Option.isNone(decoded)) return accepted(Option.none())
+  const category = categoryOfEventType(decoded.value.event.type)
+  if (!withinLimit(decoded.value.raw, options.maxEventBytes)) {
+    return rejected(
+      new PayloadTooLarge({ detail: "事件体积超出上限", limit: options.maxEventBytes }),
+      category,
+    )
+  }
+  const drift = computeClockDrift(options.sentAt, options.receivedAt)
   const parsed = parseEvent(decoded.value.event, options.receivedAt, drift)
   if (Result.isFailure(parsed)) {
-    return yield* new InvalidPayload({
-      detail: PAYLOAD_ERROR_DETAIL[parsed.failure],
-      reason: parsed.failure,
-    })
+    return rejected(
+      new InvalidPayload({
+        detail: PAYLOAD_ERROR_DETAIL[parsed.failure],
+        reason: parsed.failure,
+      }),
+      category,
+    )
   }
-  return Option.some({ ...parsed.success, raw: decoded.value.raw, drift })
+  return accepted(Option.some({ ...parsed.success, raw: decoded.value.raw, drift }))
 })

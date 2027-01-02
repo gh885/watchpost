@@ -7,7 +7,7 @@ import { OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
 import { ProjectStore } from "@watchpost/projects/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import type { ProjectId } from "@watchpost/wire"
-import { Duration, Effect, Metric, Option } from "effect"
+import { Duration, Effect, Metric, Option, Result } from "effect"
 import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http"
 
 import { matchesAnyOrigin } from "../filter/origin.ts"
@@ -101,22 +101,19 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const reports = readClientReports(envelope)
   if (reports.length > 0) yield* outcomes.record(projectId, receivedAt, reports)
 
-  const eventItem = envelope.items.find(
-    (item) => item.header.type === "event" || item.header.type === "transaction",
-  )
-  const itemCategory = categoryOfEventType(eventItem?.header.type ?? "error")
   const sentAt = parseSentAt(Option.fromUndefinedOr(envelope.header.sent_at))
   const requestMeta = readRequestMetadata(request)
 
-  const event = yield* readEvent(envelope, { maxEventBytes, receivedAt, sentAt }).pipe(
-    Effect.tapError((error) =>
-      recordOutcome("invalid", {
-        reason: invalidEventOutcomeReason(error),
-        ignore: true,
-        category: itemCategory,
-      }),
-    ),
-  )
+  const eventResult = yield* readEvent(envelope, { maxEventBytes, receivedAt, sentAt })
+  if (Result.isFailure(eventResult)) {
+    yield* recordOutcome("invalid", {
+      reason: invalidEventOutcomeReason(eventResult.failure.error),
+      ignore: true,
+      category: eventResult.failure.category,
+    })
+    return yield* eventResult.failure.error
+  }
+  const event = eventResult.success
 
   const feedback = yield* readFeedback(envelope).pipe(
     Effect.tapError(() =>
