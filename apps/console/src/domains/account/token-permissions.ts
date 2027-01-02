@@ -11,17 +11,17 @@ export const tokenExpiryDaysSchema = nullableIntStringSchema(TokenExpiresInDaysS
 
 type SettingsLabel = (t: TFunction<"settings">) => string
 
-const resourceLabels = {
-  project: (t: TFunction<"settings">) => t("tokens.permissions.project"),
-  event: (t: TFunction<"settings">) => t("tokens.permissions.event"),
-  alert: (t: TFunction<"settings">) => t("tokens.permissions.alert"),
-} satisfies Record<PermissionResourceId, SettingsLabel>
+const resourceLabels: Readonly<Record<PermissionResourceId, SettingsLabel>> = {
+  project: (t) => t("tokens.permissions.project"),
+  event: (t) => t("tokens.permissions.event"),
+  alert: (t) => t("tokens.permissions.alert"),
+}
 
-const resourceDescriptions = {
-  project: (t: TFunction<"settings">) => t("tokens.permissions.projectDescription"),
-  event: (t: TFunction<"settings">) => t("tokens.permissions.eventDescription"),
-  alert: (t: TFunction<"settings">) => t("tokens.permissions.alertDescription"),
-} satisfies Record<PermissionResourceId, SettingsLabel>
+const resourceDescriptions: Readonly<Record<PermissionResourceId, SettingsLabel>> = {
+  project: (t) => t("tokens.permissions.projectDescription"),
+  event: (t) => t("tokens.permissions.eventDescription"),
+  alert: (t) => t("tokens.permissions.alertDescription"),
+}
 
 export function permissionResourceLabel(
   t: TFunction<"settings">,
@@ -37,11 +37,11 @@ export function permissionResourceDescription(
   return resourceDescriptions[id](t)
 }
 
-const levelLabels = {
-  none: (t: TFunction<"settings">) => t("tokens.permissions.none"),
-  read: (t: TFunction<"settings">) => t("tokens.permissions.read"),
-  write: (t: TFunction<"settings">) => t("tokens.permissions.write"),
-} satisfies Record<PermissionLevelId | "none", SettingsLabel>
+const levelLabels: Readonly<Record<PermissionLevelId | "none", SettingsLabel>> = {
+  none: (t) => t("tokens.permissions.none"),
+  read: (t) => t("tokens.permissions.read"),
+  write: (t) => t("tokens.permissions.write"),
+}
 
 export function permissionLevelLabel(
   t: TFunction<"settings">,

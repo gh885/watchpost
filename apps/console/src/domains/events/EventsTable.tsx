@@ -1,18 +1,17 @@
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper } from "@tanstack/react-table"
 import type { EventSummary, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
 import {
+  createConsoleColumnHelper,
   DataTable,
-  type consoleTableFeatures,
   useDataTable,
 } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
-const columnHelper = createColumnHelper<typeof consoleTableFeatures, EventSummary>()
+const columnHelper = createConsoleColumnHelper<EventSummary>()
 
 export function EventsTable({
   events,

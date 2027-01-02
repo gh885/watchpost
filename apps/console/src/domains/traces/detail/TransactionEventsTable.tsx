@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper } from "@tanstack/react-table"
 import type {
   ProjectId,
   SortDirection,
@@ -17,10 +16,10 @@ import {
   type TraceTableQuery,
 } from "#/domains/traces/list/TraceDataTable.tsx"
 import { formatUtcDateTime } from "#/shared/format.ts"
-import { type consoleTableFeatures, useDataTable } from "@/components/data-table/data-table.tsx"
+import { createConsoleColumnHelper, useDataTable } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
-const columnHelper = createColumnHelper<typeof consoleTableFeatures, TransactionEventItem>()
+const columnHelper = createConsoleColumnHelper<TransactionEventItem>()
 
 export function TransactionEventsTable({
   items,

@@ -35,14 +35,14 @@ const fromOutcomeKeys = <T>(build: (key: UsageOutcomeKey) => T): Record<UsageOut
 
 type SettingsLabel = (t: TFunction<"settings">) => string
 
-const outcomeLabels = {
-  total: (t: TFunction<"settings">) => t("usage.outcome.total"),
-  accepted: (t: TFunction<"settings">) => t("usage.outcome.accepted"),
-  filtered: (t: TFunction<"settings">) => t("usage.outcome.filtered"),
-  rateLimited: (t: TFunction<"settings">) => t("usage.outcome.rateLimited"),
-  invalid: (t: TFunction<"settings">) => t("usage.outcome.invalid"),
-  clientDiscard: (t: TFunction<"settings">) => t("usage.outcome.clientDiscard"),
-} satisfies Record<UsageOutcomeKey | "total", SettingsLabel>
+const outcomeLabels: Readonly<Record<UsageOutcomeKey | "total", SettingsLabel>> = {
+  total: (t) => t("usage.outcome.total"),
+  accepted: (t) => t("usage.outcome.accepted"),
+  filtered: (t) => t("usage.outcome.filtered"),
+  rateLimited: (t) => t("usage.outcome.rateLimited"),
+  invalid: (t) => t("usage.outcome.invalid"),
+  clientDiscard: (t) => t("usage.outcome.clientDiscard"),
+}
 
 export const outcomeLabel = (t: TFunction<"settings">, key: UsageOutcomeKey | "total"): string =>
   outcomeLabels[key](t)
@@ -50,14 +50,15 @@ export const outcomeLabel = (t: TFunction<"settings">, key: UsageOutcomeKey | "t
 export const categoryLabel = (t: TFunction<"settings">, category: UsageCategory): string =>
   category === "transaction" ? t("usage.category.transaction") : t("usage.category.error")
 
-const summaryLabels = {
-  total: (t: TFunction<"settings">, category: string) => t("usage.cards.total", { category }),
-  accepted: (t: TFunction<"settings">, category: string) => t("usage.cards.accepted", { category }),
-  filtered: (t: TFunction<"settings">, category: string) => t("usage.cards.filtered", { category }),
-  rateLimited: (t: TFunction<"settings">, category: string) =>
-    t("usage.cards.rateLimited", { category }),
-  invalid: (t: TFunction<"settings">, category: string) => t("usage.cards.invalid", { category }),
-} satisfies Record<UsageSummaryKey, (t: TFunction<"settings">, category: string) => string>
+type SummaryLabel = (t: TFunction<"settings">, category: string) => string
+
+const summaryLabels: Readonly<Record<UsageSummaryKey, SummaryLabel>> = {
+  total: (t, category) => t("usage.cards.total", { category }),
+  accepted: (t, category) => t("usage.cards.accepted", { category }),
+  filtered: (t, category) => t("usage.cards.filtered", { category }),
+  rateLimited: (t, category) => t("usage.cards.rateLimited", { category }),
+  invalid: (t, category) => t("usage.cards.invalid", { category }),
+}
 
 export const summaryLabel = (
   t: TFunction<"settings">,

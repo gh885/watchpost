@@ -64,7 +64,9 @@ export const consoleTableFeatures = tableFeatures({
   columnMeta: dataTableColumnMeta,
 })
 
-const { useAppTable } = createTableHook({ features: consoleTableFeatures })
+const { useAppTable, createAppColumnHelper } = createTableHook({ features: consoleTableFeatures })
+
+export const createConsoleColumnHelper = createAppColumnHelper
 
 export function useDataTable<TData extends RowData>(
   options: Omit<TableOptions<typeof consoleTableFeatures, TData>, "features">,

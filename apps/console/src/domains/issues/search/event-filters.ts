@@ -22,22 +22,22 @@ const NON_TAG_FIELD_KEYS = new Set<string>(["id", "title", "event.type", "level"
 
 type IssuesLabel = (t: TFunction<"issues">) => string
 
-const eventFieldLabels = {
-  id: (t: TFunction<"issues">) => t("detail.eventSearch.keyId"),
-  title: (t: TFunction<"issues">) => t("detail.eventSearch.keyTitle"),
-  "event.type": (t: TFunction<"issues">) => t("detail.eventSearch.keyType"),
-  level: (t: TFunction<"issues">) => t("search.keyLevel"),
-  release: (t: TFunction<"issues">) => t("search.keyRelease"),
-  transaction: (t: TFunction<"issues">) => t("detail.eventSearch.keyTransaction"),
-  trace: (t: TFunction<"issues">) => t("detail.eventSearch.keyTrace"),
-  user: (t: TFunction<"issues">) => t("detail.eventSearch.keyUser"),
-  browser: (t: TFunction<"issues">) => t("detail.eventSearch.keyBrowser"),
-  os: (t: TFunction<"issues">) => t("detail.eventSearch.keyOs"),
-  device: (t: TFunction<"issues">) => t("detail.eventSearch.keyDevice"),
-  url: (t: TFunction<"issues">) => t("detail.eventSearch.keyUrl"),
-  platform: (t: TFunction<"issues">) => t("detail.eventSearch.keyPlatform"),
-  timestamp: (t: TFunction<"issues">) => t("detail.eventSearch.keyTimestamp"),
-} satisfies Record<(typeof EVENT_SEARCH_FIELD_KEYS)[number], IssuesLabel>
+const eventFieldLabels: Readonly<Record<(typeof EVENT_SEARCH_FIELD_KEYS)[number], IssuesLabel>> = {
+  id: (t) => t("detail.eventSearch.keyId"),
+  title: (t) => t("detail.eventSearch.keyTitle"),
+  "event.type": (t) => t("detail.eventSearch.keyType"),
+  level: (t) => t("search.keyLevel"),
+  release: (t) => t("search.keyRelease"),
+  transaction: (t) => t("detail.eventSearch.keyTransaction"),
+  trace: (t) => t("detail.eventSearch.keyTrace"),
+  user: (t) => t("detail.eventSearch.keyUser"),
+  browser: (t) => t("detail.eventSearch.keyBrowser"),
+  os: (t) => t("detail.eventSearch.keyOs"),
+  device: (t) => t("detail.eventSearch.keyDevice"),
+  url: (t) => t("detail.eventSearch.keyUrl"),
+  platform: (t) => t("detail.eventSearch.keyPlatform"),
+  timestamp: (t) => t("detail.eventSearch.keyTimestamp"),
+}
 
 const eventFieldDescription = (
   key: (typeof EVENT_SEARCH_FIELD_KEYS)[number],

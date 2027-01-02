@@ -1,18 +1,17 @@
-import { createColumnHelper } from "@tanstack/react-table"
 import type { AuditLogEntry } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
 import {
+  createConsoleColumnHelper,
   DataTable,
-  type consoleTableFeatures,
   useDataTable,
 } from "@/components/data-table/data-table.tsx"
 
 import { auditActionLabel, auditActorLabel } from "./labels.ts"
 
-const columnHelper = createColumnHelper<typeof consoleTableFeatures, AuditLogEntry>()
+const columnHelper = createConsoleColumnHelper<AuditLogEntry>()
 
 export function AuditLogTable({ entries }: { readonly entries: readonly AuditLogEntry[] }) {
   const { t, i18n } = useTranslation("settings")

@@ -1,6 +1,5 @@
 import { IconWarning } from "@sentry/icons/warning"
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper } from "@tanstack/react-table"
 import type { ProjectId, TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -12,12 +11,12 @@ import {
 } from "#/domains/traces/format.ts"
 import { spanBarColor } from "#/domains/traces/palette.ts"
 import { formatUtcDateTime } from "#/shared/format.ts"
-import { type consoleTableFeatures, useDataTable } from "@/components/data-table/data-table.tsx"
+import { createConsoleColumnHelper, useDataTable } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 
 import { TraceDataTable, type TraceTableQuery } from "./TraceDataTable.tsx"
 
-const columnHelper = createColumnHelper<typeof consoleTableFeatures, TraceSummaryItem>()
+const columnHelper = createConsoleColumnHelper<TraceSummaryItem>()
 
 function TraceBreakdownBar({
   breakdowns,
