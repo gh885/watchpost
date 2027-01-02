@@ -1,10 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, notFound } from "@tanstack/react-router"
 
+import { hasSettingsSection, settingsSectionLabel } from "#/layout/settings-nav.ts"
 import { SettingsSectionPlaceholder } from "#/layout/SettingsSectionPlaceholder.tsx"
-import { pageHead } from "#/shared/router/route.ts"
+import { pageHeadTitle } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/settings/organization/$section")({
-  head: pageHead("nav:settings.scopes.organization"),
+  beforeLoad: ({ params }) => {
+    if (!hasSettingsSection("organization", params.section)) throw notFound()
+  },
+  head: ({ match, params }) =>
+    pageHeadTitle(
+      match.context.i18n,
+      settingsSectionLabel(match.context.i18n.t, "organization", params.section),
+    ),
   component: OrganizationSectionRoute,
 })
 

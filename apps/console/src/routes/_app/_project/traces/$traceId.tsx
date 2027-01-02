@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_app/_project/traces/$traceId")({
   params: { parse: ({ traceId }) => parseTraceIdParam(traceId) },
   staticData: { section: "performance" },
   validateSearch: parseTraceDetailSearch,
+  loaderDeps: ({ search }) => ({ projectId: search.projectId }),
   loader: async ({ context, params }) => {
     const organizationId = context.project?.organizationId ?? context.organizationId
     if (organizationId === undefined) return
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_app/_project/traces/$traceId")({
       context.queryClient.query(traceQueries.organizationDetail(organizationId, params.traceId)),
     )
   },
+  remountDeps: ({ params }) => params.traceId,
   head: pageHead("traces:title"),
   component: TraceDetailRoute,
 })

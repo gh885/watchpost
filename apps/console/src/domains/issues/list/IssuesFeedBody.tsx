@@ -58,7 +58,7 @@ export function IssuesFeedBody({
   const merge = useMergeIssues(project.projectId)
   const priorityMutation = useIssuePriority(project.projectId)
   const assigneeMutation = useIssueAssignee(project.projectId)
-  const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
+  const period = search.range === "custom" ? t("range.custom") : search.range
   const clearSelection = () => {
     setSelection({ key: selectionKey, ids: [] })
   }
@@ -109,7 +109,7 @@ export function IssuesFeedBody({
           setSelection({ key: selectionKey, ids })
         }}
         userId={userId}
-        trendRange={search.trend ?? "auto"}
+        trendRange={search.trend}
         onTrendRangeChange={(trend) => {
           onPatchSearch({ trend })
         }}

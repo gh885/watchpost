@@ -4,7 +4,7 @@ import type { TFunction } from "i18next"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { TraceRange, TracesSearchPatch } from "#/domains/traces/search.ts"
+import type { TraceRange, TracesSearch, TracesSearchPatch } from "#/domains/traces/search.ts"
 import { RadioDropdown } from "@/components/radio-dropdown.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -91,11 +91,11 @@ function TraceRangeMenu({
   value,
   onChange,
 }: {
-  readonly value: TraceRange | undefined
+  readonly value: TraceRange
   readonly onChange: (range: TraceRange) => void
 }) {
   const { t } = useTranslation("traces")
-  const current = value ?? "14d"
+  const current = value
   const options = ISSUE_RANGE_VALUES.filter(
     (range): range is Exclude<TraceRange, "custom"> => range !== "custom",
   ).map((range) => ({ value: range, label: rangeLabelOf(t, range) }))
@@ -204,7 +204,8 @@ export function TraceFilterBar({
   readonly projectId: ProjectId
   readonly allowAllProjects?: boolean
   readonly allProjectsSelected?: boolean
-  readonly search: Pick<TraceFilterPatch, "environment" | "release" | "op" | "range">
+  readonly search: Pick<TracesSearch, "range"> &
+    Pick<TracesSearchPatch, "environment" | "release" | "op">
   readonly showOp?: boolean
   readonly onChange: (patch: TraceFilterPatch) => void
   readonly children?: ReactNode

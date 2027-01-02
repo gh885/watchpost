@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { getRouteApi, useRouter } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { epochSecondsNow, type ProjectId, type SortDirection } from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -53,16 +53,34 @@ export function TracePage({
   )
 }
 
-export function useTraceRoute<
-  const TId extends
-    | "/_app/_project/performance/"
-    | "/_app/_project/performance/summary"
-    | "/_app/_project/traces/",
->(from: TId) {
-  const api = getRouteApi(from)
-  const search = api.useSearch()
-  const navigate = api.useNavigate()
-  const { now } = api.useLoaderData()
+export type TraceSearchState = {
+  readonly projectId?: ProjectId
+  readonly range?: string
+  readonly pageEnd?: number
+  readonly offset?: number
+}
+
+export type TraceNavigate<TSearch> = (options: {
+  readonly search: (prev: TSearch) => TSearch
+  readonly replace: true
+  readonly resetScroll: false
+}) => Promise<void>
+
+export type TraceRoute<TSearch extends TraceSearchState> = {
+  readonly id: string
+  readonly useSearch: () => TSearch
+  readonly useNavigate: () => TraceNavigate<NoInfer<TSearch>>
+  readonly useLoaderData: () => { readonly now: number }
+}
+
+export function useTraceRoute<TSearch extends TraceSearchState>(
+  route: TraceRoute<TSearch>,
+  options?: { readonly allProjects?: boolean },
+) {
+  const allProjects = options?.allProjects ?? false
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const { now } = route.useLoaderData()
   const { projects, project } = useProjects(search.projectId)
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -70,15 +88,14 @@ export function useTraceRoute<
     if (project === undefined) return
     if (search.range === "custom") {
       void queryClient.invalidateQueries({
-        queryKey:
-          from === "/_app/_project/traces/"
-            ? traceQueries.organizationAll(project.organizationId)
-            : traceQueries.all(project.projectId),
+        queryKey: allProjects
+          ? traceQueries.organizationAll(project.organizationId)
+          : traceQueries.all(project.projectId),
       })
-    } else if (search.pageEnd !== undefined || search.offset !== undefined) {
+    } else if (search.pageEnd !== undefined || (search.offset ?? 0) !== 0) {
       patch({ offset: undefined })
     } else {
-      void router.invalidate({ filter: (match) => match.routeId === from })
+      void router.invalidate({ filter: (match) => match.routeId === route.id })
     }
   }
   return { search, navigate, now, projects, project, refresh }

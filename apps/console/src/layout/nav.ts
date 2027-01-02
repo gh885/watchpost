@@ -40,6 +40,47 @@ export function useActiveSection(): SectionId {
   })
 }
 
+export type NavRoute =
+  | "events"
+  | "releases"
+  | "performance"
+  | "traces"
+  | "monitors"
+  | "uptime"
+  | "dashboards"
+
+const NAV_ROUTE_PREFIXES = {
+  events: "/_app/_project/events/",
+  releases: "/_app/_project/events/releases/",
+  performance: "/_app/_project/performance/",
+  traces: "/_app/_project/traces/",
+  monitors: "/_app/_project/monitors/",
+  uptime: "/_app/_project/monitors/uptime/",
+} as const
+
+const isNavRouteActive = (routeId: string | undefined, route: NavRoute): boolean => {
+  if (routeId === undefined) return false
+  if (route === "dashboards") return routeId === "/_app/dashboards"
+  if (route === "events") {
+    return (
+      routeId.startsWith(NAV_ROUTE_PREFIXES.events) &&
+      !routeId.startsWith(NAV_ROUTE_PREFIXES.releases)
+    )
+  }
+  if (route === "monitors") {
+    return (
+      routeId.startsWith(NAV_ROUTE_PREFIXES.monitors) &&
+      !routeId.startsWith(NAV_ROUTE_PREFIXES.uptime)
+    )
+  }
+  return routeId.startsWith(NAV_ROUTE_PREFIXES[route])
+}
+
+export function useNavRoute(): (route: NavRoute) => boolean {
+  const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId })
+  return (route) => isNavRouteActive(routeId, route)
+}
+
 export function useActiveSettingsScope(): SettingsScope {
   return useMatches({
     select: (matches) => findStaticData(matches, (data) => data.settingsScope, "organization"),

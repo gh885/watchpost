@@ -5,18 +5,24 @@ import {
   UptimeMonitorNotFound,
 } from "#/domains/monitors/MonitorRouteViews.tsx"
 import { monitorQueries } from "#/domains/monitors/queries.ts"
+import {
+  monitorDetailLoader,
+  monitorLoaderDeps,
+  monitorRemountDeps,
+  monitorSectionStaticData,
+} from "#/routes/_app/_project/monitors/-monitor-shared.ts"
 import { parseUptimeMonitorIdParam } from "#/shared/api/ids.ts"
-import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
+import { pageHead } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/_project/monitors/uptime/$monitorId")({
   params: { parse: ({ monitorId }) => parseUptimeMonitorIdParam(monitorId) },
-  staticData: { section: "monitors" },
-  loader: async ({ context, params }) => {
-    if (context.project === undefined) return
-    await queryOrNotFound(
-      context.queryClient.query(monitorQueries.uptime(context.project.projectId, params.monitorId)),
-    )
-  },
+  staticData: monitorSectionStaticData,
+  loaderDeps: monitorLoaderDeps,
+  loader: ({ context, params }) =>
+    monitorDetailLoader(context, params.monitorId, (queryClient, projectId, monitorId) =>
+      queryClient.query(monitorQueries.uptime(projectId, monitorId)),
+    ),
+  remountDeps: monitorRemountDeps,
   head: pageHead("monitors:uptime.page.title"),
   notFoundComponent: UptimeMonitorNotFound,
   component: UptimeMonitorDetailRoute,

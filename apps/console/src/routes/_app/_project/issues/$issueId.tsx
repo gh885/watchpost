@@ -24,6 +24,7 @@ import { useIssueActions } from "#/domains/issues/detail/use-issue-actions.ts"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
 import {
+  ISSUE_DETAIL_SEARCH_DEFAULTS,
   parseIssueDetailSearch,
   type IssueDetailSearch,
   type IssueDetailSearchPatch,
@@ -49,7 +50,7 @@ function scrollToOccurrences() {
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   params: { parse: ({ issueId }) => parseIssueIdParam(issueId) },
   validateSearch: parseIssueDetailSearch,
-  search: { middlewares: [stripSearchParams({ panel: "event", tagSort: "-count" })] },
+  search: { middlewares: [stripSearchParams(ISSUE_DETAIL_SEARCH_DEFAULTS)] },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
     environment: search.environment,
@@ -87,6 +88,7 @@ export const Route = createFileRoute("/_app/_project/issues/$issueId")({
       context.queryClient.query(issueQueries.detail(project.projectId, params.issueId, filters)),
     )
   },
+  remountDeps: ({ params }) => params.issueId,
   head: pageHead("issues:title"),
   pendingComponent: IssueDetailPending,
   component: IssueDetailRoute,
@@ -294,7 +296,7 @@ function IssueDetailContent({
           start={filters.start}
           end={filters.end}
           tagKey={search.tagKey}
-          tagSort={search.tagSort ?? "-count"}
+          tagSort={search.tagSort}
           onOpenChange={(open) => {
             if (!open) onSearchChange({ drawer: undefined, tagKey: undefined, tagSort: undefined })
           }}

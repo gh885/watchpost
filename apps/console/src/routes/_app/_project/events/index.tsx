@@ -6,7 +6,11 @@ import { useTranslation } from "react-i18next"
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
-import { eventsRangeStart, parseEventsSearch } from "#/domains/events/search.ts"
+import {
+  EVENTS_SEARCH_DEFAULTS,
+  eventsRangeStart,
+  parseEventsSearch,
+} from "#/domains/events/search.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
@@ -18,7 +22,7 @@ import { Button } from "@/components/ui/button.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/")({
   validateSearch: parseEventsSearch,
-  search: { middlewares: [stripSearchParams({ range: "14d" })] },
+  search: { middlewares: [stripSearchParams(EVENTS_SEARCH_DEFAULTS)] },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
     environment: search.environment,

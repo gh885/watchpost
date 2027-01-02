@@ -7,11 +7,12 @@ import { TransactionOverviewPanel } from "#/domains/traces/detail/TransactionOve
 import { TraceFilterBar, TraceStatusMenu } from "#/domains/traces/list/TraceFilterBar.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
+  SUMMARY_SEARCH_DEFAULTS,
   parseTransactionSummarySearch,
   tracePagingDeps,
   traceWindowDeps,
   traceWindowFilters,
-  type TransactionSummaryTab,
+  type TransactionSummarySearch,
 } from "#/domains/traces/search.ts"
 import {
   createTracePatch,
@@ -30,15 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 export const Route = createFileRoute("/_app/_project/performance/summary")({
   validateSearch: parseTransactionSummarySearch,
   search: {
-    middlewares: [
-      stripSearchParams({
-        tab: "overview",
-        range: "14d",
-        sort: "timestamp",
-        direction: "desc",
-        offset: 0,
-      }),
-    ],
+    middlewares: [stripSearchParams(SUMMARY_SEARCH_DEFAULTS)],
   },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
@@ -67,9 +60,9 @@ export const Route = createFileRoute("/_app/_project/performance/summary")({
               ...filters,
               transaction: deps.transaction,
               status: deps.status,
-              sort: deps.sort ?? "timestamp",
-              direction: deps.direction ?? "desc",
-              offset: deps.offset ?? 0,
+              sort: deps.sort,
+              direction: deps.direction,
+              offset: deps.offset,
             }),
           ),
         )
@@ -80,7 +73,8 @@ export const Route = createFileRoute("/_app/_project/performance/summary")({
 })
 
 function TransactionSummaryRoute() {
-  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } =
+    useTraceRoute<TransactionSummarySearch>(Route)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   if (search.transaction === undefined) {
@@ -104,10 +98,10 @@ function TransactionSummaryRoute() {
     )
   }
   const transaction = search.transaction
-  const tab: TransactionSummaryTab = search.tab ?? "overview"
-  const sort = search.sort ?? "timestamp"
-  const direction = search.direction ?? "desc"
-  const offset = search.offset ?? 0
+  const tab = search.tab
+  const sort = search.sort
+  const direction = search.direction
+  const offset = search.offset
   const filters = traceWindowFilters(search, now)
   const patch = createTracePatch(navigate, parseTransactionSummarySearch, now)
   const tableHandlers = traceTableHandlers<TransactionEventSort>(patch)

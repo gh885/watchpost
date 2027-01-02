@@ -5,13 +5,12 @@ import { resolveProject, useProjects } from "#/domains/projects/queries.ts"
 import { EmptyState } from "@/components/empty-state.tsx"
 
 export const Route = createFileRoute("/_app/_project")({
-  beforeLoad: ({ context, search, location }) => {
+  beforeLoad: ({ context, search }) => {
     const defaultProject = context.projects[0]
     if (search.projectId === undefined && defaultProject !== undefined) {
-      const params = new URLSearchParams(location.searchStr)
-      params.set("projectId", defaultProject.projectId)
       throw redirect({
-        href: `${location.pathname}?${params.toString()}${location.hash}`,
+        to: ".",
+        search: (prev) => ({ ...prev, projectId: defaultProject.projectId }),
         replace: true,
       })
     }

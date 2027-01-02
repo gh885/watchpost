@@ -13,10 +13,12 @@ import {
 import { PerformanceWidgets } from "#/domains/traces/performance/PerformanceWidgets.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
+  PERFORMANCE_SEARCH_DEFAULTS,
   parsePerformanceSearch,
   tracePagingDeps,
   traceWindowDeps,
   traceWindowFilters,
+  type PerformanceSearch,
 } from "#/domains/traces/search.ts"
 import {
   createTracePatch,
@@ -34,7 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton.tsx"
 export const Route = createFileRoute("/_app/_project/performance/")({
   validateSearch: parsePerformanceSearch,
   search: {
-    middlewares: [stripSearchParams({ range: "14d", sort: "count", direction: "desc", offset: 0 })],
+    middlewares: [stripSearchParams(PERFORMANCE_SEARCH_DEFAULTS)],
   },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
@@ -51,9 +53,9 @@ export const Route = createFileRoute("/_app/_project/performance/")({
           traceQueries.transactions(projectId, {
             ...filters,
             query: deps.query,
-            sort: deps.sort ?? "count",
-            direction: deps.direction ?? "desc",
-            offset: deps.offset ?? 0,
+            sort: deps.sort,
+            direction: deps.direction,
+            offset: deps.offset,
           }),
         ),
       )
@@ -64,13 +66,14 @@ export const Route = createFileRoute("/_app/_project/performance/")({
 })
 
 function PerformanceOverviewRoute() {
-  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } =
+    useTraceRoute<PerformanceSearch>(Route)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   const filters = traceWindowFilters(search, now)
-  const sort = search.sort ?? "count"
-  const direction = search.direction ?? "desc"
-  const offset = search.offset ?? 0
+  const sort = search.sort
+  const direction = search.direction
+  const offset = search.offset
   const patch = createTracePatch(navigate, parsePerformanceSearch, now)
   const tableHandlers = traceTableHandlers<TransactionSort>(patch)
   const summaryLink: TransactionSummaryLink = (transaction) =>
