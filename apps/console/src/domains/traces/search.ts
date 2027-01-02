@@ -39,6 +39,7 @@ const TraceBaseFields = {
   release: Schema.optionalKey(NonEmptyStringSchema),
   op: Schema.optionalKey(NonEmptyStringSchema),
   range: Schema.optionalKey(TraceRangeSchema),
+  pageEnd: Schema.optionalKey(TimestampParamSchema),
   start: Schema.optionalKey(TimestampParamSchema),
   end: Schema.optionalKey(TimestampParamSchema),
 }
@@ -99,7 +100,7 @@ export type TraceWindowSearch = SearchPatch<
 export type TraceWindowFiltersInput = SearchPatch<
   Pick<
     Schema.Struct.Type<typeof TraceBaseFields>,
-    "range" | "start" | "end" | "environment" | "release" | "op"
+    "range" | "start" | "end" | "environment" | "release" | "op" | "pageEnd"
   >
 >
 
@@ -121,7 +122,7 @@ const traceWindow = (
 }
 
 export const traceWindowFilters = (search: TraceWindowFiltersInput, now: number) => {
-  const window = traceWindow(search, epochSecondsToDate(now))
+  const window = traceWindow(search, epochSecondsToDate(search.pageEnd ?? now))
   return compact({
     environment: search.environment,
     release: search.release,
@@ -134,6 +135,7 @@ export const traceWindowDeps = (search: Omit<TraceWindowFiltersInput, "op">) => 
   environment: search.environment,
   release: search.release,
   range: search.range,
+  pageEnd: search.pageEnd,
   start: search.start,
   end: search.end,
 })

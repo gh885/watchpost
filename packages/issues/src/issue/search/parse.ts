@@ -268,24 +268,3 @@ export function parseIssueSearch(search: Option.Option<string>): IssueSearchResu
   const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
   return searchParseResult({ expression }, syntax.diagnostics)
 }
-
-const collectEnvironments = (node: IssueSearchNode, result: string[]) => {
-  if (node.kind === "condition") {
-    if (node.condition.kind === "environment" && !node.condition.negated) {
-      for (const value of node.condition.values) {
-        if (!result.includes(value)) result.push(value)
-      }
-    }
-    return
-  }
-  if (node.operator === "and") {
-    for (const child of node.children) collectEnvironments(child, result)
-  }
-}
-
-export const issueSearchEnvironments = (expression: IssueSearchNode | null): readonly string[] => {
-  if (expression === null) return []
-  const result: string[] = []
-  collectEnvironments(expression, result)
-  return result
-}

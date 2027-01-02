@@ -46,7 +46,7 @@ const runOutboxConsumer = <P, E>(
   },
 ) =>
   Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient
+    const client = yield* Effect.map(HttpClient.HttpClient, HttpClient.withScope)
     const emailSender = yield* EmailSender
     const setBody = HttpClientRequest.schemaBodyJson(config.payloadSchema)
 
@@ -59,17 +59,18 @@ const runOutboxConsumer = <P, E>(
           HttpClientRequest.setHeader("x-watchpost-delivery", delivery.id),
           setBody(delivery.payload),
         )
-        const response = yield* client
-          .execute(request)
-          .pipe(Effect.timeout(Duration.seconds(TIMEOUT_SECONDS)))
-        if (response.status >= 200 && response.status < 300)
-          return { kind: "succeeded", value: undefined } as const
-        const reason = `http_${response.status}`
+        const status = yield* client.execute(request).pipe(
+          Effect.map((response) => response.status),
+          Effect.scoped,
+          Effect.timeout(Duration.seconds(TIMEOUT_SECONDS)),
+        )
+        if (status >= 200 && status < 300) return { kind: "succeeded", value: undefined } as const
+        const reason = `http_${status}`
         yield* Effect.logWarning("通知投递失败", { delivery: delivery.id, reason })
         return {
           kind: "failed",
           failure: reason,
-          retryable: response.status === 429 || response.status >= 500,
+          retryable: status === 429 || status >= 500,
         } as const
       }).pipe(
         Effect.catchCauseIf(
@@ -127,7 +128,9 @@ const runOutboxConsumer = <P, E>(
       pollMilliseconds: config.pollMilliseconds,
       maxAttempts: config.maxAttempts,
       backoffCapSeconds: config.retryBackoffCapSeconds,
-      claim: (limit) => config.outbox.claim(config.leaseSeconds, limit),
+      leaseSeconds: config.leaseSeconds,
+      timeoutFailure: "delivery_timeout",
+      claim: config.outbox.claim,
       execute,
       exhaust: config.outbox.exhaust,
       complete: config.outbox.complete,

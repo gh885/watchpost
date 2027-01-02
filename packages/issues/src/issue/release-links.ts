@@ -1,9 +1,10 @@
-import { atDatabase, epochOf, type Queryable } from "@watchpost/postgres"
+import { CorruptError } from "@watchpost/failure"
+import { TxDb, atDatabase, type Queryable } from "@watchpost/postgres"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { groupReleases, issues } from "./schema.ts"
+import { groupHashes, groupReleases, issues } from "./schema.ts"
 
 export const issueReleaseLinks = Effect.fn("issues.releaseLinks")(function* (
   db: Queryable,
@@ -14,39 +15,58 @@ export const issueReleaseLinks = Effect.fn("issues.releaseLinks")(function* (
     .select({
       releaseId: groupReleases.releaseId,
       environment: groupReleases.environment,
-      first_seen: epochOf(groupReleases.firstSeen),
-      last_seen: epochOf(groupReleases.lastSeen),
+      first_seen: sql<number>`extract(epoch from min(${groupReleases.firstSeen}))`.mapWith(Number),
+      last_seen: sql<number>`extract(epoch from max(${groupReleases.lastSeen}))`.mapWith(Number),
     })
     .from(groupReleases)
-    .innerJoin(issues, and(eq(issues.id, groupReleases.issueId), eq(issues.projectId, projectId)))
-    .where(eq(groupReleases.issueId, issueId))
-    .orderBy(desc(groupReleases.lastSeen))
+    .innerJoin(groupHashes, eq(groupHashes.id, groupReleases.hashId))
+    .where(and(eq(groupHashes.issueId, issueId), eq(groupHashes.projectId, projectId)))
+    .groupBy(groupReleases.releaseId, groupReleases.environment)
+    .orderBy(desc(max(groupReleases.lastSeen)), groupReleases.releaseId, groupReleases.environment)
     .pipe(atDatabase)
 })
 
 export const hasUnresolvedReleaseIssues = Effect.fn("issues.hasUnresolvedReleaseIssues")(function* (
-  db: Queryable,
   releaseId: string,
 ) {
-  const rows = yield* db
-    .select({ issueId: groupReleases.issueId })
-    .from(groupReleases)
-    .innerJoin(issues, eq(issues.id, groupReleases.issueId))
-    .where(and(eq(groupReleases.releaseId, releaseId), eq(issues.status, "unresolved")))
-    .limit(1)
+  const db = yield* TxDb
+  const linked = () =>
+    db
+      .select({ issueId: groupHashes.issueId })
+      .from(groupReleases)
+      .innerJoin(groupHashes, eq(groupHashes.id, groupReleases.hashId))
+      .where(eq(groupReleases.releaseId, releaseId))
+  const lockedHashes = linked()
+    .orderBy(groupHashes.id)
+    .for("share", { of: groupHashes })
+    .as("locked_hashes")
+  yield* db.select({ count: count() }).from(lockedHashes).pipe(atDatabase)
+  const lockedIssues = db
+    .select({ status: issues.status })
+    .from(issues)
+    .where(inArray(issues.id, linked()))
+    .orderBy(issues.id)
+    .for("share")
+    .as("locked_issues")
+  const [result] = yield* db
+    .select({
+      unsafe: sql<boolean>`count(*) filter (where ${lockedIssues.status} = 'unresolved') > 0`,
+    })
+    .from(lockedIssues)
     .pipe(atDatabase)
-  return rows.length > 0
+  if (result === undefined) return yield* new CorruptError({ reason: "缺少发布关联状态" })
+  return result.unsafe
 })
 
 export const removeReleaseLinks = Effect.fn("issues.removeReleaseLinks")(function* (
-  db: Queryable,
   releaseIds: readonly string[],
 ) {
   if (releaseIds.length === 0) return 0
+  const db = yield* TxDb
   const removed = yield* db
     .delete(groupReleases)
     .where(inArray(groupReleases.releaseId, releaseIds))
-    .returning({ issueId: groupReleases.issueId })
+    .returning({ hashId: groupReleases.hashId })
     .pipe(atDatabase)
   return removed.length
 })

@@ -1,10 +1,11 @@
+import { TimeoutError } from "@watchpost/failure"
 import { categoryOfEventType, type EventTopic } from "@watchpost/inbox"
 import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
 import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../queue/polling.ts"
-import { runWithLeaseTimeout } from "./failure.ts"
+import { runIngest } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
 import { recordInvalidOutcome } from "./outcomes.ts"
 
@@ -25,7 +26,7 @@ export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions)
 
       const execute = Effect.fn(`ingest.${topic}.processEvent`)(function* (delivery: Delivery) {
         const { event, receivedAt, configRevision, projectRoot } = delivery.payload
-        return yield* runWithLeaseTimeout(
+        return yield* runIngest(
           manager.save(event, {
             receivedAt,
             configRevision,
@@ -33,8 +34,6 @@ export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions)
             complete: Option.some(queue.complete(topic, delivery)),
           }),
           {
-            leaseSeconds: options.leaseSeconds,
-            timeoutReason: "事件处理超时",
             errorMessage: "事件处理失败",
             logContext: { topic, deliveryId: delivery.id, attempts: delivery.attempts },
           },
@@ -51,7 +50,9 @@ export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions)
         maxAttempts: options.maxAttempts,
         backoffCapSeconds: options.retryBackoffCapSeconds,
         concurrency: options.concurrency,
-        claim: (limit) => queue.claim(topic, options.leaseSeconds, limit),
+        leaseSeconds: options.leaseSeconds,
+        timeoutFailure: new TimeoutError({ reason: "事件处理超时" }),
+        claim: (leaseSeconds, limit) => queue.claim(topic, leaseSeconds, limit),
         execute,
         exhaust: (delivery) => queue.exhaust(topic, delivery),
         complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),

@@ -133,15 +133,19 @@ export const seedReleases = Effect.fn("demo.seedReleases")(function* (identity: 
   for (const definition of RELEASE_DEFINITIONS) {
     const releasedAt = now - definition.releasedDaysAgo * 86_400
     const createdAt = releasedAt - 6 * 3_600
-    const { release } = yield* store.create({
-      organizationId,
-      version: definition.version,
-      projectIds,
-      url: Option.some(`https://github.com/watchpost/watchpost/releases/tag/${definition.version}`),
-      releasedAt: Option.some(releasedAt),
-      status: Option.some(definition.status),
-      createdAt,
-    })
+    const { release } = yield* database.transaction(
+      store.create({
+        organizationId,
+        version: definition.version,
+        projectIds,
+        url: Option.some(
+          `https://github.com/watchpost/watchpost/releases/tag/${definition.version}`,
+        ),
+        releasedAt: Option.some(releasedAt),
+        status: Option.some(definition.status),
+        createdAt,
+      }),
+    )
     const commits: readonly ReleaseCommitInput[] = definition.commits.map((commit, index) => ({
       id: makeCommitId(),
       repository: commit.repository,
@@ -155,16 +159,18 @@ export const seedReleases = Effect.fn("demo.seedReleases")(function* (identity: 
 
     for (const environment of ["staging", "production"] as const) {
       const finished = environment === "production" ? releasedAt : releasedAt - 4 * 3_600
-      yield* store.createDeploy({
-        releaseId: release.id,
-        organizationId,
-        projectIds,
-        environment,
-        name: Option.some(`deploy-${definition.version}-${environment}`),
-        url: Option.some(`https://deploys.example.com/${definition.version}/${environment}`),
-        dateStarted: Option.some(finished - 600),
-        dateFinished: finished,
-      })
+      yield* database.transaction(
+        store.createDeploy({
+          releaseId: release.id,
+          organizationId,
+          projectIds,
+          environment,
+          name: Option.some(`deploy-${definition.version}-${environment}`),
+          url: Option.some(`https://deploys.example.com/${definition.version}/${environment}`),
+          dateStarted: Option.some(finished - 600),
+          dateFinished: finished,
+        }),
+      )
       deployTotal += 1
     }
   }

@@ -1,3 +1,4 @@
+import { InvalidError } from "@watchpost/failure"
 import { sql } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import { DateTime, Effect, Option, Schema, SchemaGetter } from "effect"
@@ -36,9 +37,25 @@ export const epochOfNullable = (column: AnyPgColumn) =>
 
 const MAX_EPOCH_INTERVALS = 10_000
 
-export const epochIntervals = (start: number, end: number, step: number): number[] => {
-  if (end <= start || step <= 0) return []
+export const epochBuckets = Effect.fnUntraced(function* (
+  column: AnyPgColumn,
+  start: number,
+  end: number,
+  step: number,
+) {
+  if (!Number.isSafeInteger(step) || step <= 0 || start > end) {
+    return yield* new InvalidError({ detail: "无效的统计时间范围或分桶间隔" })
+  }
   const first = Math.floor(start / step) * step
-  const count = Math.min(MAX_EPOCH_INTERVALS, Math.max(0, Math.ceil((end - first) / step)))
-  return Array.from({ length: count }, (_, index) => first + index * step)
-}
+  const count = end === start ? 0 : Math.ceil((end - first) / step)
+  if (count > MAX_EPOCH_INTERVALS) {
+    return yield* new InvalidError({
+      detail: `统计结果超过 ${MAX_EPOCH_INTERVALS} 个时间桶，请缩短时间范围或增大分桶间隔`,
+    })
+  }
+  const bucket = sql`date_bin(make_interval(secs => ${step}), ${column}, to_timestamp(0))`
+  return {
+    timestamp: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
+    intervals: Array.from({ length: count }, (_, index) => first + index * step),
+  }
+})

@@ -24,7 +24,6 @@ import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } fr
 
 const decodeMonitor = decodeRow(CronMonitorSchema)
 export const decodeEnv = decodeRow(CronMonitorEnvSchema)
-const decodeEnvs = decodeRows(CronMonitorEnvSchema)
 export const decodeCheckIn = decodeRow(CronCheckInSchema)
 export const decodeCheckIns = decodeRows(CronCheckInSchema)
 export const decodeIncidents = decodeRows(CronIncidentSchema)
@@ -100,8 +99,7 @@ export const hydrateMonitors = Effect.fnUntraced(function* (
     .where(inArray(cronMonitorEnvironments.monitorId, ids))
     .orderBy(cronMonitorEnvironments.environment)
     .pipe(atDatabase)
-  const decodedEnvs = yield* decodeEnvs(envRows)
-  const byMonitor = Map.groupBy(decodedEnvs, (env): string => env.monitor_id)
+  const byMonitor = Map.groupBy(envRows, (env) => env.monitor_id)
   for (const row of rows) {
     const environments = byMonitor.get(row.id) ?? []
     const monitor = yield* decodeMonitor({ ...row, environments })

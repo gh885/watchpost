@@ -12,14 +12,14 @@ export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function
   yield* db
     .insert(groupReleases)
     .values({
-      issueId: input.issueId,
+      hashId: input.hashId,
       releaseId: input.releaseId,
       environment: input.environment,
       firstSeen: at,
       lastSeen: at,
     })
     .onConflictDoUpdate({
-      target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
+      target: [groupReleases.hashId, groupReleases.releaseId, groupReleases.environment],
       set: seenRangeSet(groupReleases, at),
     })
     .pipe(atDatabase)

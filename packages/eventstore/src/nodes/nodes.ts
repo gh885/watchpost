@@ -1,11 +1,11 @@
 import { promisify } from "node:util"
 import { deflate, inflate } from "node:zlib"
 
-import { type EventId, type ProjectEvent, type RawEvent, RawEventSchema } from "@watchpost/events"
+import { type ProjectEvent, type RawEvent, RawEventSchema } from "@watchpost/events"
 import { CorruptError } from "@watchpost/failure"
 import { type Queryable, atDatabase, atDecode, decodeRow } from "@watchpost/postgres"
-import { and, eq } from "drizzle-orm"
-import { Effect, Option, Schema } from "effect"
+import { sql, type SQL } from "drizzle-orm"
+import { Effect, Schema } from "effect"
 
 import { eventNodes } from "./schema.ts"
 
@@ -28,33 +28,24 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
   event: ProjectEvent,
   receivedAt: Date,
   compressed?: Uint8Array,
+  condition: SQL = sql`true`,
 ) {
   const data = compressed !== undefined ? Buffer.from(compressed) : yield* compressNode(event.raw)
-  yield* db
-    .insert(eventNodes)
-    .values({ projectId: event.project_id, eventId: event.event.event_id, data, receivedAt })
-    .onConflictDoUpdate({
-      target: [eventNodes.projectId, eventNodes.eventId],
-      set: { data, receivedAt },
-    })
+  const result = yield* db
+    .execute(
+      sql`insert into ${eventNodes} (project_id, event_id, data, received_at)
+        select ${event.project_id}, ${event.event.event_id}, ${data}, ${receivedAt}
+        where ${condition}
+        on conflict (project_id, event_id) do nothing`,
+    )
     .pipe(atDatabase)
+  return result.rowCount === 1
 })
 
-export const getNode = Effect.fn("eventstore.getNode")(function* (
-  db: Queryable,
-  projectId: string,
-  eventId: EventId,
-) {
-  const [row] = yield* db
-    .select({ data: eventNodes.data })
-    .from(eventNodes)
-    .where(and(eq(eventNodes.projectId, projectId), eq(eventNodes.eventId, eventId)))
-    .limit(1)
-    .pipe(atDatabase)
-  if (row === undefined) return Option.none<RawEvent>()
+export const decompressNode = Effect.fn("eventstore.decompressNode")(function* (data: Uint8Array) {
   const inflated = yield* Effect.tryPromise({
-    try: () => inflateAsync(row.data),
+    try: () => inflateAsync(data),
     catch: () => new CorruptError({ reason: "事件正文解压失败" }),
   })
-  return yield* Effect.asSome(decodeNode(inflated.toString("utf8")))
+  return yield* decodeNode(inflated.toString("utf8"))
 })

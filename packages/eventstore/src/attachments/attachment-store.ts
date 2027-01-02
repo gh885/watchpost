@@ -1,14 +1,13 @@
 import { deflateSync, inflateSync } from "node:zlib"
 
 import type { EventId } from "@watchpost/events"
-import { NotFoundError } from "@watchpost/failure"
+import { CorruptError, NotFoundError } from "@watchpost/failure"
 import {
   Db,
   atDatabase,
   attemptDecode,
   decodeMsCursorPage,
   deleteInBatches,
-  lockEventLink,
   msCursorBefore,
   msCursorEpoch,
   msOrderDesc,
@@ -16,8 +15,8 @@ import {
   whenSome,
 } from "@watchpost/postgres"
 import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
-import { Context, Effect, Option, Layer } from "effect"
+import { and, desc, eq, lt, sql } from "drizzle-orm"
+import { Context, Effect, type Option, Layer } from "effect"
 import { Digest } from "effect/crypto"
 
 import type { StoreError } from "../events/event-store.ts"
@@ -28,13 +27,17 @@ import {
   normalizeAttachmentContentType,
   sanitizeAttachmentName,
 } from "./model.ts"
-import { attachmentProjection, decodeAttachment, decodeAttachments } from "./projections.ts"
+import {
+  attachmentEvent,
+  attachmentProjection,
+  decodeAttachment,
+  decodeAttachments,
+} from "./projections.ts"
 import { eventAttachments } from "./schema.ts"
 
 export type SaveAttachmentInput = {
   readonly projectId: ProjectId
   readonly eventId: EventId
-  readonly issueId: Option.Option<IssueId>
   readonly name: string
   readonly type: string
   readonly contentType: Option.Option<string>
@@ -59,16 +62,24 @@ const attachmentTarget = (projectId: string, eventId: string, attachmentId: stri
     eq(eventAttachments.id, attachmentId),
   )
 
+const selectAttachmentRow = (projectId: ProjectId, eventId: EventId, attachmentId: AttachmentId) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    const [row] = yield* db
+      .select(attachmentProjection)
+      .from(eventAttachments)
+      .leftJoin(events, attachmentEvent)
+      .where(attachmentTarget(projectId, eventId, attachmentId))
+      .limit(1)
+      .pipe(atDatabase)
+    return row
+  })
+
 /** @effect-expect-leaking Db */
 export class AttachmentStore extends Context.Service<
   AttachmentStore,
   {
-    readonly save: (input: SaveAttachmentInput) => Effect.Effect<EventAttachment, StoreError, Db>
-    readonly attachIssue: (
-      projectId: ProjectId,
-      eventId: EventId,
-      issueId: IssueId,
-    ) => Effect.Effect<number, StoreError, Db>
+    readonly save: (input: SaveAttachmentInput) => Effect.Effect<void, StoreError, Db>
     readonly listByEvent: (
       projectId: ProjectId,
       eventId: EventId,
@@ -112,24 +123,11 @@ export class AttachmentStore extends Context.Service<
           const sha1 = yield* digest.digestHex(Digest.sha1, input.data)
           const compressed = deflateSync(Buffer.from(input.data))
 
-          let resolvedIssueId: string | null = Option.getOrNull(input.issueId)
-          if (resolvedIssueId === null) {
-            yield* lockEventLink(db, input.projectId, input.eventId)
-            const [found] = yield* db
-              .select({ issueId: events.issueId })
-              .from(events)
-              .where(and(eq(events.projectId, input.projectId), eq(events.eventId, input.eventId)))
-              .limit(1)
-              .pipe(atDatabase)
-            resolvedIssueId = found?.issueId ?? null
-          }
-
-          const [row] = yield* db
+          yield* db
             .insert(eventAttachments)
             .values({
               projectId: input.projectId,
               eventId: input.eventId,
-              issueId: resolvedIssueId,
               name,
               type: input.type,
               contentType,
@@ -138,36 +136,15 @@ export class AttachmentStore extends Context.Service<
               data: compressed,
               receivedAt: toDate(input.receivedAt),
             })
-            .returning(attachmentProjection)
             .pipe(atDatabase)
-          if (row === undefined) return yield* new NotFoundError()
-          return yield* decodeAttachment(row)
         }),
-
-        attachIssue: Effect.fn("AttachmentStore.attachIssue")(
-          function* (projectId, eventId, issueId) {
-            const db = yield* Db
-            const updated = yield* db
-              .update(eventAttachments)
-              .set({ issueId })
-              .where(
-                and(
-                  eq(eventAttachments.projectId, projectId),
-                  eq(eventAttachments.eventId, eventId),
-                  isNull(eventAttachments.issueId),
-                ),
-              )
-              .returning({ id: eventAttachments.id })
-              .pipe(atDatabase)
-            return updated.length
-          },
-        ),
 
         listByEvent: Effect.fn("AttachmentStore.listByEvent")(function* (projectId, eventId) {
           const db = yield* Db
           const rows = yield* db
             .select(attachmentProjection)
             .from(eventAttachments)
+            .leftJoin(events, attachmentEvent)
             .where(
               and(eq(eventAttachments.projectId, projectId), eq(eventAttachments.eventId, eventId)),
             )
@@ -185,10 +162,11 @@ export class AttachmentStore extends Context.Service<
                 cursorAt: msCursorEpoch(eventAttachments.receivedAt),
               })
               .from(eventAttachments)
+              .leftJoin(events, attachmentEvent)
               .where(
                 and(
                   eq(eventAttachments.projectId, projectId),
-                  eq(eventAttachments.issueId, issueId),
+                  eq(events.issueId, issueId),
                   whenSome(options.cursor, (cursor) =>
                     msCursorBefore(
                       eventAttachments.receivedAt,
@@ -211,41 +189,35 @@ export class AttachmentStore extends Context.Service<
           const [row] = yield* db
             .select({ count: sql<number>`count(*)::int` })
             .from(eventAttachments)
-            .where(
-              and(eq(eventAttachments.projectId, projectId), eq(eventAttachments.issueId, issueId)),
-            )
+            .leftJoin(events, attachmentEvent)
+            .where(and(eq(eventAttachments.projectId, projectId), eq(events.issueId, issueId)))
             .pipe(atDatabase)
-          return row?.count ?? 0
+          if (row === undefined) return yield* new CorruptError({ reason: "附件计数缺少结果" })
+          return row.count
         }),
 
         get: Effect.fn("AttachmentStore.get")(function* (projectId, eventId, attachmentId) {
-          const db = yield* Db
-          const [row] = yield* db
-            .select(attachmentProjection)
-            .from(eventAttachments)
-            .where(attachmentTarget(projectId, eventId, attachmentId))
-            .limit(1)
-            .pipe(atDatabase)
+          const row = yield* selectAttachmentRow(projectId, eventId, attachmentId)
           if (row === undefined) return yield* new NotFoundError()
           return yield* decodeAttachment(row)
         }),
 
         download: Effect.fn("AttachmentStore.download")(
           function* (projectId, eventId, attachmentId) {
+            const row = yield* selectAttachmentRow(projectId, eventId, attachmentId)
+            if (row === undefined) return yield* new NotFoundError()
+            const attachment = yield* decodeAttachment(row)
             const db = yield* Db
-            const [row] = yield* db
-              .select({
-                ...attachmentProjection,
-                data: eventAttachments.data,
-              })
+            const [dataRow] = yield* db
+              .select({ data: eventAttachments.data })
               .from(eventAttachments)
               .where(attachmentTarget(projectId, eventId, attachmentId))
               .limit(1)
               .pipe(atDatabase)
-            if (row === undefined) return yield* new NotFoundError()
-            const { data: compressed, ...meta } = row
-            const attachment = yield* decodeAttachment(meta)
-            const decompressed = yield* attemptDecode(() => new Uint8Array(inflateSync(compressed)))
+            if (dataRow === undefined) return yield* new NotFoundError()
+            const decompressed = yield* attemptDecode(
+              () => new Uint8Array(inflateSync(dataRow.data)),
+            )
             return { attachment, data: decompressed }
           },
         ),

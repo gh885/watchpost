@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "374adc8b-e373-46f4-bcef-bd01a9432016",
+  "prevIds": ["40061819-3c53-44a5-a09a-f17345c58c39"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue_action_log", "origin_hash_id"],
+      "writes": [
+        "s|col|public.issue_action_log.origin_hash_id",
+        "n|col|public.issue_action_log.origin_hash_id",
+        "e|col|public.issue_action_log.origin_hash_id"
+      ],
+      "reads": ["n|tbl|public.issue_action_log", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_action_log",
+        "name": "origin_hash_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

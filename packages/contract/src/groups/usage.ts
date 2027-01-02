@@ -1,5 +1,6 @@
 import {
   DataCategorySchema,
+  OUTCOME_BUCKET_SECONDS,
   USAGE_GROUP_BY_VALUES,
   UsageBucketSchema,
   UsageGroupBySchema,
@@ -46,7 +47,9 @@ export const usageGroup = HttpApiGroup.make("usage")
       params: Schema.Struct({ organizationId: OrganizationIdSchema }),
       query: Schema.Struct({
         ...timeRangeFields,
-        intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
+        intervalSeconds: Schema.optionalKey(
+          IntervalSecondsSchema.check(Schema.isMultipleOf(OUTCOME_BUCKET_SECONDS)),
+        ),
         groupBy: Schema.optionalKey(
           Schema.Array(UsageGroupBySchema).check(Schema.isMaxLength(USAGE_GROUP_BY_VALUES.length)),
         ),

@@ -48,7 +48,7 @@ export type TraceListFilters = SearchPatch<
 > &
   Required<Pick<ListOrganizationTracesArgs["query"], "direction" | "offset">>
 
-const PAGE_LIMIT = 50
+export const TRACE_PAGE_LIMIT = 50
 
 const listTransactionsQuery = (filters: TransactionListFilters): ListTransactionsArgs["query"] => {
   const { sort, direction, offset, query, op, ...window } = filters
@@ -58,7 +58,7 @@ const listTransactionsQuery = (filters: TransactionListFilters): ListTransaction
     op,
     sort,
     direction,
-    limit: PAGE_LIMIT,
+    limit: TRACE_PAGE_LIMIT,
     offset,
   })
 }
@@ -73,7 +73,7 @@ const listOrganizationTracesQuery = (
     query,
     op,
     direction,
-    limit: PAGE_LIMIT,
+    limit: TRACE_PAGE_LIMIT,
     offset,
     breakdownSlices: DEFAULT_BREAKDOWN_SLICES,
   })
@@ -89,7 +89,7 @@ const listTransactionEventsQuery = (
     status,
     sort,
     direction,
-    limit: PAGE_LIMIT,
+    limit: TRACE_PAGE_LIMIT,
     offset,
   })
 }

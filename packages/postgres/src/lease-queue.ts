@@ -1,5 +1,5 @@
 import { UnavailableError } from "@watchpost/failure"
-import { and, count, eq, getColumns, inArray, lt, type SQL, sql } from "drizzle-orm"
+import { and, count, eq, getColumns, lt, type SQL, sql } from "drizzle-orm"
 import { integer, text, timestamp, uuid, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core"
 import { Effect, Option } from "effect"
 
@@ -38,7 +38,7 @@ export type LeaseHandle = {
 }
 
 const leaseOwned = (table: LeaseTable, lease: LeaseHandle) =>
-  sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing'`
+  sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing' and ${table.leaseUntil} > clock_timestamp()`
 
 const executeLeaseUpdate = (db: Queryable, query: SQL) =>
   db.execute(query).pipe(
@@ -52,7 +52,7 @@ const returningColumns = (table: PgTable) =>
     sql`, `,
   )
 
-export const claimLeaseBatch = (
+const claimRows = (
   db: Queryable,
   table: LeaseTable,
   leaseSeconds: number,
@@ -91,7 +91,7 @@ export const claimLeaseBatch = (
         state = 'processing',
         attempts = ${table.attempts} + 1,
         lease_token = gen_random_uuid(),
-        lease_until = now() + ${leaseSeconds} * interval '1 second'
+        lease_until = clock_timestamp() + ${leaseSeconds} * interval '1 second'
       from candidates
       where ${table.id} = candidates.id
       returning ${returningColumns(table)}`,
@@ -118,51 +118,51 @@ export type LeaseStateCount = {
 
 export type DeliveryLeaseTable = LeaseTable & {
   readonly createdAt: AnyPgColumn
+  readonly deliveredAt: AnyPgColumn
 }
 
-export const claimLeaseBatchDecoded = <Decoded, E>(
+const MAX_CLAIM_BATCHES = 2
+
+export const claimLeaseBatch = Effect.fnUntraced(function* <Decoded>(
   db: Queryable,
   table: LeaseTable,
   leaseSeconds: number,
   limit: number,
-  decode: (row: unknown) => Effect.Effect<Decoded, E>,
-): Effect.Effect<readonly (Decoded & { readonly token: string })[], UnavailableError | E> =>
-  Effect.gen(function* () {
-    const rows = yield* claimLeaseBatch(db, table, leaseSeconds, limit)
-    return yield* Effect.forEach(
-      rows,
-      (row): Effect.Effect<Decoded & { readonly token: string }, UnavailableError | E> => {
-        const token = row.leaseToken
-        if (typeof token !== "string") {
-          return Effect.fail(new UnavailableError({ reason: "领取没有返回租约令牌" }))
-        }
-        return Effect.map(decode(row), (decoded) => ({ ...decoded, token }))
-      },
-      { concurrency: 1 },
-    )
-  })
+  decode: (row: unknown) => Option.Option<Decoded>,
+  corruptFailure: Effect.Effect<string, UnavailableError>,
+) {
+  const valid: (Decoded & { readonly token: string })[] = []
+  for (let batch = 0; batch < MAX_CLAIM_BATCHES; batch++) {
+    const rows = yield* claimRows(db, table, leaseSeconds, limit)
+    for (const row of rows) {
+      const { id, leaseToken: token } = row
+      if (typeof id !== "string" || typeof token !== "string") {
+        return yield* new UnavailableError({ reason: "领取没有返回有效租约" })
+      }
+      const decoded = decode(row)
+      if (Option.isSome(decoded)) {
+        valid.push({ ...decoded.value, token })
+        continue
+      }
+      const lastError = yield* corruptFailure
+      yield* failLease(db, table, { id, token }, { retryAfter: Option.none(), lastError })
+    }
+    if (valid.length > 0 || rows.length < limit) break
+  }
+  return valid
+})
 
-export const completeLease = (
-  db: Queryable,
-  table: LeaseTable,
-  lease: LeaseHandle,
-  doneState: string,
-  extraSet?: SQL,
-): Effect.Effect<boolean, UnavailableError> =>
-  executeLeaseUpdate(
-    db,
-    sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
-  )
+const failedSchedule = sql`state = 'failed', available_at = clock_timestamp()`
+
+export const failedBefore = (table: LeaseTable, before: Date) =>
+  sql`${eq(table.state, "failed")} and ${lt(table.availableAt, before)}`
 
 export const deleteLease = (
   db: Queryable,
   table: LeaseTable,
   lease: LeaseHandle,
 ): Effect.Effect<boolean, UnavailableError> =>
-  executeLeaseUpdate(
-    db,
-    sql`delete from ${table} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
-  )
+  executeLeaseUpdate(db, sql`delete from ${table} where ${leaseOwned(table, lease)}`)
 
 export const failLease = (
   db: Queryable,
@@ -171,9 +171,9 @@ export const failLease = (
   options: { readonly retryAfter: Option.Option<number>; readonly lastError: string },
 ): Effect.Effect<boolean, UnavailableError> => {
   const schedule = Option.match(options.retryAfter, {
-    onNone: () => sql`state = 'failed', available_at = now()`,
+    onNone: () => failedSchedule,
     onSome: (seconds) =>
-      sql`state = 'pending', available_at = now() + ${seconds} * interval '1 second'`,
+      sql`state = 'pending', available_at = clock_timestamp() + ${seconds} * interval '1 second'`,
   })
   return executeLeaseUpdate(
     db,
@@ -188,7 +188,7 @@ export const exhaustLease = (
 ): Effect.Effect<boolean, UnavailableError> =>
   executeLeaseUpdate(
     db,
-    sql`update ${table} set state = 'failed', lease_token = null, lease_until = null where ${leaseOwned(table, lease)}`,
+    sql`update ${table} set ${failedSchedule}, lease_token = null, lease_until = null where ${leaseOwned(table, lease)}`,
   )
 
 export const leaseQueueStateCounts = (
@@ -231,20 +231,30 @@ export const lockEventLink = (
     .execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${projectId}:${eventId}`}, 0))`)
     .pipe(atDatabase, Effect.asVoid)
 
-export const deliveryLeaseOps = <Decoded, E>(
+export const deliveryLeaseOps = <Decoded>(
   table: DeliveryLeaseTable,
   options: {
     readonly spanPrefix: string
-    readonly decode: (row: unknown) => Effect.Effect<Decoded, E>
+    readonly decode: (row: unknown) => Option.Option<Decoded>
   },
 ) => ({
   claim: Effect.fn(`${options.spanPrefix}.claim`)(function* (leaseSeconds: number, limit?: number) {
     const db = yield* Db
-    return yield* claimLeaseBatchDecoded(db, table, leaseSeconds, limit ?? 1, options.decode)
+    return yield* claimLeaseBatch(
+      db,
+      table,
+      leaseSeconds,
+      limit ?? 1,
+      options.decode,
+      Effect.succeed("payload_decode_failed"),
+    )
   }),
   complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
     const db = yield* Db
-    return yield* completeLease(db, table, delivery, "delivered", sql`delivered_at = now()`)
+    return yield* executeLeaseUpdate(
+      db,
+      sql`update ${table} set state = 'delivered', delivered_at = clock_timestamp(), lease_token = null, lease_until = null, last_error = null where ${leaseOwned(table, delivery)}`,
+    )
   }),
   fail: Effect.fn(`${options.spanPrefix}.fail`)(function* (
     delivery: LeaseHandle,
@@ -265,7 +275,10 @@ export const deliveryLeaseOps = <Decoded, E>(
     return yield* deleteInBatches(
       db,
       table,
-      sql`${inArray(table.state, ["delivered", "failed"])} and ${lt(table.createdAt, before)}`,
+      sql`${lt(table.createdAt, before)} and (
+        (${eq(table.state, "delivered")} and ${lt(table.deliveredAt, before)})
+        or (${failedBefore(table, before)})
+      )`,
       batchSize,
     )
   }),

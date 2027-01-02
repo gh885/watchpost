@@ -6,6 +6,7 @@ import {
   UserFeedbackSchema,
 } from "@watchpost/eventstore"
 import {
+  IssueListCursorSchema,
   IssueMergeResultSchema,
   IssueOccurrenceSchema,
   IssuePrioritySchema,
@@ -79,9 +80,13 @@ export const issuesGroup = HttpApiGroup.make("issues")
         ),
         sort: Schema.optionalKey(IssueSortSchema),
         trend: Schema.optionalKey(IssueTrendRangeSchema),
-        ...pageQueryFields,
+        limit: Schema.optionalKey(PageLimitSchema),
+        cursor: Schema.optionalKey(IssueListCursorSchema),
       }).check(validEventRange),
-      success: paginated("issues", IssueSchema),
+      success: Schema.Struct({
+        issues: Schema.Array(IssueSchema),
+        nextCursor: Schema.OptionFromNullOr(IssueListCursorSchema),
+      }),
     }).annotateMerge(endpointAnnotations("event:read", "列出问题")),
     HttpApiEndpoint.get("getIssue", "/issues/:issueId", {
       params: IssueParamsSchema,

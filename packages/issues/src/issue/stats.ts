@@ -1,10 +1,12 @@
 import { events } from "@watchpost/eventstore/db"
-import { type Queryable, atDatabase, nowEpochSeconds, toDate, whenSome } from "@watchpost/postgres"
+import { InvalidError } from "@watchpost/failure"
+import { type Queryable, atDatabase, nowEpochSeconds, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, count, countDistinct, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "./codecs.ts"
+import type { FactScope, FactSource } from "./fact-scope.ts"
 import type { RecordOccurrenceInput, TimeWindowOptions } from "./issue-store.ts"
 import type { IssueCategory, IssueTrendRange } from "./model.ts"
 import { issueOccurrences, issues } from "./schema.ts"
@@ -15,15 +17,26 @@ const TREND_BUCKETS = {
   "14d": { seconds: Duration.toSeconds(Duration.days(1)), count: 14 },
 } as const
 
-export const resolveWindow = Effect.fnUntraced(function* (
-  options: TimeWindowOptions,
-  floorNow: boolean,
-) {
-  const rawNow = yield* nowEpochSeconds
-  const end = Option.getOrElse(options.end, () => (floorNow ? Math.floor(rawNow) : rawNow))
-  const start = Option.getOrElse(options.start, () =>
-    floorNow ? end - DEFAULT_WINDOW_SECONDS : Math.max(0, end - DEFAULT_WINDOW_SECONDS),
-  )
+const trendBuckets = (
+  trend: IssueTrendRange,
+  { start, end }: { readonly start: number; readonly end: number },
+) => {
+  if (trend === "auto") {
+    const points = 28
+    return { start, count: points, seconds: Math.max(1, Math.ceil((end - start) / points)) }
+  }
+  const { count: points, seconds } = TREND_BUCKETS[trend]
+  return {
+    start: Math.max(0, end - seconds * points),
+    count: Math.min(points, Math.ceil(end / seconds)),
+    seconds,
+  }
+}
+
+export const resolveWindow = Effect.fnUntraced(function* (options: TimeWindowOptions) {
+  const end = Option.isSome(options.end) ? options.end.value : yield* nowEpochSeconds
+  const start = Option.getOrElse(options.start, () => Math.max(0, end - DEFAULT_WINDOW_SECONDS))
+  if (start > end) return yield* new InvalidError({ detail: "统计开始时间不能晚于结束时间" })
   return { start, end }
 })
 
@@ -94,30 +107,21 @@ export const withIssueStats = (
     trend_interval: entry?.trendInterval ?? null,
   })
 
-type StatsSource = typeof events | typeof issueOccurrences
-
 const collectSourceStats = Effect.fnUntraced(function* (
   db: Queryable,
-  source: StatsSource,
+  source: FactSource,
   projectId: ProjectId,
   ids: readonly string[],
-  bucket: { readonly seconds: number; readonly count: number },
-  startSeconds: number,
+  bucket: ReturnType<typeof trendBuckets>,
   window: { readonly start: number; readonly end: number },
-  environments: readonly string[],
-  release: Option.Option<string>,
+  filter: FactScope,
   stats: Map<string, IssueStatEntry>,
 ) {
   const end = toDate(window.end)
-  const scope = and(
-    eq(source.projectId, projectId),
-    inArray(source.issueId, ids),
-    environments.length > 0 ? inArray(source.environment, environments) : undefined,
-    whenSome(release, (value) => eq(source.release, value)),
-  )
+  const scope = and(eq(source.projectId, projectId), inArray(source.issueId, ids), filter(source))
   const period = and(gte(source.timestamp, toDate(window.start)), lt(source.timestamp, end))
   const bucketExpr =
-    sql<number>`floor((extract(epoch from ${source.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
+    sql<number>`floor((extract(epoch from ${source.timestamp}) - ${bucket.start}) / ${bucket.seconds})::int`.as(
       "trend_bucket",
     )
   const [trendRows, periodRows, userRows] = yield* Effect.all(
@@ -125,7 +129,7 @@ const collectSourceStats = Effect.fnUntraced(function* (
       db
         .select({ issueId: source.issueId, bucket: bucketExpr, events: count() })
         .from(source)
-        .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
+        .where(and(scope, gte(source.timestamp, toDate(bucket.start)), lt(source.timestamp, end)))
         .groupBy(source.issueId, bucketExpr),
       db
         .select({
@@ -169,14 +173,9 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   targets: readonly { readonly id: string; readonly category: IssueCategory }[],
   trend: IssueTrendRange,
   window: { readonly start: number; readonly end: number },
-  environments: readonly string[],
-  release: Option.Option<string> = Option.none(),
+  filter: FactScope,
 ) {
-  const bucket =
-    trend === "auto"
-      ? { seconds: Math.max(1, Math.ceil((window.end - window.start) / 28)), count: 28 }
-      : TREND_BUCKETS[trend]
-  const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
+  const bucket = trendBuckets(trend, window)
   const stats = new Map<string, IssueStatEntry>(
     targets.map(({ id }) => [
       id,
@@ -185,7 +184,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
         periodEvents: 0,
         periodUsers: 0,
         trend: Array.from({ length: bucket.count }, () => 0),
-        trendStart: startSeconds,
+        trendStart: bucket.start,
         trendInterval: bucket.seconds,
       },
     ]),
@@ -199,18 +198,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   yield* Effect.all(
     [
       errorIds.length > 0
-        ? collectSourceStats(
-            db,
-            events,
-            projectId,
-            errorIds,
-            bucket,
-            startSeconds,
-            window,
-            environments,
-            release,
-            stats,
-          )
+        ? collectSourceStats(db, events, projectId, errorIds, bucket, window, filter, stats)
         : Effect.void,
       performanceIds.length > 0
         ? collectSourceStats(
@@ -219,10 +207,8 @@ export const issueStats = Effect.fn("issues.stats")(function* (
             projectId,
             performanceIds,
             bucket,
-            startSeconds,
             window,
-            environments,
-            release,
+            filter,
             stats,
           )
         : Effect.void,

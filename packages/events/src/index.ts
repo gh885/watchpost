@@ -20,6 +20,7 @@ export {
   type GroupingSource,
 } from "./grouping.ts"
 export {
+  DuplicateEvent,
   EVENT_TYPE_VALUES,
   EventIdSchema,
   EventSchema,
@@ -40,6 +41,7 @@ export {
   SpanSchema,
   StacktraceSchema,
   TRACE_ID_PATTERN,
+  TimestampInputSchema,
   TimestampSchema,
   TraceContextSchema,
   TraceIdSchema,

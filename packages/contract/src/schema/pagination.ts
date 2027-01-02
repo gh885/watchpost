@@ -1,8 +1,7 @@
-import { CursorSchema } from "@watchpost/wire"
+import { CursorSchema, MAX_PAGE_OFFSET } from "@watchpost/wire"
 import { Duration, Record, Schema } from "effect"
 
 export const MAX_PAGE_LIMIT = 200
-export const MAX_PAGE_OFFSET = 10_000
 export const MAX_FILTER_LIST = 50
 export const MAX_PROJECT_FILTER = 200
 

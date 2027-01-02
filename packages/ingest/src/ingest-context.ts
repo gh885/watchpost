@@ -1,43 +1,63 @@
-import type { ProjectEvent } from "@watchpost/events"
-import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
-import type { IngestError } from "@watchpost/inbox/db"
-import type { IssueStore } from "@watchpost/issues/db"
-import type { Database, TxDb } from "@watchpost/postgres"
-import type { ReleaseStore } from "@watchpost/releases/db"
-import { Effect, Option, Schema } from "effect"
+import type { DuplicateEvent, ProjectEvent } from "@watchpost/events"
+import type { EventStore, StoreError } from "@watchpost/eventstore/db"
+import type { IssueError, IssueStore } from "@watchpost/issues/db"
+import { type Database, type Db, TxDb, lockEventLink } from "@watchpost/postgres"
+import type { ReleaseError, ReleaseStore } from "@watchpost/releases/db"
+import type { TraceStoreError } from "@watchpost/traces/db"
+import { Effect, Option } from "effect"
 import type { Digest } from "effect/crypto"
+
+import { commitIngest, type IngestCompletion } from "./commit-ingest.ts"
 
 export type SaveOptions = {
   readonly receivedAt: number
   readonly configRevision: number
-  readonly complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>
+  readonly complete: IngestCompletion
   readonly projectRoot: Option.Option<string>
 }
 
-export type SaveResult =
-  | { readonly kind: "stored"; readonly eventId: string; readonly issueId: string }
-  | { readonly kind: "transaction"; readonly eventId: string }
-  | { readonly kind: "duplicate"; readonly eventId: string }
-  | { readonly kind: "lease_lost"; readonly eventId: string }
+export type EventWrite =
+  | { readonly kind: "stored"; readonly issueId: string }
+  | { readonly kind: "transaction" }
 
-export class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: unique symbol }>()(
-  "LeaseLost",
-  {},
-) {}
+export type SaveResult = { readonly eventId: string } & (
+  | EventWrite
+  | { readonly kind: "duplicate" }
+  | { readonly kind: "project_disabled" }
+  | { readonly kind: "lease_lost" }
+)
 
-export const confirmLease = (complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>) =>
-  Option.match(complete, {
-    onNone: () => Effect.void,
-    onSome: (effect) =>
-      Effect.flatMap(effect, (settled) => (settled ? Effect.void : Effect.fail(new LeaseLost()))),
-  })
+export const commitEvent = Effect.fnUntraced(function* (
+  deps: IngestDeps,
+  event: ProjectEvent,
+  options: SaveOptions,
+  compressedRaw: Uint8Array,
+  write: Effect.Effect<
+    EventWrite,
+    StoreError | IssueError | TraceStoreError | ReleaseError | DuplicateEvent,
+    Db | TxDb
+  >,
+) {
+  const eventId = event.event.event_id
+  const lock = Effect.flatMap(TxDb, (tx) => lockEventLink(tx, event.project_id, eventId))
+  const commit = <A, E>(body: Effect.Effect<A, E, Db | TxDb>) =>
+    commitIngest(deps.database, event.project_id, options.complete, Effect.andThen(lock, body))
+  const result = yield* commit(write).pipe(
+    Effect.catchTag("DuplicateEvent", () =>
+      commit(
+        deps.events
+          .restoreBody(event, compressedRaw)
+          .pipe(Effect.as({ kind: "duplicate" } as const)),
+      ),
+    ),
+  )
+  return { ...result, eventId }
+})
 
 export const textEncoder = new TextEncoder()
 
 export interface IngestDeps {
   readonly events: EventStore["Service"]
-  readonly attachments: AttachmentStore["Service"]
-  readonly feedback: UserFeedbackStore["Service"]
   readonly issues: IssueStore["Service"]
   readonly releases: ReleaseStore["Service"]
   readonly database: Database["Service"]
@@ -47,7 +67,7 @@ export interface IngestDeps {
 export const linkIssueRelease = (
   deps: Pick<IngestDeps, "issues" | "releases">,
   projectId: ProjectEvent["project_id"],
-  issueId: Parameters<IssueStore["Service"]["recordRelease"]>[0]["issueId"],
+  hashId: Parameters<IssueStore["Service"]["recordRelease"]>[0]["hashId"],
   isNew: boolean,
   release: Option.Option<{
     readonly id: Parameters<ReleaseStore["Service"]["markNewIssue"]>[0]["releaseId"]
@@ -61,7 +81,7 @@ export const linkIssueRelease = (
     onSome: ({ id }) =>
       Effect.gen(function* () {
         yield* deps.issues.recordRelease({
-          issueId,
+          hashId,
           releaseId: id,
           environment: Option.getOrElse(environment, () => ""),
           timestamp,

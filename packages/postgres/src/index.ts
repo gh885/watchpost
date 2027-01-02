@@ -1,6 +1,14 @@
-export { Database, Db, TxDb, live, type Connection, type Queryable } from "./client.ts"
 export {
-  epochIntervals,
+  Database,
+  Db,
+  TxDb,
+  live,
+  readSnapshot,
+  type Connection,
+  type Queryable,
+} from "./client.ts"
+export {
+  epochBuckets,
   epochMillis,
   epochOf,
   epochOfNullable,
@@ -17,7 +25,7 @@ export {
   decodeRow,
   decodeRows,
 } from "./failure.ts"
-export { deleteInBatches } from "./batch.ts"
+export { deleteBatch, deleteInBatches } from "./batch.ts"
 export {
   combineSql,
   containsPattern,
@@ -29,12 +37,11 @@ export {
 export {
   LEASE_RESET_VALUES,
   claimLeaseBatch,
-  claimLeaseBatchDecoded,
-  completeLease,
   deleteLease,
   deliveryLeaseColumns,
   deliveryLeaseOps,
   exhaustLease,
+  failedBefore,
   failLease,
   leaseQueueColumns,
   leaseQueueStateCounts,

@@ -1,4 +1,6 @@
+import { NotFoundError } from "@watchpost/failure"
 import {
+  TxDb,
   type Queryable,
   atDatabase,
   decodeFirst,
@@ -67,7 +69,7 @@ const commitColumns = {
   committed_at: epochOfNullable(commits.committedAt),
 }
 
-export const orgReleaseWhere = (organizationId: string, version: string) =>
+const orgReleaseWhere = (organizationId: string, version: string) =>
   and(eq(releases.organizationId, organizationId), eq(releases.version, version))
 
 export const projectReleaseWhere = (projectId: string, version: string) =>
@@ -78,12 +80,24 @@ export const decodeFirstReleaseId = ([row]: readonly { readonly id: string }[]) 
   return Effect.asSome(decodeReleaseId(row.id))
 }
 
-export const findOrgReleaseId = (db: Queryable, organizationId: string, version: string) =>
+export const lockReleaseById = Effect.fnUntraced(function* (releaseId: string) {
+  const db = yield* TxDb
+  const [row] = yield* db
+    .select({ organizationId: releases.organizationId })
+    .from(releases)
+    .where(eq(releases.id, releaseId))
+    .for("update")
+    .pipe(atDatabase)
+  if (row === undefined) return yield* new NotFoundError({ detail: "Release 不存在" })
+  return row
+})
+
+export const lockOrgReleaseId = (db: Queryable, organizationId: string, version: string) =>
   db
     .select({ id: releases.id })
     .from(releases)
     .where(orgReleaseWhere(organizationId, version))
-    .limit(1)
+    .for("update")
     .pipe(atDatabase, Effect.flatMap(decodeFirstReleaseId))
 
 export const projectReleaseSummary = (db: Queryable, projectId: string, version: string) =>

@@ -74,6 +74,11 @@
 
 :root,
 [data-color-scheme="light"] {
+  --watchpost-usage-accepted: #7553ff;
+  --watchpost-usage-filtered: #008d78;
+  --watchpost-usage-limited: #cd630d;
+  --watchpost-usage-invalid: #e03185;
+  --watchpost-usage-discarded: #267be1;
   --watchpost-syntax-foreground: #24292f;
   --watchpost-syntax-comment: #6e7781;
   --watchpost-syntax-accent: #8250df;
@@ -132,6 +137,11 @@
 }
 
 [data-color-scheme="dark"] {
+  --watchpost-usage-accepted: #9887ef;
+  --watchpost-usage-filtered: #00a888;
+  --watchpost-usage-limited: #df7918;
+  --watchpost-usage-invalid: #e24d8b;
+  --watchpost-usage-discarded: #338ced;
   --watchpost-syntax-foreground: #e6e5e7;
   --watchpost-syntax-comment: #b4b1b6;
   --watchpost-syntax-accent: #aba8f8;

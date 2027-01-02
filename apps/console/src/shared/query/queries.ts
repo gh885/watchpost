@@ -1,6 +1,7 @@
-import type { Cursor, OrganizationId, ProjectId } from "@watchpost/contract"
+import type { Cursor, ListIssuesArgs, OrganizationId, ProjectId } from "@watchpost/contract"
 
 export const initialCursor: Cursor | undefined = undefined
+export const initialListCursor: ListIssuesArgs["query"]["cursor"] = undefined
 
 export function prefetch(promise: Promise<unknown>): void {
   void promise.catch(() => undefined)

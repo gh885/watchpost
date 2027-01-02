@@ -119,7 +119,9 @@ const cronCheck = (
   receivedAt,
 })
 
-const uptimeSuccess = (monitor: UptimeMonitor, checkedAt: number): RecordUptimeCheckInput => ({
+type HistoricalCheck = Omit<RecordUptimeCheckInput, "token">
+
+const uptimeSuccess = (monitor: UptimeMonitor, checkedAt: number): HistoricalCheck => ({
   monitorId: monitor.id,
   status: "success",
   reason: Option.none(),
@@ -135,7 +137,7 @@ const uptimeFailure = (
   reason: UptimeFailureReason,
   statusCode: number | undefined,
   message: string,
-): RecordUptimeCheckInput => ({
+): HistoricalCheck => ({
   monitorId: monitor.id,
   status: "failure",
   reason: Option.some(reason),
@@ -237,6 +239,16 @@ const seedUptimeMonitors = Effect.fn("demo.seedUptimeMonitors")(function* (
   leaveOpenIncident: boolean,
 ) {
   const store = yield* UptimeMonitorStore
+  const recordHistory = Effect.fnUntraced(function* (check: HistoricalCheck) {
+    const [lease] = yield* store.claim({ kind: "backfill", monitorId: check.monitorId })
+    if (
+      lease === undefined ||
+      !(yield* store.recordCheckResult({ ...check, token: lease.token }))
+    ) {
+      return yield* Effect.die(new Error(`Uptime 演示拨测未取得有效租约: ${check.monitorId}`))
+    }
+    return undefined
+  })
   const [healthyProfile, incidentProfile] = UPTIME_PROFILES[seed.project.kind]
   const interval = UPTIME_MONITOR_CONFIG.interval_seconds
 
@@ -247,14 +259,14 @@ const seedUptimeMonitors = Effect.fn("demo.seedUptimeMonitors")(function* (
     alert_actions: [],
   })
 
-  const healthyChecks: readonly RecordUptimeCheckInput[] = Array.from(
+  const healthyChecks: readonly HistoricalCheck[] = Array.from(
     { length: historyCount },
     (_, index) => {
       const checkedAt = now - (historyCount - index) * interval - 60
       return uptimeSuccess(healthy, checkedAt)
     },
   )
-  yield* Effect.forEach(healthyChecks, (check) => store.recordCheckResult(check), {
+  yield* Effect.forEach(healthyChecks, recordHistory, {
     concurrency: 1,
     discard: true,
   })
@@ -274,7 +286,7 @@ const seedUptimeMonitors = Effect.fn("demo.seedUptimeMonitors")(function* (
     ...Array.from({ length: recoveryCount }, () => "success" as const),
   ]
   const start = now - statuses.length * interval - 60
-  const checks: readonly RecordUptimeCheckInput[] = statuses.map((status, index) => {
+  const checks: readonly HistoricalCheck[] = statuses.map((status, index) => {
     const checkedAt = start + (index + 1) * interval
     if (status === "success") return uptimeSuccess(incident, checkedAt)
     if (leaveOpenIncident && index >= statuses.length - failureCount) {
@@ -294,7 +306,7 @@ const seedUptimeMonitors = Effect.fn("demo.seedUptimeMonitors")(function* (
       "Upstream returned 503 Service Unavailable",
     )
   })
-  yield* Effect.forEach(checks, (check) => store.recordCheckResult(check), {
+  yield* Effect.forEach(checks, recordHistory, {
     concurrency: 1,
     discard: true,
   })

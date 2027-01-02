@@ -5,12 +5,7 @@ import type { OrganizationId } from "@watchpost/wire"
 import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import {
-  decodeReleaseId,
-  findOrgReleaseId,
-  orgReleaseWhere,
-  organizationReleaseOf,
-} from "./projections.ts"
+import { lockOrgReleaseId, organizationReleaseOf } from "./projections.ts"
 import type {
   CreateReleaseInput,
   DeleteReleaseResult,
@@ -29,9 +24,9 @@ export const orgReleaseOps = {
   }),
 
   create: Effect.fn("ReleaseStore.create")(function* (input: CreateReleaseInput) {
-    const db = yield* Db
+    const db = yield* TxDb
     const at = toDate(input.createdAt)
-    const [inserted] = yield* db
+    const [upserted] = yield* db
       .insert(releases)
       .values({
         organizationId: input.organizationId,
@@ -41,23 +36,14 @@ export const orgReleaseOps = {
         releasedAt: toNullableDate(input.releasedAt),
         status: Option.getOrElse(input.status, () => "open"),
       })
-      .onConflictDoNothing()
-      .returning({ id: releases.id })
+      .onConflictDoUpdate({
+        target: [releases.organizationId, releases.version],
+        set: { status: Option.isSome(input.status) ? input.status.value : sql`${releases.status}` },
+      })
+      .returning({ id: releases.id, created: sql<boolean>`old.id is null` })
       .pipe(atDatabase)
-    const created = inserted !== undefined
-    if (!created && Option.isSome(input.status)) {
-      yield* db
-        .update(releases)
-        .set({ status: input.status.value })
-        .where(orgReleaseWhere(input.organizationId, input.version))
-        .pipe(atDatabase)
-    }
-    const id =
-      inserted === undefined
-        ? yield* findOrgReleaseId(db, input.organizationId, input.version)
-        : yield* Effect.asSome(decodeReleaseId(inserted.id))
-    if (Option.isNone(id)) return yield* new CorruptError({ reason: "Release 创建后不存在" })
-    const releaseId = id.value
+    if (upserted === undefined) return yield* new CorruptError({ reason: "Release 创建后不存在" })
+    const { id: releaseId, created } = upserted
     if (input.projectIds.length > 0) {
       yield* db
         .insert(releaseProjects)
@@ -82,8 +68,8 @@ export const orgReleaseOps = {
     version: string,
     changes: UpdateReleaseInput,
   ) {
-    const db = yield* Db
-    const id = yield* findOrgReleaseId(db, organizationId, version)
+    const db = yield* TxDb
+    const id = yield* lockOrgReleaseId(db, organizationId, version)
     if (Option.isNone(id)) return Option.none()
     const set: Partial<{
       url: string | null
@@ -104,10 +90,10 @@ export const orgReleaseOps = {
     version: string,
   ): Effect.fn.Return<DeleteReleaseResult, CorruptError | UnavailableError, TxDb> {
     const db = yield* TxDb
-    const id = yield* findOrgReleaseId(db, organizationId, version)
+    const id = yield* lockOrgReleaseId(db, organizationId, version)
     if (Option.isNone(id)) return "missing"
-    if (yield* hasUnresolvedReleaseIssues(db, id.value)) return "unsafe"
-    yield* removeReleaseLinks(db, [id.value])
+    if (yield* hasUnresolvedReleaseIssues(id.value)) return "unsafe"
+    yield* removeReleaseLinks([id.value])
     yield* db.delete(releases).where(eq(releases.id, id.value)).pipe(atDatabase)
     return "deleted"
   }),

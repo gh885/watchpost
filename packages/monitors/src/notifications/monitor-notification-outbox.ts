@@ -3,7 +3,6 @@ import type { OutboxConsumerService, OutboxDelivery, OutboxFailOptions } from "@
 import {
   Db,
   atDatabase,
-  decodeRow,
   decodeRows,
   deliveryLeaseOps,
   epochOf,
@@ -13,7 +12,7 @@ import {
 import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
-import { Context, Effect, Layer, Struct } from "effect"
+import { Context, Effect, Layer, Schema, Struct } from "effect"
 
 import type { CronMonitorId } from "../crons/model.ts"
 import type { MonitorStoreError } from "../model.ts"
@@ -31,11 +30,34 @@ export type MonitorDelivery = OutboxDelivery<MonitorNotificationPayload>
 export type MonitorFailOptions = OutboxFailOptions
 
 const decodeDeliveries = decodeRows(MonitorDeliveryRecordSchema)
-const decodeClaimed = decodeRow(
+const decodeClaimed = Schema.decodeUnknownOption(
   createSelectSchema(monitorNotifications, {
     target: AlertActionSchema,
     payload: MonitorNotificationPayloadSchema,
-  }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
+  })
+    .mapFields(
+      Struct.pick([
+        "id",
+        "attempts",
+        "target",
+        "payload",
+        "projectId",
+        "monitorKind",
+        "monitorId",
+        "incidentId",
+        "event",
+      ]),
+    )
+    .check(
+      Schema.makeFilter(
+        ({ projectId, monitorKind, monitorId, incidentId, event, payload }) =>
+          projectId === payload.project_id &&
+          monitorKind === payload.kind &&
+          monitorId === payload.monitor.id &&
+          incidentId === payload.incident_id &&
+          event === payload.event,
+      ),
+    ),
 )
 
 /** @effect-expect-leaking Db */

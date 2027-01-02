@@ -53,7 +53,9 @@ export function TransactionEventsPanel({
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={query.data !== undefined && Option.isSome(query.data.nextOffset)}
+        nextOffset={
+          query.data === undefined ? undefined : Option.getOrUndefined(query.data.nextOffset)
+        }
         busy={query.isFetching}
         onOffsetChange={onOffsetChange}
       />

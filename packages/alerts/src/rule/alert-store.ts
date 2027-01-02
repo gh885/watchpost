@@ -11,7 +11,7 @@ import {
   epochOf,
 } from "@watchpost/postgres"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, count, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
+import { and, count, desc, eq, inArray, lt, ne, notExists, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Option, Layer, Schema } from "effect"
 
 import { enqueue } from "../outbox/enqueue.ts"
@@ -75,6 +75,33 @@ const decodeRuleId = Schema.decodeUnknownOption(AlertRuleIdSchema)
 const ruleTarget = (projectId: ProjectId, ruleId: AlertRuleId) =>
   and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId))
 
+const ruleOrder = [desc(alertRules.createdAt), desc(alertRules.id)]
+
+const cancelNotifications = Effect.fnUntraced(function* (target: SQL) {
+  const db = yield* TxDb
+  yield* db
+    .delete(notificationOutbox)
+    .where(and(target, ne(notificationOutbox.state, "delivered")))
+    .pipe(atDatabase)
+})
+
+export const stopProjectAlerts = Effect.fn("alerts.stopProject")(function* (projectId: ProjectId) {
+  const db = yield* TxDb
+  const target = eq(alertRules.projectId, projectId)
+  const rules = () => db.select({ id: alertRules.id }).from(alertRules).where(target)
+  const locked = rules()
+    .orderBy(...ruleOrder)
+    .for("update")
+    .as("locked_rules")
+  yield* db.select({ count: count() }).from(locked).pipe(atDatabase)
+  yield* db
+    .update(alertRules)
+    .set({ enabled: false })
+    .where(and(target, eq(alertRules.enabled, true)))
+    .pipe(atDatabase)
+  yield* cancelNotifications(inArray(notificationOutbox.ruleId, rules()))
+})
+
 const listRules = (name: string, onlyEnabled: boolean) =>
   Effect.fn(name)(function* (projectId: ProjectId) {
     const db = yield* Db
@@ -87,7 +114,7 @@ const listRules = (name: string, onlyEnabled: boolean) =>
           onlyEnabled ? eq(alertRules.enabled, true) : undefined,
         ),
       )
-      .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
+      .orderBy(...ruleOrder)
       .pipe(atDatabase, Effect.flatMap(decodeRules))
   })
 
@@ -100,7 +127,7 @@ export class AlertStore extends Context.Service<
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
     readonly rulesForProjects: (
       projectIds: readonly ProjectId[],
-    ) => Effect.Effect<ReadonlyMap<ProjectId, readonly AlertRule[]>, AlertStoreError, Db>
+    ) => Effect.Effect<ReadonlyMap<ProjectId, readonly AlertRule[]>, AlertStoreError, TxDb>
     readonly allRules: (
       projectId: ProjectId,
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
@@ -143,12 +170,13 @@ export class AlertStore extends Context.Service<
         const unique = [...new Set(projectIds)]
         const grouped = new Map<ProjectId, AlertRule[]>()
         if (unique.length === 0) return grouped
-        const db = yield* Db
+        const db = yield* TxDb
         const rows = yield* db
           .select(ruleSelection)
           .from(alertRules)
           .where(and(inArray(alertRules.projectId, unique), eq(alertRules.enabled, true)))
-          .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
+          .orderBy(...ruleOrder)
+          .for("share")
           .pipe(atDatabase, Effect.flatMap(decodeRules))
         for (const rule of rows) {
           const list = grouped.get(rule.projectId)
@@ -187,15 +215,7 @@ export class AlertStore extends Context.Service<
           .returning(ruleSelection)
           .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
         if (Option.isNone(removed)) return removed
-        yield* db
-          .delete(notificationOutbox)
-          .where(
-            and(
-              eq(notificationOutbox.ruleId, ruleId),
-              inArray(notificationOutbox.state, ["pending", "failed"]),
-            ),
-          )
-          .pipe(atDatabase)
+        yield* cancelNotifications(eq(notificationOutbox.ruleId, ruleId))
         return removed
       }),
       stats: Effect.fn("AlertStore.stats")(function* (projectId) {
@@ -296,7 +316,8 @@ export class AlertStore extends Context.Service<
               eq(alertRuleStates.issueId, input.issueId),
             ),
           )
-          .where(ruleTarget(input.projectId, input.ruleId))
+          .where(and(ruleTarget(input.projectId, input.ruleId), eq(alertRules.enabled, true)))
+          .for("share", { of: alertRules })
           .pipe(
             atDatabase,
             Effect.flatMap(

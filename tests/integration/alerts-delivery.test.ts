@@ -5,7 +5,6 @@ import { decodeJson, expectSome, nowSeconds, waitUntil } from "@watchpost/testin
 import { Effect, Option } from "effect"
 
 import { buildEventEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
-import { backdateActionLogPastCommitWindow } from "../shared/stack.ts"
 import { EndToEndEnv, type TenantClient, withEndToEnd } from "./harness.ts"
 
 const createRule = (client: TenantClient, projectId: ProjectId, name: string, url: string) =>
@@ -44,7 +43,7 @@ const waitDelivery = (
 
 withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递与失败手动重试", (test) => {
   test.effect(
-    "创建新问题规则后，Relay 上报经事实流过窗触发真实 Webhook 投递并可通过 API 查命中与投递",
+    "创建新问题规则后，Relay 上报经事实流触发真实 Webhook 投递并可通过 API 查命中与投递",
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
@@ -54,7 +53,6 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
         const eventId = makeEventId(0x401)
         yield* sendEvent(client, eventId, "payment gateway unreachable")
         yield* client.waitForEvent(eventId)
-        yield* backdateActionLogPastCommitWindow
 
         const delivered = yield* waitDelivery(
           client,
@@ -102,7 +100,6 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
       const eventId = makeEventId(0x402)
       yield* sendEvent(client, eventId, "webhook terminal 400 check")
       yield* client.waitForEvent(eventId)
-      yield* backdateActionLogPastCommitWindow
 
       const failed = yield* waitDelivery(
         client,

@@ -1,5 +1,5 @@
-import { events } from "@watchpost/eventstore/db"
-import { NotFoundError } from "@watchpost/failure"
+import { deleteIssueEvents } from "@watchpost/eventstore/db"
+import { CorruptError, NotFoundError } from "@watchpost/failure"
 import {
   Db,
   TxDb,
@@ -10,15 +10,17 @@ import {
   toDate,
 } from "@watchpost/postgres"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, eq, sql } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { clearResolution, issueTarget, recordApiAction } from "./audit.ts"
 import { encodeIssueUpdate, issueProjection } from "./codecs.ts"
+import { lockIssueGroups } from "./event-summary.ts"
+import { factScope } from "./fact-scope.ts"
 import { clearedIgnore, emptyIgnoreInput, ignorePatch } from "./ignore.ts"
 import type { IssueDetailOptions, IssueIgnoreInput } from "./issue-store.ts"
 import type { IssuePriority, IssueResolution, IssueStatus } from "./model.ts"
-import { groupHashes, groupResolutions, issueOccurrences, issues } from "./schema.ts"
+import { groupResolutions, issueOccurrences, issues } from "./schema.ts"
 import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "./stats.ts"
 
 const DELETE_BATCH_SIZE = 1000
@@ -65,15 +67,14 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
     .limit(1)
     .pipe(atDatabase)
   if (row === undefined) return yield* new NotFoundError()
-  const window = yield* resolveWindow(options, false)
+  const window = yield* resolveWindow(options)
   const stats = yield* issueStats(
     db,
     projectId,
     [{ id: issueId, category: row.issue_category }],
     Option.getOrElse(options.trend, () => "auto" as const),
     window,
-    Option.toArray(options.environment),
-    options.release,
+    factScope(Option.toArray(options.environment), options.release),
   )
   const evidence =
     row.issue_category === "performance"
@@ -175,19 +176,24 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     if (sameStatus === undefined) return yield* new NotFoundError()
     return yield* withIssueStats(sameStatus)
   }
-  const [row] = yield* db
-    .update(issues)
-    .set({ status, ...ignoreValues })
-    .where(target)
-    .returning(issueProjection)
-    .pipe(atDatabase)
-  if (row === undefined) return yield* new NotFoundError()
-  yield* recordApiAction(db, projectId, actorId, {
+  const action = yield* recordApiAction(db, projectId, actorId, {
     type: "status_changed",
     issueId,
     previousStatus: previous.status,
     status,
   })
+  if (Option.isNone(action)) return yield* new CorruptError({ reason: "缺少状态变更记录" })
+  const [row] = yield* db
+    .update(issues)
+    .set({
+      status,
+      resolvedAt: status === "resolved" ? action.value.occurredAt : null,
+      ...ignoreValues,
+    })
+    .where(target)
+    .returning(issueProjection)
+    .pipe(atDatabase)
+  if (row === undefined) return yield* new NotFoundError()
   return yield* withIssueStats(row)
 })
 
@@ -197,26 +203,10 @@ export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
   actorId: string,
 ) {
   const db = yield* TxDb
-  yield* db
-    .select({ hash: groupHashes.hash })
-    .from(groupHashes)
-    .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, issueId)))
-    .for("update")
-    .pipe(atDatabase)
+  const { rows } = yield* lockIssueGroups(db, projectId, [issueId])
+  if (rows.length === 0) return false
   const target = issueTarget(projectId, issueId)
-  const current = yield* db
-    .select({ id: issues.id })
-    .from(issues)
-    .where(target)
-    .for("update")
-    .pipe(atDatabase)
-  if (current.length === 0) return false
-  yield* deleteInBatches(
-    db,
-    events,
-    sql`${events.projectId} = ${projectId} and ${events.issueId} = ${issueId}`,
-    DELETE_BATCH_SIZE,
-  )
+  yield* deleteIssueEvents(projectId, issueId, DELETE_BATCH_SIZE)
   yield* deleteInBatches(
     db,
     issueOccurrences,

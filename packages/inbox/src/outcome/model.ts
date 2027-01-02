@@ -20,24 +20,9 @@ export const OutcomeSchema = Schema.Literals(OUTCOME_VALUES)
 
 export type Outcome = typeof OutcomeSchema.Type
 
-export const USAGE_OUTCOME_VALUES = [
-  "accepted",
-  "rate_limited",
-  "invalid",
-  "client_discard",
-] as const
-
-export const UsageOutcomeSchema = Schema.Literals(USAGE_OUTCOME_VALUES)
-
-export type UsageOutcome = typeof UsageOutcomeSchema.Type
-
-export const UsageBucketSchema = Schema.Struct({
-  start: TimestampSchema,
-  accepted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  rate_limited: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  invalid: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  client_discard: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-}).annotate({ identifier: "UsageBucket", title: "用量分桶", description: "时间桶内的接入结果计数" })
+export const UsageBucketSchema = Schema.StructWithRest(Schema.Struct({ start: TimestampSchema }), [
+  Schema.Record(OutcomeSchema, Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+]).annotate({ identifier: "UsageBucket", title: "用量分桶", description: "时间桶内的接入结果计数" })
 
 export type UsageBucket = typeof UsageBucketSchema.Type
 

@@ -1,101 +1,51 @@
 import { events } from "@watchpost/eventstore/db"
 import type { Queryable } from "@watchpost/postgres"
-import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
+import { and, count, countDistinct, eq, exists, gte, lt, sql, type SQL } from "drizzle-orm"
 
+import type { FactScope, FactSource } from "../fact-scope.ts"
 import { issueOccurrences, issues } from "../schema.ts"
 
-export const eventMatch = (db: Queryable, condition: SQL | undefined) =>
-  db
-    .select({ one: sql`1` })
-    .from(events)
-    .where(and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId), condition))
+const users = (source: FactSource) => countDistinct(source.userKey)
 
-export const occurrenceMatch = (db: Queryable, condition: SQL | undefined) =>
-  db
-    .select({ one: sql`1` })
-    .from(issueOccurrences)
-    .where(
-      and(
-        eq(issueOccurrences.issueId, issues.id),
-        eq(issueOccurrences.projectId, issues.projectId),
-        condition,
-      ),
+const issueLink = (source: FactSource) =>
+  and(eq(source.issueId, issues.id), eq(source.projectId, issues.projectId))
+
+export const matchesFacts = (db: Queryable, filter: FactScope) => {
+  const match = (source: FactSource) =>
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(source)
+        .where(and(issueLink(source), filter(source))),
     )
+  return sql`((${issues.issueCategory} = 'performance' and ${match(issueOccurrences)}) or (${issues.issueCategory} <> 'performance' and ${match(events)}))`
+}
 
-const scope = (
-  source: typeof events | typeof issueOccurrences,
-  environments: readonly string[],
-  period: readonly [start: Date, end: Date] | undefined,
-) =>
-  and(
-    period === undefined
-      ? undefined
-      : and(gte(source.timestamp, period[0]), lt(source.timestamp, period[1])),
-    environments.length > 0 ? inArray(source.environment, environments) : undefined,
-  )
-
-export const listMetrics = ({
-  db,
-  environmentScope,
-  startDate,
-  referenceDate,
-  previousStart,
-  filterByTime,
-}: {
-  readonly db: Queryable
-  readonly environmentScope: readonly string[]
-  readonly startDate: Date
-  readonly referenceDate: Date
-  readonly previousStart: Date
-  readonly filterByTime: boolean
-}) => {
-  const eventScope = and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId))
-  const occurrenceScope = and(
-    eq(issueOccurrences.issueId, issues.id),
-    eq(issueOccurrences.projectId, issues.projectId),
-  )
-  const current = [startDate, referenceDate] as const
-  const previous = [previousStart, startDate] as const
-  const currentWindow = scope(events, environmentScope, current)
-  const currentOccurrenceWindow = scope(issueOccurrences, environmentScope, current)
-  const matchesScope = (environments: readonly string[]) => {
-    const period = filterByTime ? current : undefined
-    const event = eventMatch(db, scope(events, environments, period))
-    const occurrence = occurrenceMatch(db, scope(issueOccurrences, environments, period))
-    return sql`(${exists(event)} or ${exists(occurrence)})`
+export const listMetrics = (db: Queryable, scope: FactScope, start: Date, end: Date) => {
+  const window =
+    (from: Date, to: Date): FactScope =>
+    (source) =>
+      and(scope(source), gte(source.timestamp, from), lt(source.timestamp, to))
+  const current = window(start, end)
+  const previous = window(new Date(start.getTime() * 2 - end.getTime()), start)
+  const metric = (filter: FactScope, aggregate: (source: FactSource) => SQL<number>) => {
+    const value = (source: FactSource) =>
+      db
+        .select({ value: aggregate(source) })
+        .from(source)
+        .where(and(issueLink(source), filter(source)))
+    return sql<number>`case when ${issues.issueCategory} = 'performance' then (${value(issueOccurrences)}) else (${value(events)}) end`.mapWith(
+      Number,
+    )
   }
-  const metric = (
-    eventValue: SQL<number>,
-    eventCondition: SQL | undefined,
-    occurrenceValue: SQL<number>,
-    occurrenceCondition: SQL | undefined,
-  ) =>
-    sql<number>`case when ${issues.issueCategory} = 'performance' then (${db
-      .select({ value: occurrenceValue })
-      .from(issueOccurrences)
-      .where(and(occurrenceScope, occurrenceCondition))}) else (${db
-      .select({ value: eventValue })
-      .from(events)
-      .where(and(eventScope, eventCondition))}) end`.mapWith(Number)
-  const currentEvents = metric(count(), currentWindow, count(), currentOccurrenceWindow)
-  const previousEvents = metric(
-    count(),
-    scope(events, environmentScope, previous),
-    count(),
-    scope(issueOccurrences, environmentScope, previous),
-  )
+  const currentEvents = metric(current, () => count())
+  const previousEvents = metric(previous, () => count())
   return {
-    currentWindow,
-    currentOccurrenceWindow,
-    matchesScope,
+    current,
     currentEvents,
     previousEvents,
-    usersInPeriod: metric(
-      countDistinct(events.userKey),
-      currentWindow,
-      countDistinct(issueOccurrences.userKey),
-      currentOccurrenceWindow,
-    ),
+    users: metric(scope, users),
+    usersInPeriod: metric(current, users),
     trendGrowth: sql<number>`greatest(0, ${currentEvents} - ${previousEvents})`.mapWith(Number),
   }
 }

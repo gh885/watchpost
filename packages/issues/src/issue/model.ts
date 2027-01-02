@@ -9,15 +9,19 @@ import {
   PerformanceProblemTypeSchema,
   TimestampSchema,
   TraceIdSchema,
-  type Location,
 } from "@watchpost/events"
-import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
+import { CursorPositionSchema, IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
 const optFinite = Schema.OptionFromNullOr(Schema.Finite)
 const optTimestamp = Schema.OptionFromNullOr(TimestampSchema)
+
+export const GroupHashIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("GroupHashId"),
+)
+export type GroupHashId = typeof GroupHashIdSchema.Type
 
 export const IssueOccurrenceIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("IssueOccurrenceId"),
@@ -38,10 +42,11 @@ export const IssueTypeSchema = Schema.Literals(ISSUE_TYPE_VALUES)
 export type IssueType = typeof IssueTypeSchema.Type
 
 export const GROUP_RESOLUTION_VALUES = ["in_next_release", "in_release"] as const
-export type IssueResolution = {
-  readonly type: (typeof GROUP_RESOLUTION_VALUES)[number]
-  readonly anchorAt: number
-}
+const IssueResolutionSchema = Schema.Struct({
+  type: Schema.Literals(GROUP_RESOLUTION_VALUES),
+  anchorAt: TimestampSchema,
+})
+export type IssueResolution = typeof IssueResolutionSchema.Type
 
 export const IssueOccurrenceSchema = Schema.Struct({
   id: IssueOccurrenceIdSchema,
@@ -72,9 +77,33 @@ export const ISSUE_PRIORITY_VALUES = ["high", "medium", "low"] as const
 export const IssuePrioritySchema = Schema.Literals(ISSUE_PRIORITY_VALUES)
 export type IssuePriority = typeof IssuePrioritySchema.Type
 
-export const ISSUE_SORT_VALUES = ["events", "lastSeen", "age", "trends", "users"] as const
+const METRIC_SORT_VALUES = ["events", "trends", "users"] as const
+const TIME_SORT_VALUES = ["lastSeen", "age"] as const
+export const ISSUE_SORT_VALUES = [...METRIC_SORT_VALUES, ...TIME_SORT_VALUES] as const
 export const IssueSortSchema = Schema.Literals(ISSUE_SORT_VALUES)
 export type IssueSort = typeof IssueSortSchema.Type
+
+const listPosition = {
+  ...CursorPositionSchema.fields,
+  start: TimestampSchema,
+  end: TimestampSchema,
+  filterByTime: Schema.Boolean,
+}
+export const IssueListCursorSchema = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(
+    Schema.fromJsonString(
+      Schema.Union([
+        Schema.Struct({ ...listPosition, sort: Schema.Literals(TIME_SORT_VALUES) }),
+        Schema.Struct({
+          ...listPosition,
+          sort: Schema.Literals(METRIC_SORT_VALUES),
+          count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+        }),
+      ]),
+    ),
+  ),
+)
+export type IssueListCursor = typeof IssueListCursorSchema.Type
 
 export const ISSUE_TAG_SORT_VALUES = [
   "count",
@@ -121,7 +150,7 @@ export const parseRelativeRange = (
 export const relativeRangeStartSeconds = (
   parsed: { readonly count: number; readonly unit: RelativeRangeUnit },
   nowSeconds: number,
-): number => nowSeconds - parsed.count * RELATIVE_RANGE_UNIT_SECONDS[parsed.unit]
+): number => Math.max(0, nowSeconds - parsed.count * RELATIVE_RANGE_UNIT_SECONDS[parsed.unit])
 
 export const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
 export const IssueRangeSchema = Schema.Union([
@@ -263,41 +292,29 @@ export const MergedIssueSchema = Schema.Struct({
 })
 export type MergedIssue = typeof MergedIssueSchema.Type
 
-export type MergeHash = {
-  readonly strategy: string
-  readonly hash: string
-}
-
 export const IssueIgnoreStateSchema = Schema.Struct({
   timesSeen: Schema.optionalKey(Schema.Int),
   usersSeen: Schema.optionalKey(Schema.Int),
 }).annotate({ identifier: "IssueIgnoreState", title: "忽略状态", description: "问题忽略计数状态" })
 export type IssueIgnoreState = typeof IssueIgnoreStateSchema.Type
 
-export type MergeSnapshot = {
-  readonly type: typeof EventTypeSchema.Type
-  readonly title: string
-  readonly location: Location | null
-  readonly level: typeof LevelSchema.Type | null
-  readonly status: IssueStatus
-  readonly priority: IssuePriority
-  readonly assigneeId: string | null
-  readonly ignoreUntil: number | null
-  readonly ignoreCount: number | null
-  readonly ignoreWindow: number | null
-  readonly ignoreUserCount: number | null
-  readonly ignoreUserWindow: number | null
-  readonly ignoreState: IssueIgnoreState | null
-  readonly representativeEventId: string
-  readonly count: number
-  readonly firstSeen: number
-  readonly lastSeen: number
-}
-
-export type MergeRelease = {
-  readonly releaseId: string
-  readonly environment: string
-  readonly firstSeen: number
-  readonly lastSeen: number
-  readonly newToParent: boolean
-}
+export const MergeSnapshotSchema = Schema.Struct({
+  title: Schema.String,
+  resolvedAt: Schema.NullOr(TimestampSchema),
+  resolution: Schema.NullOr(
+    Schema.Struct({
+      ...IssueResolutionSchema.fields,
+      actorId: Schema.NullOr(Schema.String),
+    }),
+  ),
+  status: IssueStatusSchema,
+  priority: IssuePrioritySchema,
+  assigneeId: Schema.NullOr(Schema.String),
+  ignoreUntil: Schema.NullOr(TimestampSchema),
+  ignoreCount: Schema.NullOr(Schema.Int),
+  ignoreWindow: Schema.NullOr(Schema.Int),
+  ignoreUserCount: Schema.NullOr(Schema.Int),
+  ignoreUserWindow: Schema.NullOr(Schema.Int),
+  ignoreState: Schema.NullOr(IssueIgnoreStateSchema),
+})
+export type MergeSnapshot = typeof MergeSnapshotSchema.Type

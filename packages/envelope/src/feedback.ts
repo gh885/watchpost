@@ -4,10 +4,10 @@ import {
   MAX_ENVIRONMENT_LENGTH,
   MAX_FUTURE_SECONDS,
   MAX_RELEASE_VERSION_LENGTH,
-  TimestampSchema,
+  TimestampInputSchema,
   type EventId,
 } from "@watchpost/events"
-import { Clock, Effect, Option, Schema, SchemaGetter } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
@@ -51,19 +51,12 @@ export type DecodedFeedback = {
   readonly timestamp: number
 }
 
-const decodeEventIdOption = Schema.decodeUnknownOption(EventIdSchema)
-const decodeTimestampOption = Schema.decodeUnknownOption(TimestampSchema)
+export type FeedbackDecodeOptions = {
+  readonly receivedAt?: number
+  readonly drift?: number
+}
 
-const TimestampInputSchema = Schema.Union([
-  Schema.Finite,
-  Schema.String.pipe(
-    Schema.decodeTo(Schema.Finite, {
-      decode: SchemaGetter.transform((value: string) => Date.parse(value) / 1000),
-      encode: SchemaGetter.transform((value: number) => String(value)),
-    }),
-    Schema.check(Schema.makeFilter((value: number) => Number.isFinite(value))),
-  ),
-])
+const decodeEventIdOption = Schema.decodeUnknownOption(EventIdSchema)
 const decodeTimestampInput = Schema.decodeUnknownOption(TimestampInputSchema)
 
 const NonEmptyMessageSchema = Schema.Trim.pipe(Schema.check(Schema.isMinLength(1)))
@@ -98,10 +91,11 @@ const decodeFeedbackRequest = Schema.decodeUnknownOption(FeedbackRequestSchema)
 const normalizeEventId = (value: unknown): Option.Option<EventId> =>
   Option.flatMap(decodeNormalizedCompactText(value), decodeEventIdOption)
 
-const parseTimestamp = (value: unknown, nowSeconds: number): number => {
-  const decoded = Option.flatMap(decodeTimestampInput(value), decodeTimestampOption)
+const parseTimestamp = (value: unknown, nowSeconds: number, drift: number): number => {
+  const decoded = decodeTimestampInput(value)
   if (Option.isNone(decoded)) return nowSeconds
-  return Math.min(decoded.value, nowSeconds + MAX_FUTURE_SECONDS)
+  const shifted = decoded.value + drift
+  return Math.min(Math.max(0, shifted), nowSeconds + MAX_FUTURE_SECONDS)
 }
 
 const validateMessage = (raw: unknown): Effect.Effect<string, UnreadableFeedback> => {
@@ -145,6 +139,7 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
   envelope: Envelope,
   body: Record<string, unknown>,
   nowSeconds: number,
+  drift: number,
 ) {
   const contexts = decodeFeedbackContexts(body)
   if (Option.isNone(contexts)) {
@@ -207,12 +202,13 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
     url,
     environment: optionalTrimmed(body.environment, MAX_ENVIRONMENT_LENGTH),
     release: optionalTrimmed(body.release, MAX_RELEASE_VERSION_LENGTH),
-    timestamp: parseTimestamp(body.timestamp, nowSeconds),
+    timestamp: parseTimestamp(body.timestamp, nowSeconds, drift),
   } satisfies DecodedFeedback
 })
 
 export const decodeFeedback = Effect.fn("envelope.decodeFeedback")(function* (
   envelope: Envelope,
+  options?: FeedbackDecodeOptions,
 ): Effect.fn.Return<Option.Option<DecodedFeedback>, UnreadableFeedback, SecureRandom.SecureRandom> {
   const item =
     envelope.items.find((candidate) => candidate.header.type === "feedback") ??
@@ -224,10 +220,11 @@ export const decodeFeedback = Effect.fn("envelope.decodeFeedback")(function* (
     return yield* new UnreadableFeedback({ reason: "MalformedPayload" })
   }
 
-  const nowSeconds = (yield* Clock.currentTimeMillis) / 1000
+  const nowSeconds = options?.receivedAt ?? (yield* Clock.currentTimeMillis) / 1000
+  const drift = options?.drift ?? 0
   const decoded =
     item.header.type === "feedback"
-      ? yield* decodeFeedbackPayload(envelope, body.value, nowSeconds)
+      ? yield* decodeFeedbackPayload(envelope, body.value, nowSeconds, drift)
       : yield* decodeUserReportPayload(envelope, body.value, nowSeconds)
   return Option.some(decoded)
 })

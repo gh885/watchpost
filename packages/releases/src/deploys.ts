@@ -1,17 +1,20 @@
-import { CorruptError } from "@watchpost/failure"
-import { Db, atDatabase, toDate, toNullableDate, whenSome } from "@watchpost/postgres"
+import { CorruptError, NotFoundError } from "@watchpost/failure"
+import { Db, TxDb, atDatabase, toDate, toNullableDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, exists, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import type { ReleaseId } from "./model.ts"
-import { decodeDeploy, decodeDeploys, deployColumns } from "./projections.ts"
+import { decodeDeploy, decodeDeploys, deployColumns, lockReleaseById } from "./projections.ts"
 import type { DeployInput } from "./release-store.ts"
 import { deploys, releaseProjectEnvironments } from "./schema.ts"
 
 export const deployOps = {
   createDeploy: Effect.fn("ReleaseStore.createDeploy")(function* (input: DeployInput) {
-    const db = yield* Db
+    const db = yield* TxDb
+    const release = yield* lockReleaseById(input.releaseId)
+    if (release.organizationId !== input.organizationId)
+      return yield* new NotFoundError({ detail: "Release 不存在" })
     const finished = toDate(input.dateFinished)
     const [row] = yield* db
       .insert(deploys)
@@ -47,6 +50,9 @@ export const deployOps = {
             releaseProjectEnvironments.environment,
           ],
           set: { lastDeployId: row.id },
+          setWhere: sql`not exists (select 1 from ${deploys}
+            where ${deploys.id} = ${releaseProjectEnvironments.lastDeployId}
+              and (${deploys.dateFinished}, ${deploys.id}) >= (${finished}, ${row.id}::uuid))`,
         })
         .pipe(atDatabase)
     }

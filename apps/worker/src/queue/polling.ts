@@ -1,8 +1,9 @@
-import type { RecordedAction } from "@watchpost/issues"
+import type { ActionConsumer, RecordedAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
 import {
   Cause,
+  Clock,
   Deferred,
   Duration,
   Effect,
@@ -11,12 +12,12 @@ import {
   Metric,
   Option,
   Schedule,
-  Stream,
 } from "effect"
 
 import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery-lifecycle.ts"
 
 const ACTION_BATCH_SIZE = 100
+const LEASE_TIMEOUT_RATIO = 0.8
 const DRAIN_TIMEOUT = Duration.seconds(10)
 const IDLE_ERROR_BACKOFF = Duration.seconds(1)
 const MAX_IDLE_BACKOFF_MS = 2000
@@ -65,46 +66,31 @@ const forkWithGracefulStop = <E, R>(
     )
   })
 
-type PollControl = {
-  readonly isStopped: () => Effect.Effect<boolean>
-  readonly waitIdle: (duration: Duration.Input) => Effect.Effect<void>
-}
+type WaitIdle = (duration: Duration.Input) => Effect.Effect<void>
 
 const runPollLoop = <E, R>(
   errorMessage: string,
-  step: (control: PollControl) => Effect.Effect<void, E, R>,
+  step: (waitIdle: WaitIdle) => Effect.Effect<void, E, R>,
 ) =>
   Effect.gen(function* () {
     const stopSignal = yield* Deferred.make<void>()
-    const control: PollControl = {
-      isStopped: () => Deferred.isDone(stopSignal),
-      waitIdle: (duration) =>
-        Deferred.await(stopSignal).pipe(
-          Effect.timeoutOrElse({ duration, orElse: () => Effect.void }),
-        ),
-    }
-    const iteration = Effect.gen(function* () {
-      if (yield* control.isStopped()) return false
-      yield* step(control).pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterrupts(cause),
-          (cause) =>
-            Effect.logError(errorMessage, cause).pipe(
-              Effect.andThen(control.waitIdle(IDLE_ERROR_BACKOFF)),
-            ),
-        ),
-      )
-      return !(yield* control.isStopped())
-    })
-    const loop = Stream.fromEffectRepeat(iteration).pipe(
-      Stream.takeWhile((keepGoing) => keepGoing),
-      Stream.runDrain,
+    const waitIdle: WaitIdle = (duration) =>
+      Deferred.await(stopSignal).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }))
+    const iteration = step(waitIdle).pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        (cause) =>
+          Effect.logError(errorMessage, cause).pipe(Effect.andThen(waitIdle(IDLE_ERROR_BACKOFF))),
+      ),
     )
+    const loop = Effect.gen(function* () {
+      while (!(yield* Deferred.isDone(stopSignal))) yield* iteration
+    })
     yield* forkWithGracefulStop(stopSignal, loop)
   })
 
 export const actionLogConsumer = <A, E, R>(options: {
-  readonly consumerName: string
+  readonly consumerName: ActionConsumer
   readonly span: string
   readonly errorMessage: string
   readonly doneMessage: string
@@ -116,9 +102,7 @@ export const actionLogConsumer = <A, E, R>(options: {
     Effect.gen(function* () {
       const log = yield* ActionLog
       const database = yield* Database
-      const drain = Effect.fn(options.span)(function* (
-        waitIdle: (duration: Duration.Input) => Effect.Effect<void>,
-      ) {
+      const drain = Effect.fn(options.span)(function* (waitIdle: WaitIdle) {
         const batch = yield* database.transaction(
           Effect.gen(function* () {
             if (!(yield* log.lockConsumer(options.consumerName))) return Option.none()
@@ -146,7 +130,7 @@ export const actionLogConsumer = <A, E, R>(options: {
           position: last.position,
         })
       })
-      yield* runPollLoop(options.errorMessage, ({ waitIdle }) => drain(waitIdle))
+      yield* runPollLoop(options.errorMessage, drain)
     }),
   )
 
@@ -160,7 +144,9 @@ export type QueueConsumerConfig<D extends DeliveryItem, A, F, E, R, EE, ER> = {
   readonly maxAttempts: number
   readonly backoffCapSeconds: number
   readonly concurrency?: number
-  readonly claim: (limit: number) => Effect.Effect<readonly D[], E, R>
+  readonly leaseSeconds: number
+  readonly timeoutFailure: NoInfer<F>
+  readonly claim: (leaseSeconds: number, limit: number) => Effect.Effect<readonly D[], E, R>
   readonly execute: (delivery: D) => Effect.Effect<DeliveryExecution<A, F>, EE, ER>
   readonly exhaust: (delivery: D) => Effect.Effect<boolean, E, R>
   readonly complete: (delivery: D, value: A) => Effect.Effect<boolean, E, R>
@@ -179,7 +165,20 @@ const settleDelivery = <D extends DeliveryItem, A, F, E, R, EE, ER>(
   config: QueueConsumerConfig<D, A, F, E, R, EE, ER>,
   outcomes: Metric.Metric<string, Metric.FrequencyState>,
 ) =>
-  Effect.fn(config.span)(function* (delivery: D) {
+  Effect.fn(config.span)(function* (delivery: D, deadline: bigint) {
+    const execute = Effect.gen(function* () {
+      const now = yield* Clock.currentTimeNanos
+      const timeout = () =>
+        Effect.succeed<DeliveryExecution<A, F>>({
+          kind: "failed",
+          failure: config.timeoutFailure,
+          retryable: true,
+        })
+      if (now >= deadline) return yield* timeout()
+      return yield* config
+        .execute(delivery)
+        .pipe(Effect.timeoutOrElse({ duration: Duration.nanos(deadline - now), orElse: timeout }))
+    })
     const [duration, outcome] = yield* Effect.timed(
       runDeliveryLifecycle({
         policy: {
@@ -187,7 +186,7 @@ const settleDelivery = <D extends DeliveryItem, A, F, E, R, EE, ER>(
           maxAttempts: config.maxAttempts,
           backoffCapSeconds: config.backoffCapSeconds,
         },
-        execute: config.execute(delivery),
+        execute,
         exhaust: config.exhaust(delivery),
         complete: (value) => config.complete(delivery, value),
         fail: (failure, retryAfter) => config.fail(delivery, failure, retryAfter),
@@ -229,34 +228,33 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
     const outcomes = Metric.frequency(config.metric)
     const settle = settleDelivery(config, outcomes)
 
-    yield* runPollLoop(config.errorMessage, ({ isStopped, waitIdle }) => {
-      const batches = Stream.unfold(0, (idleAttempt) =>
-        Effect.gen(function* () {
-          if (yield* isStopped()) return undefined
-          const batch = yield* config.claim(concurrency)
-          if (batch.length > 0) return [batch, 0] as const
-          const delayMs = Math.min(config.pollMilliseconds * 2 ** idleAttempt, maxIdleBackoffMs)
-          yield* waitIdle(Duration.millis(delayMs))
-          if (yield* isStopped()) return undefined
-          return [[] as readonly D[], idleAttempt + 1] as const
-        }),
-      )
-      return batches.pipe(
-        Stream.filter((batch) => batch.length > 0),
-        Stream.mapEffect((batch) =>
-          Effect.forEach(
-            batch,
-            (delivery) =>
-              settle(delivery).pipe(
-                Effect.catchCauseIf(
-                  (cause) => !Cause.hasInterrupts(cause),
-                  (cause) => Effect.logError(config.errorMessage, cause),
-                ),
+    const budget = Duration.toNanosUnsafe(
+      Duration.seconds(config.leaseSeconds * LEASE_TIMEOUT_RATIO),
+    )
+    const initialDelayMs = Math.min(config.pollMilliseconds, maxIdleBackoffMs)
+    let idleDelayMs = initialDelayMs
+    yield* runPollLoop(config.errorMessage, (waitIdle) =>
+      Effect.gen(function* () {
+        const start = yield* Clock.currentTimeNanos
+        const batch = yield* config.claim(config.leaseSeconds, concurrency)
+        if (batch.length === 0) {
+          yield* waitIdle(Duration.millis(idleDelayMs))
+          idleDelayMs = Math.min(idleDelayMs * 2, maxIdleBackoffMs)
+          return
+        }
+        idleDelayMs = initialDelayMs
+        const deadline = start + budget
+        yield* Effect.forEach(
+          batch,
+          (delivery) =>
+            settle(delivery, deadline).pipe(
+              Effect.catchCauseIf(
+                (cause) => !Cause.hasInterrupts(cause),
+                (cause) => Effect.logError(config.errorMessage, cause),
               ),
-            { concurrency, discard: true },
-          ),
-        ),
-        Stream.runDrain,
-      )
-    })
+            ),
+          { concurrency, discard: true },
+        )
+      }),
+    )
   })

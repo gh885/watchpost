@@ -20,6 +20,7 @@ export type DecodedEvent = {
 
 export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   envelope: Envelope,
+  options?: { readonly defaultTimestamp?: number },
 ): Effect.fn.Return<Option.Option<DecodedEvent>, UnreadableEvent, SecureRandom.SecureRandom> {
   const item = envelope.items.find(
     (candidate) => candidate.header.type === "event" || candidate.header.type === "transaction",
@@ -35,7 +36,8 @@ export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   const eventId = yield* Schema.decodeEffect(EventIdSchema)(
     fields.event.event_id ?? envelope.header.event_id ?? generated,
   ).pipe(Effect.mapError(() => new UnreadableEvent({ reason: "InvalidEventId" })))
-  const timestamp = fields.event.timestamp ?? (yield* Clock.currentTimeMillis) / 1000
+  const fallbackTimestamp = options?.defaultTimestamp ?? (yield* Clock.currentTimeMillis) / 1000
+  const timestamp = fields.event.timestamp ?? fallbackTimestamp
 
   return Option.some({
     event: { ...fields.event, event_id: eventId, timestamp },

@@ -1,11 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { getRouteApi } from "@tanstack/react-router"
-import {
-  epochSecondsNow,
-  type OrganizationId,
-  type ProjectId,
-  type SortDirection,
-} from "@watchpost/contract"
+import { getRouteApi, useRouter } from "@tanstack/react-router"
+import { epochSecondsNow, type ProjectId, type SortDirection } from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -16,51 +11,27 @@ import type { SearchPatch } from "#/shared/router/search.ts"
 import { PageHeader } from "@/components/page-header.tsx"
 import { Button } from "@/components/ui/button.tsx"
 
-function TraceRefreshButton({
-  projectId,
-  organizationId,
-}: {
-  readonly projectId: ProjectId
-  readonly organizationId?: OrganizationId | undefined
-}) {
-  const { t } = useTranslation("traces")
-  const queryClient = useQueryClient()
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => {
-        void queryClient.invalidateQueries({
-          queryKey:
-            organizationId === undefined
-              ? traceQueries.all(projectId)
-              : traceQueries.organizationAll(organizationId),
-        })
-      }}
-    >
-      {t("actions.refresh")}
-    </Button>
-  )
-}
-
 export function TracePage({
-  projectId,
-  organizationId,
+  onRefresh,
   title,
   crumbs,
   toolbar,
   filters,
   children,
 }: {
-  readonly projectId: ProjectId
-  readonly organizationId?: OrganizationId | undefined
+  readonly onRefresh: () => void
   readonly title: ReactNode
   readonly crumbs?: readonly string[] | undefined
   readonly toolbar?: ReactNode
   readonly filters: ReactNode
   readonly children: ReactNode
 }) {
-  const refresh = <TraceRefreshButton projectId={projectId} organizationId={organizationId} />
+  const { t } = useTranslation("traces")
+  const refresh = (
+    <Button variant="outline" size="sm" onClick={onRefresh}>
+      {t("actions.refresh")}
+    </Button>
+  )
   return (
     <>
       {crumbs === undefined ? (
@@ -93,7 +64,24 @@ export function useTraceRoute<
   const navigate = api.useNavigate()
   const { now } = api.useLoaderData()
   const { projects, project } = useProjects(search.projectId)
-  return { search, navigate, now, projects, project }
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const refresh = (patch: (next: { readonly offset: undefined }) => void) => {
+    if (project === undefined) return
+    if (search.range === "custom") {
+      void queryClient.invalidateQueries({
+        queryKey:
+          from === "/_app/_project/traces/"
+            ? traceQueries.organizationAll(project.organizationId)
+            : traceQueries.all(project.projectId),
+      })
+    } else if (search.pageEnd !== undefined || search.offset !== undefined) {
+      patch({ offset: undefined })
+    } else {
+      void router.invalidate({ filter: (match) => match.routeId === from })
+    }
+  }
+  return { search, navigate, now, projects, project, refresh }
 }
 
 export function withTraceLoader(
@@ -114,12 +102,14 @@ export function createTracePatch<TSearch extends Record<string, unknown>>(
     readonly resetScroll: false
   }) => Promise<void>,
   parse: (input: Record<string, unknown>) => TSearch,
+  now: number,
 ) {
   return (next: SearchPatch<TSearch>, keepOffset = false) => {
     void navigate({
       search: (prev) => {
         const search: Record<string, unknown> = { ...prev, ...next }
         if (!keepOffset) search.offset = undefined
+        search.pageEnd = keepOffset && search.range !== "custom" ? (prev.pageEnd ?? now) : undefined
         return parse(search)
       },
       replace: true,

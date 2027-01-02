@@ -1,6 +1,6 @@
 import { EventIdSchema, api } from "@watchpost/contract"
 import { UserFeedbackStore } from "@watchpost/eventstore/db"
-import { atDecode } from "@watchpost/postgres"
+import { Database, atDecode } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -16,6 +16,7 @@ const trimOption = (value: string | undefined): Option.Option<string> =>
 
 export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers) =>
   Effect.gen(function* () {
+    const database = yield* Database
     const store = yield* UserFeedbackStore
     const random = yield* SecureRandom.SecureRandom
     const pageSize = yield* PageSize
@@ -53,7 +54,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
           receivedAt: now,
         })
         return result.feedback
-      }),
+      }, database.transaction),
 
       updateFeedbackStatus: Effect.fn("feedback.updateStatus")(function* ({
         params: { projectId, feedbackId },
@@ -61,7 +62,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       }) {
         yield* Effect.annotateCurrentSpan({ status: payload.status })
         return yield* store.setStatus(projectId, feedbackId, payload.status)
-      }),
+      }, database.transaction),
 
       deleteFeedback: Effect.fn("feedback.delete")(function* ({
         params: { projectId, feedbackId },

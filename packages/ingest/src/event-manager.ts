@@ -1,11 +1,6 @@
 import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts/db"
 import { ProjectEventSchema, normalize, type ProjectEvent } from "@watchpost/events"
-import {
-  AttachmentStore,
-  EventStore,
-  UserFeedbackStore,
-  type StoreError,
-} from "@watchpost/eventstore/db"
+import { EventStore, type StoreError } from "@watchpost/eventstore/db"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/db"
 import { IssueStore, type IssueError } from "@watchpost/issues/db"
@@ -47,8 +42,6 @@ export class EventManager extends Context.Service<
     EventManager,
     Effect.gen(function* () {
       const events = yield* EventStore
-      const attachments = yield* AttachmentStore
-      const feedback = yield* UserFeedbackStore
       const artifacts = yield* ArtifactStore
       const issues = yield* IssueStore
       const releases = yield* ReleaseStore
@@ -56,7 +49,7 @@ export class EventManager extends Context.Service<
       const database = yield* Database
       const digest = yield* Digest.Digest
       const symbolicationCache = yield* makeSymbolicationCache(artifacts)
-      const deps = { events, attachments, feedback, issues, releases, traces, database, digest }
+      const deps = { events, issues, releases, traces, database, digest }
 
       const save = Effect.fn("EventManager.save")(function* (
         input: ProjectEvent,

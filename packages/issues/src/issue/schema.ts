@@ -23,8 +23,6 @@ import {
 
 import {
   type IssueIgnoreState,
-  type MergeHash,
-  type MergeRelease,
   type MergeSnapshot,
   GROUP_RESOLUTION_VALUES,
   ISSUE_CATEGORY_VALUES,
@@ -38,6 +36,16 @@ import {
 } from "./model.ts"
 import { issueSearchText } from "./search-text.ts"
 
+const lifetimeColumns = () => ({
+  title: text().notNull(),
+  location: jsonb().$type<Location>(),
+  level: text({ enum: LEVEL_VALUES }),
+  count: integer().notNull().default(1),
+  firstSeen: timestamp({ withTimezone: true }).notNull(),
+  lastSeen: timestamp({ withTimezone: true }).notNull(),
+  representativeEventId: text().notNull(),
+})
+
 export const issues = snakeCase.table(
   "issues",
   {
@@ -46,9 +54,8 @@ export const issues = snakeCase.table(
     type: text({ enum: EVENT_TYPE_VALUES }).notNull(),
     issueCategory: text({ enum: ISSUE_CATEGORY_VALUES }).notNull().default("error"),
     issueType: text({ enum: ISSUE_TYPE_VALUES }).notNull().default("error"),
-    title: text().notNull(),
-    location: jsonb().$type<Location>(),
-    level: text({ enum: LEVEL_VALUES }),
+    ...lifetimeColumns(),
+    resolvedAt: timestamp({ withTimezone: true }),
     status: text({ enum: ISSUE_STATUS_VALUES }).notNull().default("unresolved"),
     priority: text({ enum: ISSUE_PRIORITY_VALUES }).notNull().default("medium"),
     ignoreUntil: timestamp({ withTimezone: true }),
@@ -58,10 +65,6 @@ export const issues = snakeCase.table(
     ignoreUserWindow: integer(),
     ignoreState: jsonb().$type<IssueIgnoreState>(),
     assigneeId: text(),
-    count: integer().notNull().default(1),
-    firstSeen: timestamp({ withTimezone: true }).notNull(),
-    lastSeen: timestamp({ withTimezone: true }).notNull(),
-    representativeEventId: text().notNull(),
   },
   (table) => [
     index("issues_search_text_trgm_idx").using(
@@ -175,6 +178,7 @@ export const savedIssueViews = snakeCase.table(
 export const groupHashes = snakeCase.table(
   "group_hashes",
   {
+    id: uuid().notNull().defaultRandom().unique(),
     projectId: text().notNull(),
     strategy: text().notNull(),
     hash: text().notNull(),
@@ -202,50 +206,51 @@ export const groupResolutions = snakeCase.table(
   (table) => [uniqueIndex("group_resolutions_issue_idx").on(table.issueId)],
 )
 
-export const issueMerges = snakeCase.table(
-  "issue_merges",
-  {
-    childIssueId: uuid().primaryKey(),
-    projectId: text().notNull(),
-    parentIssueId: uuid()
-      .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
-    hashes: jsonb().$type<readonly MergeHash[]>().notNull(),
-    snapshot: jsonb().$type<MergeSnapshot>().notNull(),
-    releases: jsonb().$type<readonly MergeRelease[]>().notNull(),
-    actorId: text(),
-    mergedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [index("issue_merges_parent_idx").on(table.parentIssueId, table.mergedAt.desc())],
+const hashReference = () => uuid().references(() => groupHashes.id, { onDelete: "cascade" })
+
+export const groupSummaries = snakeCase.table(
+  "group_summaries",
+  { hashId: hashReference().primaryKey(), ...lifetimeColumns() },
+  (table) => [
+    check("group_summaries_count_check", sql`${table.count} > 0`),
+    check("group_summaries_seen_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
+  ],
 )
 
 export const issueRedirects = snakeCase.table(
   "issue_redirects",
   {
     previousIssueId: uuid().primaryKey(),
-    projectId: text().notNull(),
-    issueId: uuid()
-      .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+    hashId: hashReference().notNull(),
+    parentHashId: hashReference(),
+    snapshot: jsonb().$type<MergeSnapshot>(),
+    actorId: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("issue_redirects_issue_idx").on(table.issueId)],
+  (table) => [
+    index("issue_redirects_hash_idx").on(table.hashId),
+    index("issue_redirects_parent_idx").on(table.parentHashId),
+    uniqueIndex("issue_redirects_active_idx")
+      .on(table.hashId)
+      .where(sql`${table.parentHashId} is not null`),
+    check(
+      "issue_redirects_merge_check",
+      sql`(${table.parentHashId} is null) = (${table.snapshot} is null) and ${table.parentHashId} is distinct from ${table.hashId}`,
+    ),
+  ],
 )
 
 export const groupReleases = snakeCase.table(
   "group_releases",
   {
-    issueId: uuid()
-      .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+    hashId: hashReference().notNull(),
     releaseId: uuid().notNull(),
     environment: text().notNull().default(""),
     firstSeen: timestamp({ withTimezone: true }).notNull(),
     lastSeen: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.issueId, table.releaseId, table.environment] }),
-    index("group_releases_release_issue_idx").on(table.releaseId, table.issueId),
-    index("group_releases_issue_last_seen_idx").on(table.issueId, table.lastSeen.desc()),
+    primaryKey({ columns: [table.hashId, table.releaseId, table.environment] }),
+    index("group_releases_release_hash_idx").on(table.releaseId, table.hashId),
   ],
 )

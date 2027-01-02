@@ -50,14 +50,17 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         )
         const release = yield* Option.match(Option.fromUndefinedOr(query.release), {
           onNone: () => Effect.succeedNone,
-          onSome: (version) => releases.find(projectId, version),
+          onSome: (version) =>
+            releases
+              .find(projectId, version)
+              .pipe(Effect.map(Option.map((id) => ({ id, version })))),
         })
         if (Option.isNone(release) && query.release !== undefined) {
           return { issues: [], nextCursor: Option.none() }
         }
         const issues = yield* store.list(projectId, {
           status: Option.fromUndefinedOr(query.status),
-          releaseId: release,
+          release,
           search: Option.fromUndefinedOr(query.search),
           level: Option.fromUndefinedOr(query.level),
           environments: (query.environments ?? []).concat(Option.toArray(environment)),

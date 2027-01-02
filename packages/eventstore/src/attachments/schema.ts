@@ -8,7 +8,6 @@ export const eventAttachments = snakeCase.table(
     id: uuid().primaryKey().defaultRandom(),
     projectId: text().notNull(),
     eventId: text().notNull(),
-    issueId: uuid(),
     name: text().notNull(),
     type: text().notNull().default(DEFAULT_ATTACHMENT_TYPE),
     contentType: text().notNull().default("application/octet-stream"),
@@ -24,9 +23,6 @@ export const eventAttachments = snakeCase.table(
       table.receivedAt.desc(),
       table.id.desc(),
     ),
-    index("event_attachments_project_issue_idx")
-      .on(table.projectId, table.issueId, table.receivedAt.desc(), table.id.desc())
-      .where(sql`${table.issueId} is not null`),
     index("event_attachments_received_at_idx").on(table.receivedAt),
     check("event_attachments_size_check", sql`${table.size} >= 0`),
   ],

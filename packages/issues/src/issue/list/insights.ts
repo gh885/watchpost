@@ -1,10 +1,9 @@
-import { events } from "@watchpost/eventstore/db"
 import type { Queryable } from "@watchpost/postgres"
-import { and, eq, exists, lt, max, sql } from "drizzle-orm"
+import { and, eq, lt, max, sql } from "drizzle-orm"
 
 import { issueActionLog } from "../../action-log/schema.ts"
-import { issueOccurrences, issues } from "../schema.ts"
-import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
+import { issues } from "../schema.ts"
+import { matchesFacts, type IssueMetrics } from "./metrics.ts"
 
 const ESCALATION_MIN_EVENTS = 5
 const ESCALATION_GROWTH_FACTOR = 2
@@ -33,14 +32,9 @@ export const buildFlags = ({
         lt(issueActionLog.occurredAt, referenceDate),
       ),
     )
-  const regressed = sql`(${exists(
-    eventMatch(db, and(metrics.currentWindow, sql`${events.timestamp} > (${resolvedAt})`)),
-  )} or ${exists(
-    occurrenceMatch(
-      db,
-      and(metrics.currentOccurrenceWindow, sql`${issueOccurrences.timestamp} > (${resolvedAt})`),
-    ),
-  )})`
+  const regressed = matchesFacts(db, (source) =>
+    and(metrics.current(source), sql`${source.timestamp} > (${resolvedAt})`),
+  )
   const ongoing = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and not (${escalating}) and not (${regressed})`
   const fresh = sql`${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate}`
   return { fresh, escalating, regressed, ongoing }

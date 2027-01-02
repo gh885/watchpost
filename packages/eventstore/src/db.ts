@@ -9,8 +9,8 @@ export {
   type SaveAttachmentInput,
 } from "./attachments/attachment-store.ts"
 export {
-  DuplicateEvent,
   EventStore,
+  deleteIssueEvents,
   type EventFilters,
   type EventMetadata,
   type IssueEventEdge,

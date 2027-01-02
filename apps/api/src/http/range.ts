@@ -1,3 +1,4 @@
+import { InvalidError } from "@watchpost/failure"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect } from "effect"
 
@@ -9,5 +10,7 @@ export const resolveRange = Effect.fnUntraced(function* (query: {
 }) {
   const now = yield* nowEpochSeconds
   const end = query.end ?? now
-  return { now, start: query.start ?? end - DEFAULT_RANGE_SECONDS, end }
+  const start = query.start ?? Math.max(0, end - DEFAULT_RANGE_SECONDS)
+  if (start > end) return yield* new InvalidError({ detail: "开始时间不能晚于结束时间" })
+  return { now, start, end }
 })

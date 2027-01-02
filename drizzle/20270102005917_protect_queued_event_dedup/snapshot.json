@@ -1,0 +1,85 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "61493550-3d64-48e7-9342-0b2ce5252af6",
+  "prevIds": ["7ef6a97b-74a9-470f-b0fa-b34ab53d6f82"],
+  "footprints": [
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ingest_error_inbox"],
+      "writes": [
+        "s|fk|public.ingest_error_inbox.ingest_error_dedup_fk",
+        "n|fk|public.ingest_error_inbox.ingest_error_dedup_fk",
+        "e|fk|public.ingest_error_inbox.ingest_error_dedup_fk",
+        "n|con|public.ingest_error_inbox.ingest_error_dedup_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|tbl|public.ingest_dedup",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.project_id",
+        "n|col|public.ingest_error_inbox.event_id",
+        "n|col|public.ingest_dedup.project_id",
+        "n|col|public.ingest_dedup.event_id",
+        "e|uniqueness|public.ingest_dedup.event_id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ingest_transaction_inbox"],
+      "writes": [
+        "s|fk|public.ingest_transaction_inbox.ingest_transaction_dedup_fk",
+        "n|fk|public.ingest_transaction_inbox.ingest_transaction_dedup_fk",
+        "e|fk|public.ingest_transaction_inbox.ingest_transaction_dedup_fk",
+        "n|con|public.ingest_transaction_inbox.ingest_transaction_dedup_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|tbl|public.ingest_dedup",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.project_id",
+        "n|col|public.ingest_transaction_inbox.event_id",
+        "n|col|public.ingest_dedup.project_id",
+        "n|col|public.ingest_dedup.event_id",
+        "e|uniqueness|public.ingest_dedup.event_id.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_dedup_fk",
+        "nameExplicit": true,
+        "columns": ["project_id", "event_id"],
+        "schemaTo": "public",
+        "tableTo": "ingest_dedup",
+        "columnsTo": ["project_id", "event_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_dedup_fk",
+        "nameExplicit": true,
+        "columns": ["project_id", "event_id"],
+        "schemaTo": "public",
+        "tableTo": "ingest_dedup",
+        "columnsTo": ["project_id", "event_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

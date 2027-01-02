@@ -1,91 +1,121 @@
-import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@watchpost/postgres"
-import { and, desc, eq } from "drizzle-orm"
+import { CorruptError } from "@watchpost/failure"
+import {
+  TxDb,
+  atDatabase,
+  epochOf,
+  epochOfNullable,
+  toDate,
+  type Queryable,
+} from "@watchpost/postgres"
+import { and, desc, eq, lte, sql } from "drizzle-orm"
 import { Effect, Option, Result } from "effect"
 import { type SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
 import { DEFAULT_MONITOR_ENVIRONMENT, type MonitorStoreError } from "../model.ts"
 import type { RecordCheckInInput, RecordCheckInResult } from "./cron-monitor-store.ts"
-import type { CronMonitorConfig } from "./model.ts"
+import { checkInTimeout, refreshDeadlines } from "./deadlines.ts"
 import { checkInProjection, decodeCheckIn } from "./projections.ts"
 import { normalizeUpsertConfig } from "./schedule.ts"
 import { cronCheckIns, cronMonitorEnvironments, cronMonitors } from "./schema.ts"
-import {
-  applyCheckInTransition,
-  decodeMonitorContextConfig,
-  type LockedMonitorContext,
-} from "./transitions.ts"
+import { applyCheckInTransition, decodeMonitorContextConfig } from "./transitions.ts"
 
 const existingCheckInProjection = {
   id: cronCheckIns.id,
-  envId: cronCheckIns.monitorEnvironmentId,
+  monitorId: cronCheckIns.monitorId,
+  environment: cronCheckIns.environment,
   status: cronCheckIns.status,
   dateAdded: epochOf(cronCheckIns.dateAdded),
 }
 
-const findMonitorBySlug = Effect.fnUntraced(function* (
-  db: Queryable,
-  projectId: string,
-  slug: string,
-) {
-  const [found] = yield* db
+const lockMonitor = Effect.fnUntraced(function* (db: Queryable, input: RecordCheckInInput) {
+  const [monitor] = yield* db
     .select()
     .from(cronMonitors)
-    .where(and(eq(cronMonitors.projectId, projectId), eq(cronMonitors.slug, slug)))
-    .limit(1)
+    .where(
+      and(eq(cronMonitors.projectId, input.projectId), eq(cronMonitors.slug, input.monitorSlug)),
+    )
+    .for("no key update")
     .pipe(atDatabase)
-  return found
+  return monitor
 })
 
-const ensureMonitorForCheckIn = Effect.fnUntraced(function* (
+const resolveCheckIn = Effect.fnUntraced(function* (db: Queryable, input: RecordCheckInInput) {
+  if (Option.isSome(input.checkInId)) {
+    const key = `cron-check-in:${input.projectId}:${input.checkInId.value}`
+    yield* db
+      .execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+      .pipe(atDatabase)
+  }
+  const monitor = yield* lockMonitor(db, input)
+  const environment = Option.getOrElse(input.environment, () => DEFAULT_MONITOR_ENVIRONMENT)
+  const existing = yield* Option.match(input.checkInId, {
+    onNone: () => Effect.succeedNone,
+    onSome: (guid) =>
+      db
+        .select(existingCheckInProjection)
+        .from(cronCheckIns)
+        .where(and(eq(cronCheckIns.projectId, input.projectId), eq(cronCheckIns.guid, guid)))
+        .pipe(
+          atDatabase,
+          Effect.map(([row]) => Option.fromUndefinedOr(row)),
+        ),
+  })
+  if (Option.isSome(existing)) {
+    if (existing.value.monitorId !== monitor?.id || existing.value.environment !== environment) {
+      return { outcome: "ignored", reason: "checkin_environment_mismatch" } as const
+    }
+    if (existing.value.status !== "in_progress") {
+      return { outcome: "ignored", reason: "checkin_finished" } as const
+    }
+  }
+  const configured = yield* configureMonitor(db, input, Option.fromUndefinedOr(monitor))
+  if (Option.isNone(configured)) return { outcome: "ignored", reason: "monitor_not_found" } as const
+  if (configured.value.status === "disabled")
+    return { outcome: "ignored", reason: "monitor_disabled" } as const
+  return { outcome: "ready", monitor: configured.value, environment, existing } as const
+})
+
+const configureMonitor = Effect.fnUntraced(function* (
   db: Queryable,
   input: RecordCheckInInput,
+  current: Option.Option<typeof cronMonitors.$inferSelect>,
 ) {
-  const existing = yield* findMonitorBySlug(db, input.projectId, input.monitorSlug)
-
-  if (Option.isNone(input.monitorConfig)) {
-    return existing
+  if (Option.isNone(input.monitorConfig)) return current
+  let monitor = Option.getOrUndefined(current)
+  if (monitor === undefined) {
+    const initial = normalizeUpsertConfig(input.monitorConfig.value, Option.none())
+    if (Result.isSuccess(initial)) {
+      const [created] = yield* db
+        .insert(cronMonitors)
+        .values({
+          projectId: input.projectId,
+          slug: input.monitorSlug,
+          name: input.monitorSlug,
+          isUpserting: true,
+          config: initial.success.normalized,
+          updatedAt: toDate(input.receivedAt),
+        })
+        .onConflictDoNothing({ target: [cronMonitors.projectId, cronMonitors.slug] })
+        .returning()
+        .pipe(atDatabase)
+      if (created !== undefined) return Option.some(created)
+      monitor = yield* lockMonitor(db, input)
+    }
   }
-
-  const existingConfig =
-    existing !== undefined ? Option.some(existing.config) : Option.none<CronMonitorConfig>()
-  const normalized = normalizeUpsertConfig(input.monitorConfig.value, existingConfig)
-  if (Result.isFailure(normalized)) {
-    return existing
-  }
-
-  if (existing === undefined) {
-    const [created] = yield* db
-      .insert(cronMonitors)
-      .values({
-        projectId: input.projectId,
-        slug: input.monitorSlug,
-        name: input.monitorSlug,
-        status: "active",
-        isUpserting: true,
-        isMuted: false,
-        config: normalized.success.normalized,
-        alertActions: [],
-        updatedAt: toDate(input.receivedAt),
-      })
-      .onConflictDoNothing()
-      .returning()
-      .pipe(atDatabase)
-    if (created !== undefined) return created
-    return yield* findMonitorBySlug(db, input.projectId, input.monitorSlug)
-  }
-
+  if (monitor === undefined) return Option.none()
+  const updatedAt = toDate(input.receivedAt)
+  if (monitor.status === "disabled" || updatedAt <= monitor.updatedAt) return Option.some(monitor)
+  const config = normalizeUpsertConfig(input.monitorConfig.value, Option.some(monitor.config))
+  if (Result.isFailure(config)) return Option.some(monitor)
   const [updated] = yield* db
     .update(cronMonitors)
-    .set({
-      config: normalized.success.normalized,
-      isUpserting: true,
-      updatedAt: toDate(input.receivedAt),
-    })
-    .where(eq(cronMonitors.id, existing.id))
+    .set({ config: config.success.normalized, isUpserting: true, updatedAt })
+    .where(eq(cronMonitors.id, monitor.id))
     .returning()
     .pipe(atDatabase)
-  return updated ?? existing
+  yield* refreshDeadlines(monitor, config.success, updatedAt, false)
+  return Option.fromUndefinedOr(updated)
 })
 
 const ensureLockedEnvironment = Effect.fnUntraced(function* (
@@ -93,28 +123,19 @@ const ensureLockedEnvironment = Effect.fnUntraced(function* (
   monitorId: string,
   projectId: string,
   environment: string,
-  monitorMuted: boolean,
 ) {
   yield* db
     .insert(cronMonitorEnvironments)
-    .values({
-      monitorId,
-      projectId,
-      environment,
-      status: "active",
-      isMuted: monitorMuted,
-    })
+    .values({ monitorId, projectId, environment })
     .onConflictDoNothing()
     .pipe(atDatabase)
-
   const [locked] = yield* db
     .select({
       id: cronMonitorEnvironments.id,
-      environment: cronMonitorEnvironments.environment,
       status: cronMonitorEnvironments.status,
       isMuted: cronMonitorEnvironments.isMuted,
       lastCheckin: epochOfNullable(cronMonitorEnvironments.lastCheckin),
-      nextCheckin: epochOfNullable(cronMonitorEnvironments.nextCheckin),
+      nextCheckin: cronMonitorEnvironments.nextCheckin,
     })
     .from(cronMonitorEnvironments)
     .where(
@@ -124,94 +145,61 @@ const ensureLockedEnvironment = Effect.fnUntraced(function* (
       ),
     )
     .for("update")
-    .limit(1)
     .pipe(atDatabase)
   return locked
 })
 
-const findExistingCheckIn = Effect.fnUntraced(function* (
-  db: Queryable,
-  input: RecordCheckInInput,
-  envId: string,
-) {
-  if (input.useLatest) {
-    const [latest] = yield* db
-      .select(existingCheckInProjection)
-      .from(cronCheckIns)
-      .where(
-        and(eq(cronCheckIns.monitorEnvironmentId, envId), eq(cronCheckIns.status, "in_progress")),
-      )
-      .orderBy(desc(cronCheckIns.dateAdded))
-      .limit(1)
-      .pipe(atDatabase)
-    return latest
-  }
-  if (Option.isNone(input.checkInId)) return undefined
-  const [byGuid] = yield* db
-    .select(existingCheckInProjection)
-    .from(cronCheckIns)
-    .where(
-      and(
-        eq(cronCheckIns.projectId, input.projectId),
-        eq(cronCheckIns.guid, input.checkInId.value),
-      ),
-    )
-    .limit(1)
-    .pipe(atDatabase)
-  return byGuid
-})
-
 export const executeRecordCheckIn = Effect.fnUntraced(function* (
-  db: Queryable,
   random: SecureRandom.SecureRandom["Service"],
   input: RecordCheckInInput,
-): Effect.fn.Return<RecordCheckInResult, MonitorStoreError> {
-  const monitor = yield* ensureMonitorForCheckIn(db, input)
-  if (monitor === undefined) {
-    return { outcome: "ignored", reason: "monitor_not_found" } as const
-  }
-  if (monitor.status === "disabled") {
-    return { outcome: "ignored", reason: "monitor_disabled" } as const
-  }
-
+): Effect.fn.Return<RecordCheckInResult, MonitorStoreError, TxDb> {
+  const db = yield* TxDb
+  const resolved = yield* resolveCheckIn(db, input)
+  if (resolved.outcome === "ignored") return resolved
+  const { monitor, environment } = resolved
   const parsed = yield* decodeMonitorContextConfig(
     monitor.id,
     input.projectId,
     monitor.config,
     monitor.alertActions,
   )
-  const environment = Option.getOrElse(input.environment, () => DEFAULT_MONITOR_ENVIRONMENT)
-  const env = yield* ensureLockedEnvironment(
-    db,
-    monitor.id,
-    input.projectId,
-    environment,
-    monitor.isMuted,
-  )
-  if (env === undefined) {
-    return { outcome: "ignored", reason: "environment_unavailable" } as const
+  const env = yield* ensureLockedEnvironment(db, monitor.id, input.projectId, environment)
+  if (env === undefined) return yield* new CorruptError({ reason: "无法锁定签到环境" })
+
+  const receivedAt = toDate(input.receivedAt)
+  let existing = resolved.existing
+  if (input.useLatest && Option.isNone(input.checkInId)) {
+    const [latest] = yield* db
+      .select(existingCheckInProjection)
+      .from(cronCheckIns)
+      .where(
+        and(
+          eq(cronCheckIns.monitorEnvironmentId, env.id),
+          eq(cronCheckIns.status, "in_progress"),
+          lte(cronCheckIns.dateAdded, receivedAt),
+        ),
+      )
+      .orderBy(desc(cronCheckIns.dateAdded), desc(cronCheckIns.id))
+      .limit(1)
+      .pipe(atDatabase)
+    existing = Option.fromUndefinedOr(latest)
   }
 
   const timeoutAt =
     input.status === "in_progress"
-      ? toDate(input.receivedAt + parsed.config.normalized.max_runtime * 60)
+      ? checkInTimeout(
+          Option.isNone(existing) ? receivedAt : cronCheckIns.dateAdded,
+          parsed.config.normalized,
+        )
       : null
-
-  const existing = yield* findExistingCheckIn(db, input, env.id)
-  if (existing !== undefined && existing.envId !== env.id) {
-    return { outcome: "ignored", reason: "checkin_environment_mismatch" } as const
-  }
-  if (existing !== undefined && existing.status !== "in_progress") {
-    return { outcome: "ignored", reason: "checkin_finished" } as const
-  }
-
   let savedRow
-  if (existing !== undefined) {
+  if (Option.isSome(existing)) {
+    const { id, dateAdded } = existing.value
     const computedDuration =
       input.status === "in_progress"
         ? Option.getOrNull(input.durationMs)
         : Option.getOrElse(input.durationMs, () =>
-            Math.max(0, Math.round((input.receivedAt - existing.dateAdded) * 1000)),
+            Math.max(0, Math.round((input.receivedAt - dateAdded) * 1000)),
           )
     const [updated] = yield* db
       .update(cronCheckIns)
@@ -219,11 +207,11 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
         status: input.status,
         durationMs: computedDuration,
         timeoutAt,
-        dateUpdated: toDate(input.receivedAt),
+        dateUpdated: receivedAt,
         traceId: Option.getOrUndefined(input.traceId),
         release: Option.getOrUndefined(input.release),
       })
-      .where(eq(cronCheckIns.id, existing.id))
+      .where(and(eq(cronCheckIns.id, id), eq(cronCheckIns.status, "in_progress")))
       .returning(checkInProjection)
       .pipe(atDatabase)
     savedRow = updated
@@ -241,47 +229,41 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
         environment,
         status: input.status,
         durationMs: Option.getOrNull(input.durationMs),
-        expectedTime: env.nextCheckin !== null ? toDate(env.nextCheckin) : null,
+        expectedTime: env.nextCheckin,
         timeoutAt,
         traceId: Option.getOrNull(input.traceId),
         release: Option.getOrNull(input.release),
-        dateAdded: toDate(input.receivedAt),
-        dateUpdated: toDate(input.receivedAt),
+        dateAdded: receivedAt,
+        dateUpdated: receivedAt,
       })
       .returning(checkInProjection)
       .pipe(atDatabase)
     savedRow = inserted
   }
-
-  if (savedRow === undefined) {
-    return { outcome: "ignored", reason: "checkin_unavailable" } as const
-  }
-
+  if (savedRow === undefined) return yield* new CorruptError({ reason: "无法写入已锁定的签到" })
   const checkIn = yield* decodeCheckIn(savedRow)
-  const ctx: LockedMonitorContext = {
-    monitorId: parsed.monitorId,
-    projectId: parsed.projectId,
-    slug: monitor.slug,
-    name: monitor.name,
-    monitorMuted: monitor.isMuted,
-    config: parsed.config,
-    alertActions: parsed.alertActions,
-    envId: env.id,
-    environment: env.environment,
-    envStatus: env.status,
-    envMuted: env.isMuted,
-    lastCheckin: env.lastCheckin,
-  }
-
-  yield* applyCheckInTransition(db, ctx, {
-    checkinId: checkIn.id,
-    checkinStatus: checkIn.status,
-    checkinAt: checkIn.date_added,
-    referenceAt: input.receivedAt,
-    expectedTime: Option.getOrNull(checkIn.expected_time),
-    durationMs: Option.getOrNull(checkIn.duration_ms),
-    firedAt: input.receivedAt,
-  })
-
-  return { outcome: "accepted", checkIn } as const
+  yield* applyCheckInTransition(
+    db,
+    {
+      ...parsed,
+      slug: monitor.slug,
+      name: monitor.name,
+      monitorMuted: monitor.isMuted,
+      envId: env.id,
+      environment,
+      envStatus: env.status,
+      envMuted: env.isMuted,
+      lastCheckin: env.lastCheckin,
+    },
+    {
+      checkinId: checkIn.id,
+      checkinStatus: checkIn.status,
+      checkinAt: checkIn.date_added,
+      referenceAt: input.receivedAt,
+      expectedTime: Option.getOrNull(checkIn.expected_time),
+      durationMs: Option.getOrNull(checkIn.duration_ms),
+      firedAt: input.receivedAt,
+    },
+  )
+  return { outcome: "accepted", checkIn }
 })

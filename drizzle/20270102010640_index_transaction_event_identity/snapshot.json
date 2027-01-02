@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7d8d11e7-bf7b-44bc-8ab3-0c2b00bfed97",
+  "prevIds": ["61493550-3d64-48e7-9342-0b2ce5252af6"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "spans", "spans_transaction_event_idx"],
+      "writes": [
+        "s|idx|public.spans_transaction_event_idx",
+        "n|idx|public.spans_transaction_event_idx",
+        "e|idx|public.spans_transaction_event_idx",
+        "n|rel|public.spans_transaction_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.spans",
+        "n|sch|public",
+        "n|col|public.spans.project_id",
+        "n|col|public.spans.transaction_event_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "spans_transaction_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "transaction_event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"is_transaction\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

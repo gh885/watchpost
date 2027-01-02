@@ -1,0 +1,64 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7ef6a97b-74a9-470f-b0fa-b34ab53d6f82",
+  "prevIds": ["f71acc60-3d47-44c9-83cc-6a3d09d65ceb"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "uptime_monitors", "lease_token"],
+      "writes": [
+        "s|col|public.uptime_monitors.lease_token",
+        "n|col|public.uptime_monitors.lease_token",
+        "e|col|public.uptime_monitors.lease_token"
+      ],
+      "reads": ["n|tbl|public.uptime_monitors", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "uptime_monitors"],
+      "writes": [
+        "s|ck|public.uptime_monitors.uptime_monitors_lease_check",
+        "n|ck|public.uptime_monitors.uptime_monitors_lease_check",
+        "e|ck|public.uptime_monitors.uptime_monitors_lease_check",
+        "n|con|public.uptime_monitors.uptime_monitors_lease_check"
+      ],
+      "reads": [
+        "n|tbl|public.uptime_monitors",
+        "n|sch|public",
+        "n|col|public.uptime_monitors.lease_token",
+        "n|col|public.uptime_monitors.lease_until",
+        "n|col|public.uptime_monitors.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "uptime_monitors",
+        "name": "lease_token",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "uptime_monitors",
+        "name": "uptime_monitors_lease_check",
+        "value": "(\"lease_token\" is null) = (\"lease_until\" is null) and (\"lease_token\" is null or \"status\" = 'active')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

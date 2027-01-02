@@ -11,8 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 import { usageQueries, type UsageCategory } from "./queries.ts"
-import { categoryLabel, collectBucketTotals, outcomeLabel } from "./series.ts"
-import { ProjectUsageChart } from "./UsageChart.tsx"
+import { categoryLabel, collectProjectUsage, OUTCOME_KEYS } from "./series.ts"
+import { ProjectUsageChart, UsageLegend } from "./UsageChart.tsx"
 
 export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId }) {
   const { t, i18n } = useTranslation("settings")
@@ -20,9 +20,9 @@ export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId 
   const query = useQuery({
     ...usageQueries.project(projectId, category),
     select: ({ buckets, quota, transactionQuota }) => {
-      const totals = collectBucketTotals(buckets)
+      const { points, totals } = collectProjectUsage(buckets)
       return {
-        buckets,
+        points,
         totals,
         hasData: Object.values(totals).some((value) => value > 0),
         quota: Option.getOrUndefined(category === "transaction" ? transactionQuota : quota),
@@ -64,18 +64,11 @@ export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId 
                     : format.format(usage.quota)}
                 </strong>
               </span>
-              {(["accepted", "rateLimited", "invalid", "clientDiscard"] as const).map((key) => (
-                <span key={key} className="flex items-baseline gap-1.5">
-                  <span className="text-muted-foreground">{outcomeLabel(t, key)}</span>
-                  <span className="font-medium text-foreground tabular-nums">
-                    {format.format(usage.totals[key])}
-                  </span>
-                </span>
-              ))}
+              <UsageLegend order={OUTCOME_KEYS} totals={usage.totals} />
             </div>
             {usage.hasData ? (
               <ProjectUsageChart
-                buckets={usage.buckets}
+                points={usage.points}
                 ariaLabel={t("quotas.usage.chartAria", { category: categoryLabel(t, category) })}
               />
             ) : (

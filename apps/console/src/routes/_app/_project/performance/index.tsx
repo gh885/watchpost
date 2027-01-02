@@ -64,14 +64,14 @@ export const Route = createFileRoute("/_app/_project/performance/")({
 })
 
 function PerformanceOverviewRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   const filters = traceWindowFilters(search, now)
   const sort = search.sort ?? "count"
   const direction = search.direction ?? "desc"
   const offset = search.offset ?? 0
-  const patch = createTracePatch(navigate, parsePerformanceSearch)
+  const patch = createTracePatch(navigate, parsePerformanceSearch, now)
   const tableHandlers = traceTableHandlers<TransactionSort>(patch)
   const summaryLink: TransactionSummaryLink = (transaction) =>
     compact({
@@ -86,7 +86,9 @@ function PerformanceOverviewRoute() {
 
   return (
     <TracePage
-      projectId={project.projectId}
+      onRefresh={() => {
+        refresh(patch)
+      }}
       title={t("overview.title")}
       filters={
         <TraceFilterBar
@@ -182,7 +184,11 @@ function OverviewContent({
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={transactions.data !== undefined && Option.isSome(transactions.data.nextOffset)}
+        nextOffset={
+          transactions.data === undefined
+            ? undefined
+            : Option.getOrUndefined(transactions.data.nextOffset)
+        }
         busy={transactions.isFetching}
         onOffsetChange={onOffsetChange}
       />

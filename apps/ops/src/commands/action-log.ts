@@ -1,11 +1,16 @@
-import { ActionPositionSchema, RecordedActionSchema } from "@watchpost/issues"
+import {
+  ACTION_CONSUMER_VALUES,
+  ActionPositionSchema,
+  RecordedActionSchema,
+} from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
+import { Database } from "@watchpost/postgres"
 import { Effect, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { dryRunFlag, positiveIntSchema, printJson, validationCheck, yesFlag } from "../cli.ts"
 
-const consumer = Flag.String("consumer").pipe(Flag.withDefault("worker"))
+const consumer = Flag.Literals("consumer", ACTION_CONSUMER_VALUES).pipe(Flag.withDefault("worker"))
 
 const printDump = printJson(
   Schema.Struct({
@@ -38,7 +43,8 @@ const dumpActions = Effect.fn("ops.dumpActions")(function* (
 ) {
   const log = yield* ActionLog
   const cursor = yield* log.cursor(input.consumer)
-  const actions = yield* log.read({ cursor, limit: input.limit })
+  const database = yield* Database
+  const actions = yield* database.transaction(log.read({ cursor, limit: input.limit }))
   yield* printDump({
     actions,
     lastPosition: Option.fromUndefinedOr(actions.at(-1)?.position),
@@ -54,7 +60,8 @@ const resetActions = Effect.fn("ops.resetActions")(function* (
     yield* printResetPreview({ consumer: input.consumer, dryRun: true, cursor })
     return
   }
-  const cleared = yield* log.reset(input.consumer)
+  const database = yield* Database
+  const cleared = yield* database.transaction(log.reset(input.consumer))
   yield* printReset({ consumer: input.consumer, cleared })
 })
 

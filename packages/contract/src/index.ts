@@ -206,7 +206,7 @@ export { OrganizationUsageResponseSchema, ProjectUsageResponseSchema } from "./g
 
 export { RELEASE_PAGE_DEFAULT } from "@watchpost/releases"
 export { MAX_TOKEN_EXPIRES_DAYS } from "./groups/tokens.ts"
-export { MAX_PAGE_LIMIT, MAX_PAGE_OFFSET } from "./schema/pagination.ts"
+export { MAX_PAGE_LIMIT } from "./schema/pagination.ts"
 export type { EventFilterQuery } from "./schema/filters.ts"
 
 export type CreateTokenArgs = EndpointArgs<typeof tokensGroup, "createToken">
@@ -295,6 +295,7 @@ export { MAX_ATTACHMENT_BYTES } from "@watchpost/envelope"
 export {
   DATA_CATEGORY_VALUES,
   DataCategorySchema,
+  OUTCOME_VALUES,
   UsageBucketSchema,
   UsageGroupSchema,
   UsageGroupBySchema,
@@ -439,6 +440,7 @@ export {
   IssueActivityCursorSchema,
   IssueIdSchema,
   MAX_SLUG_LENGTH,
+  MAX_PAGE_OFFSET,
   OrganizationIdSchema,
   ProjectIdSchema,
   SlugSchema,

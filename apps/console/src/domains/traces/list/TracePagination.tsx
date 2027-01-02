@@ -1,24 +1,24 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { useTranslation } from "react-i18next"
 
+import { TRACE_PAGE_LIMIT } from "#/domains/traces/queries.ts"
 import { Button } from "@/components/ui/button.tsx"
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination.tsx"
 
 export function TracePagination({
   offset,
   itemCount,
-  hasNext,
+  nextOffset,
   busy = false,
   onOffsetChange,
 }: {
   readonly offset: number
   readonly itemCount: number
-  readonly hasNext: boolean
+  readonly nextOffset: number | undefined
   readonly busy?: boolean
   readonly onOffsetChange: (offset: number) => void
 }) {
   const { t } = useTranslation("traces")
-  const limit = 50
   const start = itemCount === 0 ? 0 : offset + 1
   const end = offset + itemCount
   return (
@@ -33,7 +33,7 @@ export function TracePagination({
               aria-label={t("pagination.previous")}
               disabled={offset <= 0 || busy}
               onClick={() => {
-                onOffsetChange(Math.max(0, offset - limit))
+                onOffsetChange(Math.max(0, offset - TRACE_PAGE_LIMIT))
               }}
             >
               <IconChevron aria-hidden="true" direction="left" />
@@ -44,9 +44,9 @@ export function TracePagination({
               variant="outline"
               size="icon"
               aria-label={t("pagination.next")}
-              disabled={!hasNext || busy}
+              disabled={nextOffset === undefined || busy}
               onClick={() => {
-                onOffsetChange(offset + limit)
+                if (nextOffset !== undefined) onOffsetChange(nextOffset)
               }}
             >
               <IconChevron aria-hidden="true" direction="right" />

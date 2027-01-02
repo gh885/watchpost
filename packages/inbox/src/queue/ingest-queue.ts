@@ -4,15 +4,17 @@ import {
   TxDb,
   atDatabase,
   atDecode,
+  claimLeaseBatch,
   deleteInBatches,
   deleteLease,
   exhaustLease,
+  failedBefore,
   failLease,
 } from "@watchpost/postgres"
-import { eq, lt, sql } from "drizzle-orm"
-import { Context, Effect, Layer, Schema, type Option } from "effect"
+import { and, eq, lt, notExists, sql } from "drizzle-orm"
+import { Context, Effect, Layer, Schema, Option } from "effect"
 
-import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
+import { corruptPayloadFailure, encodeIngestFailure } from "./claim.ts"
 import {
   EventPayloadSchema,
   type EventPayload,
@@ -29,7 +31,7 @@ import {
 } from "./schema.ts"
 
 const encodePayloadJson = Schema.encodeEffect(Schema.fromJsonString(EventPayloadSchema))
-const decodeInbox = Schema.decodeUnknownEffect(inboxColumns)
+const decodeInbox = Schema.decodeUnknownOption(inboxColumns)
 
 export type IngestError = CorruptError | UnavailableError
 
@@ -102,8 +104,7 @@ export class IngestQueue extends Context.Service<
             )
             insert into ${table} (project_id, event_id, payload, received_at)
             select ${values.projectId}, ${values.eventId}, ${encodedPayload}::jsonb, ${values.receivedAt}
-            from dedup
-            on conflict (project_id, event_id) do nothing`,
+            from dedup`,
           )
           .pipe(atDatabase)
         return (result.rowCount ?? 0) > 0
@@ -114,18 +115,17 @@ export class IngestQueue extends Context.Service<
         limit?: number,
       ) {
         const db = yield* Db
-        return yield* claimDecodedBatch(
+        return yield* claimLeaseBatch(
           db,
           eventInboxTable(topic),
           leaseSeconds,
           limit ?? 1,
-          (raw) => decodeInbox(raw).pipe(Effect.option),
-          (row, token): Delivery => ({
-            id: row.id,
-            token,
-            attempts: row.attempts,
-            payload: row.payload,
-          }),
+          (raw) =>
+            Option.filter(
+              decodeInbox(raw),
+              ({ payload }) => topicOfEventType(payload.event.event.type) === topic,
+            ),
+          corruptPayloadFailure,
         )
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (topic, delivery) {
@@ -133,7 +133,7 @@ export class IngestQueue extends Context.Service<
         return yield* deleteLease(db, eventInboxTable(topic), delivery)
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (topic, delivery, options) {
-        const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
+        const lastError = yield* encodeIngestFailure(options.failure)
         const db = yield* Db
         return yield* failLease(db, eventInboxTable(topic), delivery, {
           retryAfter: options.retryAfter,
@@ -149,19 +149,31 @@ export class IngestQueue extends Context.Service<
         const error = yield* deleteInBatches(
           db,
           errorInbox,
-          sql`${eq(errorInbox.state, "failed")} and ${lt(errorInbox.availableAt, before)}`,
+          failedBefore(errorInbox, before),
           batchSize,
         )
         const transaction = yield* deleteInBatches(
           db,
           transactionInbox,
-          sql`${eq(transactionInbox.state, "failed")} and ${lt(transactionInbox.availableAt, before)}`,
+          failedBefore(transactionInbox, before),
           batchSize,
         )
+        const absentFrom = (inbox: typeof errorInbox) =>
+          notExists(
+            db
+              .select({ one: sql`1` })
+              .from(inbox)
+              .where(
+                and(
+                  eq(inbox.projectId, ingestDedup.projectId),
+                  eq(inbox.eventId, ingestDedup.eventId),
+                ),
+              ),
+          )
         const dedup = yield* deleteInBatches(
           db,
           ingestDedup,
-          lt(ingestDedup.receivedAt, before),
+          sql`${lt(ingestDedup.receivedAt, before)} and ${absentFrom(errorInbox)} and ${absentFrom(transactionInbox)}`,
           batchSize,
         )
         return { error, transaction, dedup }

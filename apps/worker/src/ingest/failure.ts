@@ -2,11 +2,10 @@ import {
   DefectError,
   failureFromRecord,
   FailureSchema,
-  TimeoutError,
   type Failure,
   type FailureCode,
 } from "@watchpost/failure"
-import { Cause, Duration, Effect, Option, Schema } from "effect"
+import { Cause, Effect, Option, Schema } from "effect"
 
 import type { DeliveryExecution } from "../queue/delivery-lifecycle.ts"
 
@@ -24,18 +23,14 @@ const RETRYABLE: Record<FailureCode, boolean> = {
   Defect: false,
 }
 
-const LEASE_TIMEOUT_RATIO = 0.8
-
 const decodeFailure = Schema.decodeUnknownOption(FailureSchema)
 
 const failureOf = (error: unknown): Failure =>
   Option.getOrElse(Option.map(decodeFailure(error), failureFromRecord), () => DEFECT_FAILURE)
 
-export const runWithLeaseTimeout = <A, E, R>(
+export const runIngest = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   options: {
-    readonly leaseSeconds: number
-    readonly timeoutReason: string
     readonly errorMessage: string
     readonly logContext: Record<string, unknown>
   },
@@ -45,10 +40,6 @@ export const runWithLeaseTimeout = <A, E, R>(
       kind: "succeeded",
       value,
     })),
-    Effect.timeoutOrElse({
-      duration: Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO),
-      orElse: () => Effect.fail(new TimeoutError({ reason: options.timeoutReason })),
-    }),
     Effect.catchCauseIf(
       (cause) => !Cause.hasInterrupts(cause),
       (cause) => {

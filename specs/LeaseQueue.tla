@@ -55,6 +55,8 @@ RowStates == {"absent", "pending", "processing", "failed"}
 ErrKinds == {"none", "transient", "terminal"}
 WorkerStages == {"idle", "checking", "executing", "txDuplicate", "settlingFail", "settlingExhaust"}
 
+OwnsLease(w) == rowState = "processing" /\ leaseToken = wToken[w] /\ ~leaseExpired
+
 HasActiveHolder ==
   \E w \in Workers : wStage[w] # "idle" /\ wToken[w] = leaseToken
 
@@ -182,7 +184,7 @@ BudgetCheck(w) ==
 ExecuteSuccess(w) ==
   /\ wStage[w] = "executing"
   /\ IF ~eventPresent
-     THEN /\ IF rowState = "processing" /\ leaseToken = wToken[w] /\ ~leaseExpired
+     THEN /\ IF OwnsLease(w)
              THEN /\ eventPresent' = TRUE
                   /\ eventCount' = eventCount + 1
                   /\ completedCount' = completedCount + 1
@@ -207,7 +209,7 @@ ExecuteSuccess(w) ==
 
 CompleteDuplicate(w) ==
   /\ wStage[w] = "txDuplicate"
-  /\ IF rowState = "processing" /\ leaseToken = wToken[w] /\ ~leaseExpired
+  /\ IF OwnsLease(w)
      THEN /\ rowState' = "absent"
           /\ attempts' = 0
           /\ completedCount' = completedCount + 1
@@ -235,7 +237,7 @@ ExecuteFail(w, retryable) ==
 
 SettleFail(w) ==
   /\ wStage[w] = "settlingFail"
-  /\ IF rowState = "processing" /\ leaseToken = wToken[w]
+  /\ IF OwnsLease(w)
      THEN /\ leaseToken' = 0
           /\ leaseExpired' = FALSE
           /\ lastError' = wErrKind[w]
@@ -252,7 +254,7 @@ SettleFail(w) ==
 
 SettleExhaust(w) ==
   /\ wStage[w] = "settlingExhaust"
-  /\ IF rowState = "processing" /\ leaseToken = wToken[w]
+  /\ IF OwnsLease(w)
      THEN /\ rowState' = "failed"
           /\ leaseToken' = 0
           /\ leaseExpired' = FALSE
@@ -325,7 +327,6 @@ PruneInbox ==
 DedupAgeOut ==
   /\ dedupPresent
   /\ ~dedupPrunable
-  /\ rowState \in {"absent", "failed"}
   /\ dedupPrunable' = TRUE
   /\ UNCHANGED <<
        dedupPresent,
@@ -336,6 +337,7 @@ DedupAgeOut ==
      >>
 
 PruneDedup ==
+  /\ rowState = "absent"
   /\ dedupPresent
   /\ dedupPrunable
   /\ dedupPresent' = FALSE
@@ -427,6 +429,8 @@ TypeOK ==
   /\ wRetryable \in [Workers -> BOOLEAN]
   /\ wErrKind \in [Workers -> ErrKinds]
 
+QueuedEventHasDedup == rowState # "absent" => dedupPresent
+
 LeaseFieldsConsistent ==
   /\ (rowState = "processing") => (leaseToken > 0)
   /\ (rowState # "processing") => (leaseToken = 0 /\ ~leaseExpired)
@@ -453,7 +457,7 @@ NoPersistedEventFailedOnSingleIngest ==
 NoStaleLeaseOverwrite ==
   [][
     \A w \in Workers :
-      (wStage[w] # "idle" /\ wStage'[w] = "idle" /\ wToken[w] # leaseToken) =>
+      (wStage[w] # "idle" /\ wStage'[w] = "idle" /\ ~OwnsLease(w)) =>
         (rowState' = rowState /\ leaseToken' = leaseToken /\ lastError' = lastError)
   ]_vars
 

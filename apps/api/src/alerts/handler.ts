@@ -9,7 +9,7 @@ import { api, type AlertRuleView } from "@watchpost/contract"
 import { Context, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { auditMutation } from "../audit/mutation.ts"
+import { auditProjectChildMutation } from "../audit/mutation.ts"
 import { requireFound } from "../auth/scopes.ts"
 
 const RECENT_LIMIT = 20
@@ -44,7 +44,8 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         payload,
       }) {
         const actions = yield* parseAlertActionSources(payload.actions, webhookPolicy)
-        const rule = yield* auditMutation(
+        const rule = yield* auditProjectChildMutation(
+          projectId,
           store.createRule({
             projectId,
             ...payload,
@@ -65,7 +66,8 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         payload,
       }) {
         const actions = yield* parseAlertActionSources(payload.actions, webhookPolicy)
-        const updated = yield* auditMutation(
+        const updated = yield* auditProjectChildMutation(
+          projectId,
           requireFound(
             store.updateRule(projectId, ruleId, {
               ...payload,
@@ -86,12 +88,16 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       deleteAlertRule: Effect.fn("alerts.deleteRule")(function* ({
         params: { projectId, ruleId },
       }) {
-        yield* auditMutation(requireFound(store.deleteRule(projectId, ruleId)), (removed) => ({
-          action: "alertRule.delete",
-          targetType: "alertRule",
-          targetId: removed.id,
-          targetLabel: removed.name,
-        }))
+        yield* auditProjectChildMutation(
+          projectId,
+          requireFound(store.deleteRule(projectId, ruleId)),
+          (removed) => ({
+            action: "alertRule.delete",
+            targetType: "alertRule",
+            targetId: removed.id,
+            targetLabel: removed.name,
+          }),
+        )
         return { deleted: true }
       }),
       listAlertHits: Effect.fn("alerts.hits")(function* ({ params: { projectId }, query }) {

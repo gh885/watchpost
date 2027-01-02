@@ -5,4 +5,4 @@
 ## 建模前置假设
 
 - `LeaseQueue.tla`：`EventManager.save` 必须在同事务 `deleteLease` 返回 `false` 时回滚业务写入，防止已落库事件使入站队列表停在 `failed` 或业务计数超出成功确认次数。
-- `ActionLogCursor.tla`：依赖 `MaxTxDuration < CommitWindow`；单次写入事务超过 `COMMIT_WINDOW_SECONDS` 时，游标推进可能跳过后提交的小 `id` 事实。
+- `ActionLogCursor.tla`：按取号顺序建模，事务可乱序提交或回滚。读取只能跨过已结束的事务；清理必须等所有消费者推进。数据库如何判定空洞见[活动流消费取舍](../docs/architecture.md#活动流消费取舍)。

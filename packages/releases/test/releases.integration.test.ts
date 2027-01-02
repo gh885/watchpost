@@ -255,7 +255,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
             }),
           ),
         )
-        const { issueId } = yield* inTx(
+        const { issueId, hashId } = yield* inTx(
           issueStore.record({
             projectId: p1,
             type: "error",
@@ -273,7 +273,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
         )
         yield* inTx(
           issueStore.recordRelease({
-            issueId,
+            hashId,
             releaseId: v1.id,
             environment: "prod",
             timestamp: 1_700_030_000,
@@ -281,7 +281,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
         )
         yield* inTx(
           issueStore.recordRelease({
-            issueId,
+            hashId,
             releaseId: v2.id,
             environment: "prod",
             timestamp: 1_700_030_100,
@@ -419,7 +419,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
             }),
           )
 
-          const { issueId } = yield* inTx(
+          const { hashId } = yield* inTx(
             issueStore.record({
               projectId: p1,
               type: "error",
@@ -437,7 +437,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           )
           yield* inTx(
             issueStore.recordRelease({
-              issueId,
+              hashId,
               releaseId: expiredBoth.id,
               environment: "",
               timestamp: cutoff - 100,
@@ -445,7 +445,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           )
           yield* inTx(
             issueStore.recordRelease({
-              issueId,
+              hashId,
               releaseId: sharedWithActive.id,
               environment: "",
               timestamp: cutoff - 200,
@@ -472,7 +472,7 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
           const remainingGroupLinks = yield* db
             .select()
             .from(groupReleases)
-            .where(eq(groupReleases.issueId, issueId))
+            .where(eq(groupReleases.hashId, hashId))
             .pipe(Effect.orDie)
           assert.deepStrictEqual(
             remainingGroupLinks.map((row) => row.releaseId),

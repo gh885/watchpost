@@ -78,9 +78,13 @@ export const sentryReleasesHandlers = HttpApiBuilder.group(
               ...releaseChanges(payload),
               createdAt: now,
             })
-            if (commits.length > 0)
-              yield* store.setCommits(outcome.release.id, commits.map(commitInputOf))
-            return outcome
+            if (commits.length === 0) return outcome
+            yield* store.setCommits(outcome.release.id, commits.map(commitInputOf))
+            const release = yield* requireFound(
+              store.organizationRelease(access.organizationId, payload.version),
+              RELEASE_NOT_FOUND,
+            )
+            return { created: outcome.created, release }
           }),
         )
         return HttpServerResponse.jsonUnsafe(releaseJson(result.release), {
@@ -102,8 +106,8 @@ export const sentryReleasesHandlers = HttpApiBuilder.group(
               store.update(access.organizationId, version, releaseChanges(payload)),
               RELEASE_NOT_FOUND,
             )
-            if (commits.length > 0) yield* store.setCommits(updated.id, commits.map(commitInputOf))
-            if (clear) yield* store.clearCommits(updated.id)
+            if (clear || commits.length > 0)
+              yield* store.setCommits(updated.id, clear ? [] : commits.map(commitInputOf))
             return yield* requireFound(
               store.organizationRelease(access.organizationId, version),
               RELEASE_NOT_FOUND,

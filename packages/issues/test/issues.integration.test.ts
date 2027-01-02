@@ -4,11 +4,11 @@ import { events } from "@watchpost/eventstore/db"
 import { Db, toDate } from "@watchpost/postgres"
 import { collectCursorPages, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { type Cursor, type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import { type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
+import { ACTION_CONSUMER_VALUES } from "../src/action-log/model.ts"
 import {
   ActionLog,
   IssueStore,
@@ -55,7 +55,7 @@ const defaultDetailOptions: IssueDetailOptions = {
 
 const makeListOptions = (overrides: Partial<ListOptions> = {}): ListOptions => ({
   status: overrides.status ?? Option.none(),
-  releaseId: overrides.releaseId ?? Option.none(),
+  release: overrides.release ?? Option.none(),
   search: overrides.search ?? Option.none(),
   level: overrides.level ?? Option.none(),
   environments: overrides.environments ?? [],
@@ -401,7 +401,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           const pid = projectId("202")
           const releaseId = "019845e1-682f-4b02-a706-3b2422d13a01"
 
-          const { issueId } = yield* inTx(
+          const { issueId, hashId } = yield* inTx(
             store.record(
               makeRecord({
                 projectId: pid,
@@ -419,7 +419,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           })
           yield* inTx(
             store.recordRelease({
-              issueId,
+              hashId,
               releaseId,
               environment: "prod",
               timestamp: 1_700_002_000,
@@ -453,7 +453,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           const remainingReleases = yield* db
             .select()
             .from(groupReleases)
-            .where(eq(groupReleases.issueId, issueId))
+            .where(eq(groupReleases.hashId, hashId))
             .pipe(Effect.orDie)
 
           assert.strictEqual(remainingEvents.length, 0)
@@ -800,73 +800,61 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
     )
   })
 
-  describe("ActionLog 数据库时钟提交窗口与纯 id 游标", () => {
-    test.effect(
-      "未跨过 COMMIT_WINDOW_SECONDS 前不可见，越过数据库时钟窗口后读出且推进游标不重读",
-      () =>
-        Effect.gen(function* () {
-          const store = yield* IssueStore
-          const log = yield* ActionLog
-          const db = yield* Db
-          const pid = projectId("501")
+  describe("ActionLog 提交顺序与纯 id 游标", () => {
+    test.effect("已提交事实可立即读取，游标推进后不重读，清理不越过最慢消费者", () =>
+      Effect.gen(function* () {
+        const store = yield* IssueStore
+        const log = yield* ActionLog
+        const pid = projectId("501")
 
-          const { issueId } = yield* inTx(
-            store.record(
-              makeRecord({
-                projectId: pid,
-                hash: "action-log-hash",
-                eventId: eventId(501),
-                timestamp: 1_700_005_000,
-              }),
-            ),
-          )
+        const { issueId } = yield* inTx(
+          store.record(
+            makeRecord({
+              projectId: pid,
+              hash: "action-log-hash",
+              eventId: eventId(501),
+              timestamp: 1_700_005_000,
+            }),
+          ),
+        )
 
-          assert.strictEqual((yield* log.read({ cursor: Option.none(), limit: 50 })).length, 0)
+        const firstBatch = yield* inTx(log.read({ cursor: Option.none(), limit: 50 }))
+        assert.deepStrictEqual(
+          firstBatch.map((item) => item.action.type),
+          ["event_counted", "issue_created"],
+        )
 
-          yield* db
-            .execute(
-              sql`UPDATE issue_action_log
-                    SET occurred_at = now() - make_interval(secs => ${COMMIT_WINDOW_SECONDS + 1})
-                    WHERE issue_id = ${issueId}::uuid`,
-            )
-            .pipe(Effect.orDie)
+        const lastPosition = firstBatch.at(-1)?.position
+        assert.isDefined(lastPosition, "未读到事实流位置")
+        const [firstConsumer, secondConsumer] = ACTION_CONSUMER_VALUES
+        yield* inTx(log.advance(firstConsumer, lastPosition))
 
-          const firstBatch: readonly RecordedAction[] = yield* log.read({
-            cursor: Option.none(),
-            limit: 50,
-          })
-          assert.deepStrictEqual(
-            firstBatch.map((item) => item.action.type),
-            ["event_counted", "issue_created"],
-          )
+        const savedCursor = yield* log.cursor(firstConsumer)
+        assert.isTrue(Option.isSome(savedCursor))
+        assert.strictEqual((yield* inTx(log.read({ cursor: savedCursor, limit: 50 }))).length, 0)
 
-          const lastPosition = firstBatch.at(-1)?.position
-          assert.isDefined(lastPosition, "未读到事实流位置")
-          yield* log.advance("test-consumer", lastPosition)
+        const baseSeconds = yield* readPgEpochSeconds()
+        const window = {
+          throughId: lastPosition.id,
+          since: baseSeconds - 10,
+          environment: Option.none<string>(),
+        }
+        assert.deepStrictEqual(
+          yield* log.countOccurrencesBatch([window, { ...window, since: baseSeconds }]),
+          [1, 0],
+        )
 
-          const savedCursor = yield* log.cursor("test-consumer")
-          assert.isTrue(Option.isSome(savedCursor))
-          assert.strictEqual((yield* log.read({ cursor: savedCursor, limit: 50 })).length, 0)
-
-          const baseSeconds = yield* readPgEpochSeconds()
-          const window = {
-            throughId: lastPosition.id,
-            since: baseSeconds - 10,
-            environment: Option.none<string>(),
-          }
-          assert.deepStrictEqual(
-            yield* log.countOccurrencesBatch([window, { ...window, since: baseSeconds }]),
-            [1, 0],
-          )
-
-          assert.strictEqual(yield* log.pruneOccurrences(toDate(baseSeconds)), 1)
-          assert.deepStrictEqual(yield* log.countOccurrencesBatch([window]), [0])
-          const keptActions = yield* readAllActionsForIssue(issueId)
-          assert.deepStrictEqual(
-            keptActions.map((item) => item.type),
-            ["issue_created"],
-          )
-        }),
+        const cutoff = toDate(baseSeconds + 1)
+        assert.strictEqual(yield* log.pruneOccurrences(cutoff), 0)
+        yield* inTx(log.advance(secondConsumer, lastPosition))
+        assert.strictEqual(yield* log.pruneOccurrences(cutoff), 1)
+        assert.deepStrictEqual(yield* log.countOccurrencesBatch([window]), [0])
+        const keptActions = yield* readAllActionsForIssue(issueId)
+        assert.deepStrictEqual(
+          keptActions.map((item) => item.type),
+          ["issue_created"],
+        )
+      }),
     )
   })
 
@@ -898,7 +886,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           createdIds.push(result.issueId)
           yield* inTx(
             store.recordRelease({
-              issueId: result.issueId,
+              hashId: result.hashId,
               releaseId: index % 2 === 0 ? releaseA : releaseB,
               environment: "prod",
               timestamp: ts,
@@ -910,7 +898,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
         assert.strictEqual(full.items.length, 5)
         assert.isTrue(Option.isNone(full.nextCursor))
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
+        const paged = yield* collectCursorPages((cursor: ListOptions["cursor"]) =>
           store.list(pid, makeListOptions({ limit: 2, cursor })),
         )
         assert.deepStrictEqual(
@@ -920,7 +908,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
 
         const onlyReleaseA = yield* store.list(
           pid,
-          makeListOptions({ releaseId: Option.some(releaseA), limit: 50 }),
+          makeListOptions({ release: Option.some({ id: releaseA, version: "v1" }), limit: 50 }),
         )
         assert.strictEqual(onlyReleaseA.items.length, 3)
         assert.deepStrictEqual(
@@ -978,7 +966,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           [4, 3, 3, 2, 1],
         )
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
+        const paged = yield* collectCursorPages((cursor: ListOptions["cursor"]) =>
           store.list(
             pid,
             makeListOptions({

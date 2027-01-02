@@ -6,6 +6,7 @@ import {
   type ProjectId,
 } from "@watchpost/contract"
 import { UserFeedbackStore } from "@watchpost/eventstore/db"
+import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { DemoProject } from "../scenario.ts"
@@ -66,6 +67,7 @@ export const seedFeedback = Effect.fn("demo.seedFeedback")(function* (
 ) {
   const store = yield* UserFeedbackStore
   const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
+  const database = yield* Database
   const events: DemoFeedbackEvent[] = []
   let feedback = 0
 
@@ -77,20 +79,22 @@ export const seedFeedback = Effect.fn("demo.seedFeedback")(function* (
       const messages = MESSAGES[seed.project.kind]
       const message = messages[(offset + target.index) % messages.length] ?? messages[0]
       const eventId = yield* makeEventId()
-      const result = yield* store.save({
-        projectId: seed.projectId,
-        eventId,
-        associatedEventId: Option.some(target.eventId),
-        source,
-        name: Option.some(faker.person.fullName()),
-        email: Option.some(`user${(target.index % 7) + 1}@example.com`),
-        message: message ?? "Demo feedback",
-        url: Option.some(URLs[seed.project.kind]),
-        environment: Option.none(),
-        release: Option.none(),
-        timestamp,
-        receivedAt: timestamp,
-      })
+      const result = yield* database.transaction(
+        store.save({
+          projectId: seed.projectId,
+          eventId,
+          associatedEventId: Option.some(target.eventId),
+          source,
+          name: Option.some(faker.person.fullName()),
+          email: Option.some(`user${(target.index % 7) + 1}@example.com`),
+          message: message ?? "Demo feedback",
+          url: Option.some(URLs[seed.project.kind]),
+          environment: Option.none(),
+          release: Option.none(),
+          timestamp,
+          receivedAt: timestamp,
+        }),
+      )
       if (result.kind === "created") {
         feedback += 1
         events.push({ project: seed.project, projectId: seed.projectId, eventId, timestamp })

@@ -1,11 +1,12 @@
 import { encodeAlertActions } from "@watchpost/alerts"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { Db, atDatabase, atDecode } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, atDecode } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
-import { desc, eq } from "drizzle-orm"
+import { desc, eq, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 
 import { DEFAULT_MONITOR_ENVIRONMENT } from "../model.ts"
+import { cancelMonitorNotifications } from "../stop.ts"
 import {
   DEFAULT_UPTIME_DOWNTIME_THRESHOLD,
   DEFAULT_UPTIME_INTERVAL_SECONDS,
@@ -20,7 +21,6 @@ import {
   decodeMonitor,
   decodeMonitors,
   decodeRemovedMonitor,
-  requireUptimeMonitor,
   uptimeMonitorProjection,
   uptimeTarget,
 } from "./projections.ts"
@@ -100,7 +100,6 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
   input: UpdateUptimeMonitorInput,
 ) {
   const db = yield* Db
-  const existing = yield* requireUptimeMonitor(db, projectId, monitorId)
   const validated = yield* parseUptimeRequest({
     method: input.method,
     headers: input.headers,
@@ -109,7 +108,6 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
   const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
   const now = yield* DateTime.nowAsDate
   const disabled = input.status === "disabled"
-  const nextCheckAt = existing.status === "disabled" ? now : (existing.nextCheckAt ?? now)
   const [row] = yield* db
     .update(uptimeMonitors)
     .set({
@@ -129,8 +127,11 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
       downtimeThreshold: input.downtime_threshold,
       recoveryThreshold: input.recovery_threshold,
       alertActions: actions,
-      nextCheckAt: disabled ? null : nextCheckAt,
-      leaseUntil: disabled ? null : undefined,
+      nextCheckAt: disabled
+        ? null
+        : sql`coalesce(${uptimeMonitors.nextCheckAt}, clock_timestamp())`,
+      leaseToken: null,
+      leaseUntil: null,
       updatedAt: now,
     })
     .where(uptimeTarget(projectId, monitorId))
@@ -144,12 +145,13 @@ export const removeMonitor = Effect.fn("UptimeMonitorStore.remove")(function* (
   projectId: ProjectId,
   monitorId: UptimeMonitorId,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const [deleted] = yield* db
     .delete(uptimeMonitors)
     .where(uptimeTarget(projectId, monitorId))
     .returning({ id: uptimeMonitors.id, name: uptimeMonitors.name })
     .pipe(atDatabase)
   if (deleted === undefined) return yield* new NotFoundError()
+  yield* cancelMonitorNotifications(projectId, { kind: "uptime", id: monitorId })
   return yield* decodeRemovedMonitor(deleted)
 })

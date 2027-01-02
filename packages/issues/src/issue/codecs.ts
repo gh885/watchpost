@@ -13,6 +13,7 @@ import {
 import { Schema } from "effect"
 
 import {
+  GroupHashIdSchema,
   IssueIgnoreStateSchema,
   IssueOccurrenceSchema,
   IssuePrioritySchema,
@@ -134,4 +135,6 @@ export const decodeIssue = decodeRow(IssueSchema)
 export const decodeIssueOccurrences = decodeRows(IssueOccurrenceSchema)
 export const decodeSavedIssueView = decodeRow(SavedIssueViewSchema)
 export const decodeSavedIssueViews = decodeRows(SavedIssueViewSchema)
-export const decodeGroupHash = decodeRow(createSelectSchema(groupHashes))
+export const decodeGroupHash = decodeRow(
+  createSelectSchema(groupHashes, { id: () => GroupHashIdSchema }),
+)

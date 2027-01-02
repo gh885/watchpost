@@ -166,13 +166,15 @@ export const getPrevSchedule = (
   return current
 }
 
+export const checkinMarginSeconds = (config: CronMonitorConfig) =>
+  config.checkin_margin * MINUTE_SECONDS
+
 export const computeNextCheckin = (
   referenceSeconds: number,
   config: ParsedCronMonitorConfig,
 ): { readonly nextCheckin: number; readonly nextCheckinLatest: number } => {
   const nextCheckin = getNextSchedule(referenceSeconds, config)
-  const marginSeconds = Math.max(1, config.normalized.checkin_margin) * MINUTE_SECONDS
-  return { nextCheckin, nextCheckinLatest: nextCheckin + marginSeconds }
+  return { nextCheckin, nextCheckinLatest: nextCheckin + checkinMarginSeconds(config.normalized) }
 }
 
 const isIntervalUnit = Schema.is(IntervalUnitSchema)

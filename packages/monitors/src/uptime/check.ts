@@ -1,7 +1,7 @@
 import { decodeAlertActions, type AlertAction } from "@watchpost/alerts"
 import { atDatabase, atDecode, epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
-import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import { enqueueMonitorNotifications } from "../notifications/enqueue.ts"
@@ -20,7 +20,11 @@ import {
   type UptimeMonitorId,
 } from "./model.ts"
 import { uptimeChecks, uptimeIncidents, uptimeMonitors } from "./schema.ts"
-import type { DueUptimeMonitor, RecordUptimeCheckInput } from "./uptime-monitor-store.ts"
+import type {
+  DueUptimeMonitor,
+  RecordUptimeCheckInput,
+  UptimeClaim,
+} from "./uptime-monitor-store.ts"
 
 const LEASE_BUFFER_SECONDS = 30
 
@@ -190,15 +194,40 @@ const applyUptimeSuccess = Effect.fnUntraced(function* (
   }
 })
 
-export const executeClaimDueUptime = Effect.fnUntraced(function* (
+const decodeToken = Schema.decodeUnknownEffect(Schema.String.check(Schema.isUUID()))
+
+export const executeClaimUptime = Effect.fnUntraced(function* (
   db: Queryable,
-  nowSeconds: number,
-  limit: number,
+  request: UptimeClaim,
 ) {
-  const nowDate = toDate(nowSeconds)
-  const candidates = yield* db
-    .select({
+  const candidates = db.$with("candidates").as(
+    db
+      .select({ id: uptimeMonitors.id })
+      .from(uptimeMonitors)
+      .where(
+        and(
+          eq(uptimeMonitors.status, "active"),
+          request.kind === "due"
+            ? lte(uptimeMonitors.nextCheckAt, sql`now()`)
+            : eq(uptimeMonitors.id, request.monitorId),
+          or(isNull(uptimeMonitors.leaseUntil), lte(uptimeMonitors.leaseUntil, sql`now()`)),
+        ),
+      )
+      .orderBy(asc(uptimeMonitors.nextCheckAt), asc(uptimeMonitors.id))
+      .limit(request.kind === "due" ? request.limit : 1)
+      .for("update", { skipLocked: true }),
+  )
+  const rows = yield* db
+    .with(candidates)
+    .update(uptimeMonitors)
+    .set({
+      leaseToken: sql`gen_random_uuid()`,
+      leaseUntil: sql`clock_timestamp() + ${uptimeMonitors.timeoutMs} * interval '1 millisecond' + ${LEASE_BUFFER_SECONDS} * interval '1 second'`,
+    })
+    .where(inArray(uptimeMonitors.id, db.select({ id: candidates.id }).from(candidates)))
+    .returning({
       id: uptimeMonitors.id,
+      token: uptimeMonitors.leaseToken,
       projectId: uptimeMonitors.projectId,
       url: uptimeMonitors.url,
       method: uptimeMonitors.method,
@@ -209,30 +238,13 @@ export const executeClaimDueUptime = Effect.fnUntraced(function* (
       bodyContains: uptimeMonitors.bodyContains,
       followRedirects: uptimeMonitors.followRedirects,
     })
-    .from(uptimeMonitors)
-    .where(
-      and(
-        eq(uptimeMonitors.status, "active"),
-        lte(uptimeMonitors.nextCheckAt, nowDate),
-        or(isNull(uptimeMonitors.leaseUntil), lte(uptimeMonitors.leaseUntil, nowDate)),
-      ),
-    )
-    .orderBy(asc(uptimeMonitors.nextCheckAt), asc(uptimeMonitors.id))
-    .limit(limit)
-    .for("update", { skipLocked: true })
     .pipe(atDatabase)
 
   const claimed: DueUptimeMonitor[] = []
-  for (const row of candidates) {
-    const leaseSeconds = Math.ceil(row.timeoutMs / 1000) + LEASE_BUFFER_SECONDS
-    yield* db
-      .update(uptimeMonitors)
-      .set({ leaseUntil: toDate(nowSeconds + leaseSeconds) })
-      .where(eq(uptimeMonitors.id, row.id))
-      .pipe(atDatabase)
-
+  for (const row of rows) {
     claimed.push({
       id: yield* decodeMonitorId(row.id).pipe(atDecode),
+      token: yield* decodeToken(row.token).pipe(atDecode),
       projectId: yield* decodeProjectId(row.projectId).pipe(atDecode),
       url: row.url,
       method: yield* decodeMethod(row.method).pipe(atDecode),
@@ -260,7 +272,6 @@ export const executeRecordUptimeCheck = Effect.fnUntraced(function* (
       method: uptimeMonitors.method,
       environment: uptimeMonitors.environment,
       intervalSeconds: uptimeMonitors.intervalSeconds,
-      status: uptimeMonitors.status,
       uptimeStatus: uptimeMonitors.uptimeStatus,
       isMuted: uptimeMonitors.isMuted,
       downtimeThreshold: uptimeMonitors.downtimeThreshold,
@@ -270,21 +281,18 @@ export const executeRecordUptimeCheck = Effect.fnUntraced(function* (
       alertActions: uptimeMonitors.alertActions,
     })
     .from(uptimeMonitors)
-    .where(eq(uptimeMonitors.id, input.monitorId))
-    .limit(1)
+    .where(
+      and(
+        eq(uptimeMonitors.id, input.monitorId),
+        eq(uptimeMonitors.status, "active"),
+        eq(uptimeMonitors.leaseToken, input.token),
+        gt(uptimeMonitors.leaseUntil, sql`clock_timestamp()`),
+      ),
+    )
     .for("update")
     .pipe(atDatabase)
 
   if (row === undefined) return false
-
-  if (row.status !== "active") {
-    yield* db
-      .update(uptimeMonitors)
-      .set({ leaseUntil: null, nextCheckAt: null })
-      .where(eq(uptimeMonitors.id, row.id))
-      .pipe(atDatabase)
-    return false
-  }
 
   const monitor: LockedUptimeMonitor = {
     id: yield* decodeMonitorId(row.id).pipe(atDecode),
@@ -333,6 +341,7 @@ export const executeRecordUptimeCheck = Effect.fnUntraced(function* (
       consecutiveSuccesses: nextState.consecutiveSuccesses,
       lastCheckAt: toDate(input.checkedAt),
       nextCheckAt: toDate(input.checkedAt + monitor.intervalSeconds),
+      leaseToken: null,
       leaseUntil: null,
       lastStatusCode: Option.getOrNull(input.httpStatusCode),
       lastDurationMs: Math.max(0, Math.round(input.durationMs)),

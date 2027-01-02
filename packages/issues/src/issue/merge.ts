@@ -1,99 +1,23 @@
 import { events } from "@watchpost/eventstore/db"
 import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/failure"
-import {
-  Db,
-  TxDb,
-  type Queryable,
-  atDatabase,
-  decodeRows,
-  epochOf,
-  seenRangeSet,
-  toDate,
-} from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, decodeRow, decodeRows, epochOf, toDate } from "@watchpost/postgres"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { issueActionLog } from "../action-log/schema.ts"
 import { decodeIssueId, issueTarget, recordApiAction } from "./audit.ts"
-import { summarizeEvents } from "./event-summary.ts"
-import { MergedIssueSchema } from "./model.ts"
-import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from "./schema.ts"
+import { lifetime, lockIssueGroups, subtree, summarize } from "./event-summary.ts"
+import { MergedIssueSchema, MergeSnapshotSchema } from "./model.ts"
+import { groupHashes, groupResolutions, groupSummaries, issueRedirects, issues } from "./schema.ts"
 import { getIssue } from "./triage.ts"
 
 const decodeMergedIssues = decodeRows(MergedIssueSchema)
+const decodeSnapshot = decodeRow(MergeSnapshotSchema)
 
-const rawIssueColumns = {
-  id: issues.id,
-  type: issues.type,
-  issueCategory: issues.issueCategory,
-  title: issues.title,
-  location: issues.location,
-  level: issues.level,
-  status: issues.status,
-  priority: issues.priority,
-  ignoreUntil: issues.ignoreUntil,
-  ignoreCount: issues.ignoreCount,
-  ignoreWindow: issues.ignoreWindow,
-  ignoreUserCount: issues.ignoreUserCount,
-  ignoreUserWindow: issues.ignoreUserWindow,
-  ignoreState: issues.ignoreState,
-  assigneeId: issues.assigneeId,
-  count: issues.count,
-  firstSeen: issues.firstSeen,
-  lastSeen: issues.lastSeen,
-  representativeEventId: issues.representativeEventId,
-}
-
-const hashTupleValues = (hashes: readonly { readonly strategy: string; readonly hash: string }[]) =>
-  sql.join(
-    hashes.map((item) => sql`(${item.strategy}, ${item.hash})`),
-    sql`, `,
-  )
-
-const hashPairCondition = (
-  hashes: readonly { readonly strategy: string; readonly hash: string }[],
-) => sql`(${groupHashes.strategy}, ${groupHashes.hash}) in (${hashTupleValues(hashes)})`
-
-const eventHashCondition = (
-  hashes: readonly { readonly strategy: string; readonly hash: string }[],
-) =>
-  sql`(${events.grouping}->>'strategy', ${events.grouping}->>'hash') in (${hashTupleValues(hashes)})`
-
-const eventWindow = (
-  projectId: ProjectId,
-  issueId: string,
-  hashes: readonly { readonly strategy: string; readonly hash: string }[],
-) => and(eq(events.projectId, projectId), eq(events.issueId, issueId), eventHashCondition(hashes))
-
-const recomputeIssueFromEvents = Effect.fnUntraced(function* (
-  db: Queryable,
-  projectId: ProjectId,
-  issueId: string,
-) {
-  const summary = yield* summarizeEvents(
-    db,
-    and(eq(events.projectId, projectId), eq(events.issueId, issueId)),
-  )
-  const target = and(eq(issues.projectId, projectId), eq(issues.id, issueId))
-  if (Option.isNone(summary)) {
-    yield* db.update(issues).set({ count: 0 }).where(target).pipe(atDatabase)
-    return
-  }
-  const { count, firstSeen, lastSeen, latest } = summary.value
-  yield* db
-    .update(issues)
-    .set({
-      count,
-      firstSeen,
-      lastSeen,
-      representativeEventId: latest.eventId,
-      title: latest.title,
-      level: Option.getOrNull(latest.level),
-      location: Option.getOrNull(latest.location),
-    })
-    .where(target)
-    .pipe(atDatabase)
+const actionOwner = (issueId: IssueId) => ({
+  issueId,
+  data: sql`jsonb_set(${issueActionLog.data}, '{issueId}', to_jsonb(${issueId}::text))`,
 })
 
 export const resolveIssueId = Effect.fn("IssueStore.resolveId")(function* (
@@ -101,26 +25,13 @@ export const resolveIssueId = Effect.fn("IssueStore.resolveId")(function* (
   issueId: IssueId,
 ) {
   const db = yield* Db
-  let current = issueId
-  const seen = new Set<string>([current])
-  for (let hops = 0; hops < 8; hops += 1) {
-    const [row] = yield* db
-      .select({ issueId: issueRedirects.issueId })
-      .from(issueRedirects)
-      .where(
-        and(eq(issueRedirects.projectId, projectId), eq(issueRedirects.previousIssueId, current)),
-      )
-      .limit(1)
-      .pipe(atDatabase)
-    if (row === undefined) return current
-    const next = yield* decodeIssueId(row.issueId)
-    if (seen.has(next)) {
-      return yield* new CorruptError({ reason: "Issue 重定向成环" })
-    }
-    seen.add(next)
-    current = next
-  }
-  return yield* new CorruptError({ reason: "Issue 重定向链过长" })
+  const [row] = yield* db
+    .select({ issueId: groupHashes.issueId })
+    .from(issueRedirects)
+    .innerJoin(groupHashes, eq(groupHashes.id, issueRedirects.hashId))
+    .where(and(eq(groupHashes.projectId, projectId), eq(issueRedirects.previousIssueId, issueId)))
+    .pipe(atDatabase)
+  return row === undefined ? issueId : yield* decodeIssueId(row.issueId)
 })
 
 export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
@@ -131,20 +42,7 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
   const db = yield* TxDb
   const ids = [...new Set(issueIds)]
   if (ids.length < 2) return yield* new InvalidError({ reason: "至少需要合并两个 Issue" })
-  yield* db
-    .select({ issueId: groupHashes.issueId })
-    .from(groupHashes)
-    .where(and(eq(groupHashes.projectId, projectId), inArray(groupHashes.issueId, ids)))
-    .orderBy(asc(groupHashes.issueId), asc(groupHashes.strategy), asc(groupHashes.hash))
-    .for("update")
-    .pipe(atDatabase)
-  const rows = yield* db
-    .select(rawIssueColumns)
-    .from(issues)
-    .where(and(eq(issues.projectId, projectId), inArray(issues.id, ids)))
-    .orderBy(asc(issues.id))
-    .for("update")
-    .pipe(atDatabase)
+  const { rows, hashes } = yield* lockIssueGroups(db, projectId, ids)
   if (rows.length !== ids.length) return yield* new NotFoundError()
   if (rows.some((row) => row.type !== "error" || row.issueCategory !== "error")) {
     return yield* new InvalidError({ reason: "只能合并错误类型的问题" })
@@ -157,170 +55,108 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
   )
   const primary = ordered[0]
   if (primary === undefined) return yield* new NotFoundError()
+  const parentId = yield* decodeIssueId(primary.id)
   const children = ordered.slice(1)
   const childIds = yield* Effect.forEach(children, (child) => decodeIssueId(child.id), {
     concurrency: 1,
   })
-  let latest = {
-    lastSeen: primary.lastSeen,
-    title: primary.title,
-    location: primary.location,
-    level: primary.level,
-    representativeEventId: primary.representativeEventId,
-  }
-  let totalCount = primary.count
-  let firstSeen = primary.firstSeen
-  const parentReleases = yield* db
-    .select({ releaseId: groupReleases.releaseId, environment: groupReleases.environment })
-    .from(groupReleases)
-    .where(eq(groupReleases.issueId, primary.id))
+  const resolutions = yield* db
+    .select()
+    .from(groupResolutions)
+    .where(
+      and(eq(groupResolutions.projectId, projectId), inArray(groupResolutions.issueId, childIds)),
+    )
     .pipe(atDatabase)
-  const parentReleaseKeys = new Set(
-    parentReleases.map((row) => `${row.releaseId}\0${row.environment}`),
-  )
-
-  for (const child of children) {
-    const childHashes = yield* db
-      .select({ strategy: groupHashes.strategy, hash: groupHashes.hash })
-      .from(groupHashes)
-      .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, child.id)))
-      .orderBy(asc(groupHashes.strategy), asc(groupHashes.hash))
-      .pipe(atDatabase)
-    const childReleases = yield* db
-      .select()
-      .from(groupReleases)
-      .where(eq(groupReleases.issueId, child.id))
-      .pipe(atDatabase)
-    const snapshot = {
-      type: child.type,
-      title: child.title,
-      location: child.location,
-      level: child.level,
-      status: child.status,
-      priority: child.priority,
-      assigneeId: child.assigneeId,
-      ignoreUntil: child.ignoreUntil === null ? null : child.ignoreUntil.getTime() / 1000,
-      ignoreCount: child.ignoreCount,
-      ignoreWindow: child.ignoreWindow,
-      ignoreUserCount: child.ignoreUserCount,
-      ignoreUserWindow: child.ignoreUserWindow,
-      ignoreState: child.ignoreState,
-      representativeEventId: child.representativeEventId,
-      count: child.count,
-      firstSeen: child.firstSeen.getTime() / 1000,
-      lastSeen: child.lastSeen.getTime() / 1000,
+  const byIssue = Map.groupBy(hashes, (hash) => hash.issueId)
+  const roots = new Map<string, string>()
+  for (const row of rows) {
+    const members = byIssue.get(row.id) ?? []
+    const [root, extra] = members.filter((hash) => hash.parent === null)
+    if (
+      root === undefined ||
+      extra !== undefined ||
+      subtree(members, root.id).size !== members.length
+    ) {
+      return yield* new CorruptError({ reason: "Issue 缺少唯一根指纹" })
     }
-    const releaseSnapshots = childReleases.map((release) => {
-      const key = `${release.releaseId}\0${release.environment}`
-      const newToParent = !parentReleaseKeys.has(key)
-      parentReleaseKeys.add(key)
-      return {
-        releaseId: release.releaseId,
-        environment: release.environment,
-        firstSeen: release.firstSeen.getTime() / 1000,
-        lastSeen: release.lastSeen.getTime() / 1000,
-        newToParent,
-      }
-    })
-    if (childReleases.length > 0) {
+    roots.set(row.id, root.id)
+    if (members.length === 1) {
       yield* db
-        .insert(groupReleases)
-        .values(
-          childReleases.map((release) => ({
-            issueId: primary.id,
-            releaseId: release.releaseId,
-            environment: release.environment,
-            firstSeen: release.firstSeen,
-            lastSeen: release.lastSeen,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
-          set: seenRangeSet(groupReleases, sql`excluded.first_seen`, sql`excluded.last_seen`),
-        })
+        .insert(groupSummaries)
+        .values({ hashId: root.id, ...lifetime(row) })
         .pipe(atDatabase)
+    } else if (members.some((hash) => hash.summary === null)) {
+      return yield* new CorruptError({ reason: "合并问题缺少指纹生命周期" })
     }
-    yield* db
-      .update(events)
-      .set({ issueId: primary.id })
-      .where(and(eq(events.projectId, projectId), eq(events.issueId, child.id)))
-      .pipe(atDatabase)
-    yield* db
-      .update(groupHashes)
-      .set({ issueId: primary.id })
-      .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, child.id)))
-      .pipe(atDatabase)
-    yield* db
-      .update(issueActionLog)
-      .set({
-        issueId: primary.id,
-        data: sql`jsonb_set(${issueActionLog.data}, '{issueId}', to_jsonb(${primary.id}::text))`,
-      })
-      .where(and(eq(issueActionLog.projectId, projectId), eq(issueActionLog.issueId, child.id)))
-      .pipe(atDatabase)
-    yield* db
-      .update(issueMerges)
-      .set({ parentIssueId: primary.id })
-      .where(eq(issueMerges.parentIssueId, child.id))
-      .pipe(atDatabase)
-    yield* db
-      .update(issueRedirects)
-      .set({ issueId: primary.id })
-      .where(eq(issueRedirects.issueId, child.id))
-      .pipe(atDatabase)
-    yield* db
-      .insert(issueMerges)
-      .values([
-        {
-          childIssueId: child.id,
-          projectId,
-          parentIssueId: primary.id,
-          hashes: childHashes,
-          snapshot,
-          releases: releaseSnapshots,
-          actorId,
-        },
-      ])
-      .pipe(atDatabase)
+  }
+  const parentHashId = roots.get(parentId)
+  if (parentHashId === undefined) return yield* new CorruptError({ reason: "缺少父指纹" })
+  for (const child of children) {
+    const hashId = roots.get(child.id)
+    if (hashId === undefined) return yield* new CorruptError({ reason: "缺少子指纹" })
+    const resolution = resolutions.find((row) => row.issueId === child.id)
     yield* db
       .insert(issueRedirects)
-      .values({ previousIssueId: child.id, projectId, issueId: primary.id })
-      .onConflictDoUpdate({
-        target: issueRedirects.previousIssueId,
-        set: { issueId: primary.id, projectId },
+      .values({
+        previousIssueId: child.id,
+        hashId,
+        parentHashId,
+        actorId,
+        snapshot: {
+          title: child.title,
+          status: child.status,
+          resolvedAt: child.resolvedAt === null ? null : child.resolvedAt.getTime() / 1000,
+          resolution:
+            resolution === undefined
+              ? null
+              : {
+                  type: resolution.type,
+                  anchorAt: resolution.anchorAt.getTime() / 1000,
+                  actorId: resolution.actorId,
+                },
+          priority: child.priority,
+          assigneeId: child.assigneeId,
+          ignoreUntil: child.ignoreUntil === null ? null : child.ignoreUntil.getTime() / 1000,
+          ignoreCount: child.ignoreCount,
+          ignoreWindow: child.ignoreWindow,
+          ignoreUserCount: child.ignoreUserCount,
+          ignoreUserWindow: child.ignoreUserWindow,
+          ignoreState: child.ignoreState,
+        },
       })
       .pipe(atDatabase)
-    totalCount += child.count
-    if (child.firstSeen.getTime() < firstSeen.getTime()) firstSeen = child.firstSeen
-    if (child.lastSeen.getTime() > latest.lastSeen.getTime()) {
-      latest = {
-        lastSeen: child.lastSeen,
-        title: child.title,
-        location: child.location,
-        level: child.level,
-        representativeEventId: child.representativeEventId,
-      }
-    }
-    yield* db
-      .delete(issues)
-      .where(and(eq(issues.projectId, projectId), eq(issues.id, child.id)))
-      .pipe(atDatabase)
   }
-
   yield* db
-    .update(issues)
-    .set({
-      count: totalCount,
-      firstSeen,
-      lastSeen: latest.lastSeen,
-      title: latest.title,
-      location: latest.location,
-      level: latest.level,
-      representativeEventId: latest.representativeEventId,
-    })
-    .where(and(eq(issues.projectId, projectId), eq(issues.id, primary.id)))
+    .update(events)
+    .set({ issueId: parentId })
+    .where(and(eq(events.projectId, projectId), inArray(events.issueId, childIds)))
     .pipe(atDatabase)
-  const parentId = yield* decodeIssueId(primary.id)
+  yield* db
+    .update(groupHashes)
+    .set({ issueId: parentId })
+    .where(and(eq(groupHashes.projectId, projectId), inArray(groupHashes.issueId, childIds)))
+    .pipe(atDatabase)
+  yield* db
+    .update(issueActionLog)
+    .set({
+      ...actionOwner(parentId),
+      originHashId: sql`coalesce(${issueActionLog.originHashId}, ${issueRedirects.hashId})`,
+    })
+    .from(issueRedirects)
+    .where(
+      and(
+        eq(issueActionLog.projectId, projectId),
+        inArray(issueActionLog.issueId, childIds),
+        eq(issueRedirects.previousIssueId, issueActionLog.issueId),
+      ),
+    )
+    .pipe(atDatabase)
+  yield* db
+    .delete(issues)
+    .where(and(eq(issues.projectId, projectId), inArray(issues.id, childIds)))
+    .pipe(atDatabase)
+  const summary = yield* summarize(ordered, primary.representativeEventId)
+  yield* db.update(issues).set(summary).where(issueTarget(projectId, parentId)).pipe(atDatabase)
   yield* recordApiAction(db, projectId, actorId, {
     type: "issues_merged",
     issueId: parentId,
@@ -329,6 +165,13 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
   return { parent: parentId, children: childIds }
 })
 
+const activeMerges = (projectId: ProjectId, issueId: IssueId) =>
+  and(
+    eq(groupHashes.projectId, projectId),
+    eq(groupHashes.issueId, issueId),
+    isNotNull(issueRedirects.parentHashId),
+  )
+
 export const listMergedIssues = Effect.fn("IssueStore.listMerged")(function* (
   projectId: ProjectId,
   issueId: IssueId,
@@ -336,14 +179,15 @@ export const listMergedIssues = Effect.fn("IssueStore.listMerged")(function* (
   const db = yield* Db
   const rows = yield* db
     .select({
-      id: issueMerges.childIssueId,
-      title: sql<string>`${issueMerges.snapshot}->>'title'`,
-      merged_at: epochOf(issueMerges.mergedAt),
-      actor_id: issueMerges.actorId,
+      id: issueRedirects.previousIssueId,
+      title: sql<string>`${issueRedirects.snapshot}->>'title'`,
+      merged_at: epochOf(issueRedirects.createdAt),
+      actor_id: issueRedirects.actorId,
     })
-    .from(issueMerges)
-    .where(and(eq(issueMerges.projectId, projectId), eq(issueMerges.parentIssueId, issueId)))
-    .orderBy(desc(issueMerges.mergedAt), desc(issueMerges.childIssueId))
+    .from(issueRedirects)
+    .innerJoin(groupHashes, eq(groupHashes.id, issueRedirects.hashId))
+    .where(activeMerges(projectId, issueId))
+    .orderBy(desc(issueRedirects.createdAt), desc(issueRedirects.previousIssueId))
     .pipe(atDatabase)
   return yield* decodeMergedIssues(rows)
 })
@@ -355,138 +199,111 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
   actorId: string,
 ) {
   const db = yield* TxDb
+  const {
+    rows: [parent],
+    hashes,
+  } = yield* lockIssueGroups(db, projectId, [issueId])
+  if (parent === undefined) return yield* new NotFoundError()
   const [merge] = yield* db
-    .select()
-    .from(issueMerges)
-    .where(
-      and(
-        eq(issueMerges.projectId, projectId),
-        eq(issueMerges.parentIssueId, issueId),
-        eq(issueMerges.childIssueId, mergedIssueId),
-      ),
-    )
-    .limit(1)
-    .pipe(atDatabase)
-  if (merge === undefined) return yield* new NotFoundError()
-  const hashes = merge.hashes
-  yield* db
-    .select({ hash: groupHashes.hash })
+    .update(issueRedirects)
+    .set({ parentHashId: null, snapshot: null })
     .from(groupHashes)
     .where(
       and(
-        eq(groupHashes.projectId, projectId),
-        eq(groupHashes.issueId, issueId),
-        hashPairCondition(hashes),
+        activeMerges(projectId, issueId),
+        eq(issueRedirects.hashId, groupHashes.id),
+        eq(issueRedirects.previousIssueId, mergedIssueId),
       ),
     )
-    .orderBy(asc(groupHashes.issueId), asc(groupHashes.strategy), asc(groupHashes.hash))
-    .for("update")
+    .returning({
+      hashId: issueRedirects.hashId,
+      snapshot: sql`old.snapshot`,
+    })
     .pipe(atDatabase)
-  const [parent] = yield* db
-    .select(rawIssueColumns)
-    .from(issues)
-    .where(issueTarget(projectId, issueId))
-    .for("update")
-    .pipe(atDatabase)
-  if (parent === undefined) return yield* new NotFoundError()
-  const summary = yield* summarizeEvents(db, eventWindow(projectId, parent.id, hashes))
-  const snapshot = merge.snapshot
-  const restored = Option.match(summary, {
-    onNone: () => ({
-      title: snapshot.title,
-      location: snapshot.location,
-      level: snapshot.level,
-      count: snapshot.count,
-      firstSeen: toDate(snapshot.firstSeen),
-      lastSeen: toDate(snapshot.lastSeen),
-      representativeEventId: snapshot.representativeEventId,
-    }),
-    onSome: ({ count, firstSeen, lastSeen, latest }) => ({
-      title: latest.title,
-      location: Option.getOrNull(latest.location),
-      level: Option.getOrNull(latest.level),
-      count,
-      firstSeen,
-      lastSeen,
-      representativeEventId: latest.eventId,
-    }),
-  })
+  if (merge === undefined) return yield* new NotFoundError()
+  const snapshot = yield* decodeSnapshot(merge.snapshot)
+  const selected = subtree(hashes, merge.hashId)
+  const moved = []
+  const kept = []
+  for (const hash of hashes) {
+    if (hash.summary === null) return yield* new CorruptError({ reason: "缺少指纹生命周期" })
+    if (selected.has(hash.id)) moved.push(hash.summary)
+    else kept.push(hash.summary)
+  }
+  const restored = yield* summarize(moved, parent.representativeEventId)
+  const remaining = yield* summarize(kept, parent.representativeEventId)
+  if (restored.count + remaining.count !== parent.count)
+    return yield* new CorruptError({ reason: "合并前后计数不一致" })
   const [created] = yield* db
     .insert(issues)
-    .values([
-      {
-        projectId,
-        type: snapshot.type,
-        ...restored,
-        status: snapshot.status,
-        priority: snapshot.priority,
-        assigneeId: snapshot.assigneeId,
-        ignoreUntil: snapshot.ignoreUntil === null ? null : toDate(snapshot.ignoreUntil),
-        ignoreCount: snapshot.ignoreCount,
-        ignoreWindow: snapshot.ignoreWindow,
-        ignoreUserCount: snapshot.ignoreUserCount,
-        ignoreUserWindow: snapshot.ignoreUserWindow,
-        ignoreState: snapshot.ignoreState,
-      },
-    ])
+    .values({
+      projectId,
+      type: "error",
+      ...restored,
+      status: snapshot.status,
+      resolvedAt: snapshot.resolvedAt === null ? null : toDate(snapshot.resolvedAt),
+      priority: snapshot.priority,
+      assigneeId: snapshot.assigneeId,
+      ignoreUntil: snapshot.ignoreUntil === null ? null : toDate(snapshot.ignoreUntil),
+      ignoreCount: snapshot.ignoreCount,
+      ignoreWindow: snapshot.ignoreWindow,
+      ignoreUserCount: snapshot.ignoreUserCount,
+      ignoreUserWindow: snapshot.ignoreUserWindow,
+      ignoreState: snapshot.ignoreState,
+    })
     .returning({ id: issues.id })
     .pipe(atDatabase)
   if (created === undefined) return yield* new UnavailableError({ reason: "Issue 写入没有返回行" })
   const newIssueId = yield* decodeIssueId(created.id)
+  if (snapshot.resolution !== null) {
+    const resolution = snapshot.resolution
+    yield* db
+      .insert(groupResolutions)
+      .values({
+        projectId,
+        issueId: newIssueId,
+        type: resolution.type,
+        actorId: resolution.actorId,
+        anchorAt: toDate(resolution.anchorAt),
+      })
+      .pipe(atDatabase)
+  }
+  const move = and(
+    eq(groupHashes.projectId, projectId),
+    eq(groupHashes.issueId, issueId),
+    inArray(groupHashes.id, [...selected]),
+  )
   yield* db
     .update(events)
-    .set({ issueId: created.id })
-    .where(eventWindow(projectId, parent.id, hashes))
-    .pipe(atDatabase)
-  yield* db
-    .update(groupHashes)
-    .set({ issueId: created.id })
+    .set({ issueId: newIssueId })
+    .from(groupHashes)
     .where(
       and(
-        eq(groupHashes.projectId, projectId),
-        eq(groupHashes.issueId, parent.id),
-        hashPairCondition(hashes),
+        move,
+        eq(events.projectId, projectId),
+        eq(events.issueId, issueId),
+        sql`${events.grouping}->>'strategy' = ${groupHashes.strategy} and ${events.grouping}->>'hash' = ${groupHashes.hash}`,
       ),
     )
     .pipe(atDatabase)
-  if (merge.releases.length > 0) {
-    yield* db
-      .insert(groupReleases)
-      .values(
-        merge.releases.map((release) => ({
-          issueId: created.id,
-          releaseId: release.releaseId,
-          environment: release.environment,
-          firstSeen: toDate(release.firstSeen),
-          lastSeen: toDate(release.lastSeen),
-        })),
-      )
-      .onConflictDoNothing()
-      .pipe(atDatabase)
-    for (const release of merge.releases) {
-      if (!release.newToParent) continue
-      yield* db
-        .delete(groupReleases)
-        .where(
-          and(
-            eq(groupReleases.issueId, parent.id),
-            eq(groupReleases.releaseId, release.releaseId),
-            eq(groupReleases.environment, release.environment),
-          ),
-        )
-        .pipe(atDatabase)
-    }
-  }
-  yield* db.delete(issueMerges).where(eq(issueMerges.childIssueId, mergedIssueId)).pipe(atDatabase)
+  yield* db.update(groupHashes).set({ issueId: newIssueId }).where(move).pipe(atDatabase)
   yield* db
-    .insert(issueRedirects)
-    .values({ previousIssueId: mergedIssueId, projectId, issueId: created.id })
-    .onConflictDoUpdate({
-      target: issueRedirects.previousIssueId,
-      set: { issueId: created.id, projectId },
-    })
+    .update(issueActionLog)
+    .set(actionOwner(newIssueId))
+    .where(
+      and(
+        eq(issueActionLog.projectId, projectId),
+        eq(issueActionLog.issueId, issueId),
+        inArray(issueActionLog.originHashId, [...selected]),
+      ),
+    )
     .pipe(atDatabase)
-  yield* recomputeIssueFromEvents(db, projectId, parent.id)
+  const singles = [moved, kept].flatMap((part) =>
+    part.length === 1 ? part.map((row) => row.hashId) : [],
+  )
+  if (singles.length > 0)
+    yield* db.delete(groupSummaries).where(inArray(groupSummaries.hashId, singles)).pipe(atDatabase)
+  yield* db.update(issues).set(remaining).where(issueTarget(projectId, issueId)).pipe(atDatabase)
   yield* recordApiAction(db, projectId, actorId, {
     type: "issues_unmerged",
     issueId,

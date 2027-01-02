@@ -14,7 +14,7 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
-import type { Db, TxDb } from "@watchpost/postgres"
+import type { Database, Db, TxDb } from "@watchpost/postgres"
 import type { Cursor, IssueId, Page, ProjectId } from "@watchpost/wire"
 import { Context, Layer, type Effect, type Option } from "effect"
 
@@ -22,8 +22,10 @@ import { expireSnoozes } from "./ignore.ts"
 import { listIssues } from "./list/query.ts"
 import { listMergedIssues, mergeIssues, resolveIssueId, unmergeIssue } from "./merge.ts"
 import type {
+  GroupHashId,
   Issue,
   IssueCategory,
+  IssueListCursor,
   IssueMergeResult,
   IssueOccurrence,
   IssuePriority,
@@ -112,7 +114,7 @@ export type IssueIgnoreInput = {
 }
 
 export type IssueReleaseInput = {
-  readonly issueId: IssueId
+  readonly hashId: GroupHashId
   readonly releaseId: string
   readonly environment: string
   readonly timestamp: number
@@ -135,14 +137,14 @@ export type IssueDetailOptions = TimeWindowOptions & {
 
 export type ListOptions = TimeWindowOptions & {
   readonly status: Option.Option<IssueStatus>
-  readonly releaseId: Option.Option<string>
+  readonly release: Option.Option<{ readonly id: string; readonly version: string }>
   readonly search: Option.Option<string>
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly environments: readonly string[]
   readonly sort: Option.Option<IssueSort>
   readonly trend: Option.Option<IssueTrendRange>
   readonly limit: number
-  readonly cursor: Option.Option<Cursor>
+  readonly cursor: Option.Option<IssueListCursor>
 }
 
 /** @effect-expect-leaking Db */
@@ -151,7 +153,11 @@ export class IssueStore extends Context.Service<
   {
     readonly record: (
       input: RecordInput,
-    ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, TxDb>
+    ) => Effect.Effect<
+      { readonly issueId: IssueId; readonly hashId: GroupHashId; readonly isNew: boolean },
+      IssueError,
+      TxDb
+    >
     readonly recordOccurrence: (
       input: RecordOccurrenceInput,
     ) => Effect.Effect<boolean, IssueError, TxDb>
@@ -168,7 +174,7 @@ export class IssueStore extends Context.Service<
     readonly list: (
       projectId: ProjectId,
       options: ListOptions,
-    ) => Effect.Effect<Page<Issue>, IssueError, Db>
+    ) => Effect.Effect<Page<Issue, IssueListCursor>, IssueError, Database>
     readonly tags: (
       projectId: ProjectId,
       issueId: IssueId,

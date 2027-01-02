@@ -11,7 +11,6 @@ export const userFeedback = snakeCase.table(
     projectId: text().notNull(),
     eventId: text().notNull(),
     associatedEventId: text(),
-    issueId: uuid(),
     source: text({ enum: FEEDBACK_SOURCE_VALUES }).notNull(),
     name: text(),
     email: text(),
@@ -40,9 +39,6 @@ export const userFeedback = snakeCase.table(
       table.receivedAt.desc(),
       table.id.desc(),
     ),
-    index("user_feedback_project_issue_idx")
-      .on(table.projectId, table.issueId, table.receivedAt.desc(), table.id.desc())
-      .where(sql`${table.issueId} is not null`),
     index("user_feedback_project_associated_event_idx")
       .on(table.projectId, table.associatedEventId)
       .where(sql`${table.associatedEventId} is not null`),

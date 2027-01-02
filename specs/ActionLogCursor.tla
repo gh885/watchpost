@@ -4,8 +4,6 @@ EXTENDS Naturals, Sequences, FiniteSets
 CONSTANTS
   Consumers,
   NumTx,
-  CommitWindow,
-  MaxTxDuration,
   BatchSize,
   RuleCreatedAt,
   MaxTime,
@@ -13,11 +11,9 @@ CONSTANTS
 
 ASSUME Consumers = {"worker", "alerts"}
 ASSUME NumTx \in Nat /\ NumTx >= 2
-ASSUME CommitWindow \in Nat /\ CommitWindow >= 1
-ASSUME MaxTxDuration \in Nat /\ MaxTxDuration < CommitWindow
 ASSUME BatchSize \in Nat /\ BatchSize >= 1
 ASSUME RuleCreatedAt \in Nat
-ASSUME MaxTime \in Nat /\ MaxTime > CommitWindow
+ASSUME MaxTime \in Nat /\ MaxTime > 0
 ASSUME MaxCrashes \in Nat
 
 TxIds == 1..NumTx
@@ -56,7 +52,7 @@ Eligible(c) ==
   { t \in TxIds :
       /\ txState[t] = "committed"
       /\ ~txPruned[t]
-      /\ txOccurredAt[t] + CommitWindow < now
+      /\ \A u \in 1..t : txState[u] # "open"
       /\ t > cursor[c]
   }
 
@@ -76,7 +72,7 @@ Init ==
 
 BeginTx ==
   /\ nextId <= NumTx
-  /\ now + CommitWindow < MaxTime
+  /\ now < MaxTime
   /\ txState' = [txState EXCEPT ![nextId] = "open"]
   /\ txOccurredAt' = [txOccurredAt EXCEPT ![nextId] = now]
   /\ nextId' = nextId + 1
@@ -84,7 +80,6 @@ BeginTx ==
 
 CommitTx(t) ==
   /\ txState[t] = "open"
-  /\ now - txOccurredAt[t] <= MaxTxDuration
   /\ txState' = [txState EXCEPT ![t] = "committed"]
   /\ UNCHANGED <<now, nextId, txOccurredAt, txPruned, cursor, batch, batchIdx, processed, alertHits, outboxCount, crashes>>
 
@@ -139,7 +134,6 @@ PruneOccurrence(t) ==
 
 Tick ==
   /\ now < MaxTime
-  /\ \A t \in TxIds : txState[t] = "open" => (now + 1) - txOccurredAt[t] <= MaxTxDuration
   /\ now' = now + 1
   /\ UNCHANGED <<nextId, txState, txOccurredAt, txPruned, cursor, batch, batchIdx, processed, alertHits, outboxCount, crashes>>
 

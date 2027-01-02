@@ -1,10 +1,10 @@
 import type { NotFoundError } from "@watchpost/failure"
-import { Database, Db } from "@watchpost/postgres"
+import { Database, Db, type TxDb } from "@watchpost/postgres"
 import type { Cursor, Page, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 
 import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../model.ts"
-import { executeClaimDueUptime, executeRecordUptimeCheck } from "./check.ts"
+import { executeClaimUptime, executeRecordUptimeCheck } from "./check.ts"
 import { listChecks, listIncidents, pruneHistory } from "./history.ts"
 import type {
   CreateUptimeMonitorInput,
@@ -37,8 +37,13 @@ export type ListUptimeIncidentsOptions = {
   readonly cursor: Option.Option<Cursor>
 }
 
+export type UptimeClaim =
+  | { readonly kind: "due"; readonly limit: number }
+  | { readonly kind: "backfill"; readonly monitorId: UptimeMonitorId }
+
 export type DueUptimeMonitor = {
   readonly id: UptimeMonitorId
+  readonly token: string
   readonly projectId: ProjectId
   readonly url: string
   readonly method: UptimeHttpMethod
@@ -50,7 +55,7 @@ export type DueUptimeMonitor = {
   readonly followRedirects: boolean
 }
 
-export type RecordUptimeCheckInput = {
+export type RecordUptimeCheckInput = Pick<DueUptimeMonitor, "token"> & {
   readonly monitorId: UptimeMonitorId
   readonly status: UptimeCheckStatus
   readonly reason: Option.Option<UptimeFailureReason>
@@ -83,7 +88,7 @@ export class UptimeMonitorStore extends Context.Service<
     readonly remove: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
-    ) => Effect.Effect<Pick<UptimeMonitor, "id" | "name">, MonitorStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Pick<UptimeMonitor, "id" | "name">, MonitorStoreError | NotFoundError, TxDb>
     readonly listChecks: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
@@ -94,9 +99,8 @@ export class UptimeMonitorStore extends Context.Service<
       monitorId: UptimeMonitorId,
       options: ListUptimeIncidentsOptions,
     ) => Effect.Effect<Page<UptimeIncident>, MonitorStoreError | NotFoundError, Db>
-    readonly claimDue: (
-      nowSeconds: number,
-      limit: number,
+    readonly claim: (
+      request: UptimeClaim,
     ) => Effect.Effect<readonly DueUptimeMonitor[], MonitorStoreError>
     readonly recordCheckResult: (
       input: RecordUptimeCheckInput,
@@ -123,9 +127,9 @@ export class UptimeMonitorStore extends Context.Service<
         remove: removeMonitor,
         listChecks,
         listIncidents,
-        claimDue: Effect.fn("UptimeMonitorStore.claimDue")(function* (nowSeconds, limit) {
+        claim: Effect.fn("UptimeMonitorStore.claim")(function* (request) {
           return yield* database.transaction(
-            Effect.flatMap(Db, (db) => executeClaimDueUptime(db, nowSeconds, limit)),
+            Effect.flatMap(Db, (db) => executeClaimUptime(db, request)),
           )
         }),
         recordCheckResult: Effect.fn("UptimeMonitorStore.recordCheckResult")(function* (input) {

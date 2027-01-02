@@ -7,6 +7,7 @@ import {
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/db"
 import { NotFoundError } from "@watchpost/failure"
+import { readSnapshot } from "@watchpost/postgres"
 import { DEFAULT_BREAKDOWN_SLICES } from "@watchpost/traces"
 import { TraceStore } from "@watchpost/traces/db"
 import { Effect, Option } from "effect"
@@ -64,7 +65,7 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
         })),
         nextOffset: page.nextOffset,
       }
-    })
+    }, readSnapshot)
 
     const loadTraceDetail = Effect.fnUntraced(function* (
       projectIds: readonly ProjectId[],
@@ -82,7 +83,7 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
         spans,
         errors,
       }
-    })
+    }, readSnapshot)
 
     return handlers.handleAll({
       listTraces: Effect.fn("traces.list")(function* ({ params: { projectId }, query }) {

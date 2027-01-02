@@ -1,0 +1,1 @@
+CREATE INDEX "spans_transaction_event_idx" ON "spans" ("project_id","transaction_event_id") WHERE "is_transaction";

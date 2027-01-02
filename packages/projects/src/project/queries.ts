@@ -1,8 +1,23 @@
-import { type Queryable, atDatabase } from "@watchpost/postgres"
+import { type Queryable, TxDb, atDatabase } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/wire"
 import { inArray } from "drizzle-orm"
 import { Effect } from "effect"
 
+import { enabledProject } from "./mutations.ts"
 import { projects } from "./schema.ts"
+
+export const lockEnabledProject = Effect.fn("projects.lockEnabled")(function* (
+  projectId: ProjectId,
+) {
+  const db = yield* TxDb
+  const [row] = yield* db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(enabledProject(projectId))
+    .for("share")
+    .pipe(atDatabase)
+  return row !== undefined
+})
 
 export const projectsByIds = Effect.fn("projects.byIds")(function* (
   db: Queryable,

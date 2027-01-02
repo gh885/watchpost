@@ -34,7 +34,7 @@ export const computeUserMisery = (miserableUsers: number, totalUsers: number): n
   totalUsers <= 0 ? 0 : (miserableUsers + MISERY_ALPHA) / (totalUsers + MISERY_ALPHA + MISERY_BETA)
 
 export const computeTpm = (count: number, windowSeconds: number): number =>
-  count <= 0 ? 0 : count / (Math.max(1, windowSeconds) / 60)
+  windowSeconds <= 0 ? 0 : (count * MINUTE_SECONDS) / windowSeconds
 
 export const computeFailureRate = (failureCount: number, total: number): number =>
   total <= 0 ? 0 : failureCount / total

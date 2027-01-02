@@ -1,5 +1,6 @@
 import { api, type ProjectId } from "@watchpost/contract"
 import { IssueStore } from "@watchpost/issues/db"
+import { Database } from "@watchpost/postgres"
 import type { ReleaseId } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { Effect, Option, Record } from "effect"
@@ -13,6 +14,7 @@ export const RELEASE_NOT_FOUND = "Release 不存在"
 export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers) =>
   Effect.gen(function* () {
     const store = yield* ReleaseStore
+    const database = yield* Database
     const issues = yield* IssueStore
 
     const releaseSubResource = <const K extends string, A, E, R>(
@@ -44,7 +46,7 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
         payload,
       }) {
         return yield* requireFound(
-          store.setStatus(projectId, version, payload.status),
+          database.transaction(store.setStatus(projectId, version, payload.status)),
           RELEASE_NOT_FOUND,
         )
       }),

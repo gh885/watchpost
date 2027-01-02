@@ -1,38 +1,26 @@
-import { events } from "@watchpost/eventstore/db"
+import { combineSql, containsPattern, dateRangeSql, relativeDateSql } from "@watchpost/postgres"
 import {
-  combineSql,
-  containsPattern,
-  dateRangeSql,
-  relativeDateSql,
-  type Queryable,
-} from "@watchpost/postgres"
-import {
-  and,
   eq,
-  exists,
   inArray,
   isNotNull,
   isNull,
-  notExists,
   notInArray,
   sql,
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm"
-import type { AnyPgColumn } from "drizzle-orm/pg-core"
+import { absurd } from "effect"
 
-import { eventTagColumn } from "../event-tag-columns.ts"
-import { issueOccurrences, issues } from "../schema.ts"
+import { issues } from "../schema.ts"
+import { issueSearchText } from "../search-text.ts"
 import type { IssueSearchComparisonOperator, IssueSearchCondition } from "../search/parse.ts"
+import type { FactCondition } from "./fact-conditions.ts"
 import type { IssueInsightFlags } from "./insights.ts"
-import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
+import type { IssueMetrics } from "./metrics.ts"
 
 export type ConditionContext = {
-  readonly db: Queryable
   readonly metrics: IssueMetrics
-  readonly startDate: Date
   readonly referenceDate: Date
-  readonly haystack: SQL
   readonly flags: IssueInsightFlags
 }
 
@@ -41,59 +29,6 @@ const nullableNotIn = (column: SQLWrapper, values: readonly string[]): SQL =>
     "and",
     values.map((value) => sql`${column} is distinct from ${value}`),
   )
-
-const tagMatch = (key: string, values: readonly string[]): SQL => {
-  const column = eventTagColumn(key)
-  if (column !== undefined) {
-    return combineSql(
-      "or",
-      values.map((value) => sql`${column} = ${value}`),
-    )
-  }
-  return combineSql(
-    "or",
-    values.map((value) => sql`${events.tags} ->> ${key} = ${value}`),
-  )
-}
-
-const tagCondition = (
-  context: ConditionContext,
-  condition: Extract<IssueSearchCondition, { kind: "tag" }>,
-): SQL => {
-  const matched = tagMatch(condition.key, condition.values)
-  const query = eventMatch(context.db, matched)
-  return condition.negated ? notExists(query) : exists(query)
-}
-
-const releaseCondition = (
-  context: ConditionContext,
-  condition: Extract<IssueSearchCondition, { kind: "release" }>,
-): SQL => {
-  const eventQuery = eventMatch(context.db, inArray(events.release, condition.values))
-  const occurrenceQuery = occurrenceMatch(
-    context.db,
-    inArray(issueOccurrences.release, condition.values),
-  )
-  return condition.negated
-    ? sql`(${notExists(eventQuery)} and ${notExists(occurrenceQuery)})`
-    : sql`(${exists(eventQuery)} or ${exists(occurrenceQuery)})`
-}
-
-const hasCondition = (
-  context: ConditionContext,
-  condition: Extract<IssueSearchCondition, { kind: "has" }>,
-): SQL => {
-  const column = eventTagColumn(condition.key)
-  const matched =
-    column === undefined
-      ? sql`${events.tags} ? ${condition.key} and coalesce(${events.tags} ->> ${condition.key}, '') <> ''`
-      : and(isNotNull(column), sql`${column} <> ''`)
-  const query = eventMatch(context.db, matched)
-  return condition.negated ? notExists(query) : exists(query)
-}
-
-const assigneeMatch = (value: string): SQL =>
-  value === "none" ? isNull(issues.assigneeId) : eq(issues.assigneeId, value)
 
 const assigneeCondition = (condition: Extract<IssueSearchCondition, { kind: "assignee" }>): SQL => {
   if (condition.negated) {
@@ -108,13 +43,10 @@ const assigneeCondition = (condition: Extract<IssueSearchCondition, { kind: "ass
   }
   return combineSql(
     "or",
-    condition.values.map((value) => assigneeMatch(value)),
+    condition.values.map((value) =>
+      value === "none" ? isNull(issues.assigneeId) : eq(issues.assigneeId, value),
+    ),
   )
-}
-
-const numericField = (context: ConditionContext, field: "times_seen" | "user_count"): SQL => {
-  if (field === "times_seen") return sql`${issues.count}`
-  return sql`case when ${issues.issueCategory} = 'performance' then (select count(distinct ${issueOccurrences.userKey})::int from ${issueOccurrences} where ${issueOccurrences.projectId} = ${issues.projectId} and ${issueOccurrences.issueId} = ${issues.id}) else (select count(distinct ${events.userKey})::int from ${events} where ${events.projectId} = ${issues.projectId} and ${events.issueId} = ${issues.id}) end`
 }
 
 const compare = (
@@ -135,43 +67,17 @@ const compare = (
       return sql`${expression} < ${value}`
     case "<=":
       return sql`${expression} <= ${value}`
-    default:
-      return sql`${expression} = ${value}`
   }
+  return absurd(operator)
 }
 
-const numericCondition = (
+export const buildCondition = (
   context: ConditionContext,
-  condition: Extract<IssueSearchCondition, { kind: "numeric" | "numeric-in" }>,
+  condition: Exclude<IssueSearchCondition, FactCondition>,
 ): SQL => {
-  const field = numericField(context, condition.field)
-  if (condition.kind === "numeric") return compare(field, condition.operator, condition.value)
-  const values = sql.join(
-    condition.values.map((value) => sql`${value}`),
-    sql`, `,
-  )
-  return condition.negated ? sql`${field} not in (${values})` : sql`${field} in (${values})`
-}
-
-const dateField = (field: "first_seen" | "last_seen"): AnyPgColumn =>
-  field === "first_seen" ? issues.firstSeen : issues.lastSeen
-
-const dateCondition = (
-  context: ConditionContext,
-  condition: Extract<IssueSearchCondition, { kind: "date-range" | "date-relative" }>,
-): SQL => {
-  const field = dateField(condition.field)
-  const expression =
-    condition.kind === "date-relative"
-      ? relativeDateSql(field, condition.sign, condition.seconds, context.referenceDate)
-      : dateRangeSql(field, condition.range)
-  return condition.negated ? sql`not (${expression})` : expression
-}
-
-export const buildCondition = (context: ConditionContext, condition: IssueSearchCondition): SQL => {
   switch (condition.kind) {
     case "text":
-      return sql`${context.haystack} like lower(${containsPattern(condition.value)})`
+      return sql`${issueSearchText(issues)} like lower(${containsPattern(condition.value)})`
     case "status":
       return condition.negated
         ? notInArray(issues.status, [...condition.values])
@@ -192,10 +98,6 @@ export const buildCondition = (context: ConditionContext, condition: IssueSearch
       return condition.negated
         ? notInArray(issues.issueType, [...condition.values])
         : inArray(issues.issueType, [...condition.values])
-    case "environment": {
-      const match = context.metrics.matchesScope(condition.values)
-      return condition.negated ? sql`not ${match}` : match
-    }
     case "assigned":
       return condition.negated ? isNull(issues.assigneeId) : isNotNull(issues.assigneeId)
     case "assignee":
@@ -203,20 +105,26 @@ export const buildCondition = (context: ConditionContext, condition: IssueSearch
     case "insight": {
       const expression =
         condition.flag === "new" ? context.flags.fresh : context.flags[condition.flag]
+      return condition.negated ? sql`not (${expression})` : sql`(${expression})`
+    }
+    case "numeric":
+    case "numeric-in": {
+      const field =
+        condition.field === "times_seen" ? sql<number>`${issues.count}` : context.metrics.users
+      if (condition.kind === "numeric") return compare(field, condition.operator, condition.value)
+      return condition.negated
+        ? notInArray(field, [...condition.values])
+        : inArray(field, [...condition.values])
+    }
+    case "date-range":
+    case "date-relative": {
+      const field = condition.field === "first_seen" ? issues.firstSeen : issues.lastSeen
+      const expression =
+        condition.kind === "date-relative"
+          ? relativeDateSql(field, condition.sign, condition.seconds, context.referenceDate)
+          : dateRangeSql(field, condition.range)
       return condition.negated ? sql`not (${expression})` : expression
     }
-    case "release":
-      return releaseCondition(context, condition)
-    case "tag":
-      return tagCondition(context, condition)
-    case "has":
-      return hasCondition(context, condition)
-    case "numeric":
-    case "numeric-in":
-      return numericCondition(context, condition)
-    case "date-range":
-    case "date-relative":
-      return dateCondition(context, condition)
   }
-  return sql`true`
+  return absurd(condition)
 }

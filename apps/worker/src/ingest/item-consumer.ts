@@ -1,5 +1,5 @@
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/db"
-import { CorruptError } from "@watchpost/failure"
+import { TimeoutError } from "@watchpost/failure"
 import {
   IngestItemPayloadSchema,
   type DataCategory,
@@ -12,26 +12,15 @@ import {
   type ItemDelivery,
   type OutcomeRecord,
 } from "@watchpost/inbox/db"
+import { commitIngest } from "@watchpost/ingest"
 import { CronMonitorStore } from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../queue/polling.ts"
-import { runWithLeaseTimeout } from "./failure.ts"
+import { runIngest } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
 import { recordInvalidOutcome } from "./outcomes.ts"
-
-class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
-  "ItemLeaseLost",
-  {},
-) {}
-
-type ItemProcessResult =
-  | { readonly kind: "lease_lost" }
-  | {
-      readonly kind: IngestItemPayload["kind"]
-      readonly outcome: Option.Option<OutcomeRecord>
-    }
 
 type ItemStores = {
   readonly attachments: AttachmentStore["Service"]
@@ -47,19 +36,15 @@ const categoryOfItem = (payload: IngestItemPayload): DataCategory =>
   })
 
 const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: ItemDelivery) {
-  const { payload } = delivery
-  if (IngestItemPayloadSchema.guards.attachment(payload)) {
-    if (Option.isNone(delivery.blob)) {
-      return yield* new CorruptError({ reason: "附件载荷缺少二进制内容" })
-    }
+  const { payload, blob } = delivery
+  if (blob !== undefined) {
     yield* stores.attachments.save({
       projectId: payload.projectId,
       eventId: payload.eventId,
-      issueId: Option.none(),
       name: payload.filename,
       type: payload.attachmentType,
       contentType: payload.contentType,
-      data: delivery.blob.value,
+      data: blob,
       receivedAt: payload.receivedAt,
     })
     return Option.none<OutcomeRecord>()
@@ -148,24 +133,16 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         )
 
       const execute = Effect.fn("ingest.item.process")(function* (delivery: ItemDelivery) {
-        return yield* runWithLeaseTimeout(
-          database
-            .transaction(
-              Effect.gen(function* () {
-                const outcome = yield* saveItemInTx(stores, delivery)
-                const completed = yield* queue.complete(delivery)
-                if (!completed) return yield* new ItemLeaseLost()
-                return { kind: delivery.payload.kind, outcome } satisfies ItemProcessResult
-              }),
-            )
-            .pipe(
-              Effect.catchTag("ItemLeaseLost", () =>
-                Effect.succeed<ItemProcessResult>({ kind: "lease_lost" }),
-              ),
+        return yield* runIngest(
+          commitIngest(
+            database,
+            delivery.payload.projectId,
+            Option.some(queue.complete(delivery)),
+            saveItemInTx(stores, delivery).pipe(
+              Effect.map((outcome) => ({ kind: delivery.payload.kind, outcome })),
             ),
+          ),
           {
-            leaseSeconds: options.leaseSeconds,
-            timeoutReason: "入站项处理超时",
             errorMessage: "入站项处理失败",
             logContext: {
               itemType: delivery.payload.kind,
@@ -186,7 +163,9 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         maxAttempts: options.maxAttempts,
         backoffCapSeconds: options.retryBackoffCapSeconds,
         concurrency: options.concurrency,
-        claim: (limit) => queue.claim(options.leaseSeconds, limit),
+        leaseSeconds: options.leaseSeconds,
+        timeoutFailure: new TimeoutError({ reason: "入站项处理超时" }),
+        claim: queue.claim,
         execute,
         exhaust: queue.exhaust,
         complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),
@@ -194,7 +173,7 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
         completedMetric: (value) => value.kind,
         onCompleted: (delivery, value) =>
           Effect.gen(function* () {
-            if (value.kind !== "lease_lost" && Option.isSome(value.outcome)) {
+            if ("outcome" in value && Option.isSome(value.outcome)) {
               yield* recorded
                 .record(delivery.payload.projectId, delivery.payload.receivedAt, [
                   value.outcome.value,
