@@ -1,4 +1,4 @@
-import type { CorruptError, UnavailableError } from "@watchpost/failure"
+import { CorruptError, type UnavailableError } from "@watchpost/failure"
 import {
   Db,
   TxDb,
@@ -14,13 +14,14 @@ import {
   whenSome,
 } from "@watchpost/postgres"
 import type { IssueActivityCursor, IssueId, Page, ProjectId } from "@watchpost/wire"
-import { and, asc, eq, lt, ne, sql } from "drizzle-orm"
+import { and, asc, eq, getTableName, gt, inArray, lt, lte, ne, sql } from "drizzle-orm"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Layer, Option, Predicate, Schema } from "effect"
 
 import {
+  ACTION_CONSUMER_VALUES,
+  type ActionConsumer,
   type ActionPosition,
-  COMMIT_WINDOW_SECONDS,
   OCCURRENCE_ACTION_TYPES,
   type RecordedAction,
   RecordedActionSchema,
@@ -62,21 +63,52 @@ const decodeActionRows = (rows: readonly ActionRow[]) =>
     })),
   )
 
-const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
-  const db = yield* Db
-  const rows = yield* db
-    .select(actionProjection)
-    .from(issueActionLog)
-    .where(
-      and(
-        sql`${issueActionLog.occurredAt} < now() - ${COMMIT_WINDOW_SECONDS} * interval '1 second'`,
-        whenSome(options.cursor, (p) => sql`${issueActionLog.id} > ${p.id}`),
-      ),
+const settleSequenceGaps = Effect.fnUntraced(function* () {
+  const db = yield* TxDb
+  yield* db.execute(sql`savepoint action_log_barrier`).pipe(atDatabase)
+  const barrier = yield* db
+    .execute(
+      sql`select set_config('lock_timeout', '100ms', true)
+          from pg_sequence
+          where seqrelid = pg_get_serial_sequence(${getTableName(issueActionLog)}, ${issueActionLog.id.name})::regclass
+            and seqcache = 1 and seqincrement = 1 and not seqcycle
+            and current_setting('transaction_isolation') = 'read committed'`,
     )
-    .orderBy(asc(issueActionLog.id))
-    .limit(options.limit)
     .pipe(atDatabase)
-  return yield* decodeActionRows(rows)
+  if (barrier.rows.length !== 1) {
+    return yield* new CorruptError({
+      reason: "活动流需要 READ COMMITTED 和步长、缓存均为 1 的非循环序列",
+    })
+  }
+  yield* db.execute(sql`lock table ${issueActionLog} in share mode`).pipe(atDatabase)
+  yield* db.execute(sql`rollback to savepoint action_log_barrier`).pipe(atDatabase)
+  return yield* db
+    .execute(sql`release savepoint action_log_barrier`)
+    .pipe(atDatabase, Effect.asVoid)
+})
+
+const read = Effect.fn("ActionLog.read")(function* ({ cursor, limit }: ReadOptions) {
+  const db = yield* TxDb
+  const after = Option.match(cursor, { onNone: () => 0, onSome: (position) => position.id })
+  const selectBatch = (through: Option.Option<number>) =>
+    db
+      .select(actionProjection)
+      .from(issueActionLog)
+      .where(
+        and(
+          gt(issueActionLog.id, after),
+          whenSome(through, (id) => lte(issueActionLog.id, id)),
+        ),
+      )
+      .orderBy(asc(issueActionLog.id))
+      .limit(limit)
+      .pipe(atDatabase)
+  const rows = yield* selectBatch(Option.none())
+  const last = rows.at(-1)
+  if (last === undefined || last.id === after + rows.length) return yield* decodeActionRows(rows)
+  yield* settleSequenceGaps()
+  const settled = yield* selectBatch(Option.some(last.id))
+  return yield* decodeActionRows(settled)
 })
 
 const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
@@ -150,18 +182,18 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
   return counts
 })
 
-const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string) {
+const consumerLockKey = (name: ActionConsumer) => sql`hashtextextended(${`action-log:${name}`}, 0)`
+
+const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: ActionConsumer) {
   const db = yield* TxDb
   const result = yield* db
-    .execute(
-      sql`select pg_try_advisory_xact_lock(hashtextextended(${`action-log:${name}`}, 0)) as locked`,
-    )
+    .execute(sql`select pg_try_advisory_xact_lock(${consumerLockKey(name)}) as locked`)
     .pipe(atDatabase)
   const rows = yield* decodeRows(Schema.Struct({ locked: Schema.Boolean }))(result.rows)
   return rows.some((row) => row.locked)
 })
 
-const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
+const cursor = Effect.fn("ActionLog.cursor")(function* (name: ActionConsumer) {
   const db = yield* Db
   const [row] = yield* db
     .select({
@@ -175,9 +207,12 @@ const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
   return Option.fromUndefinedOr(row)
 })
 
-const advance = Effect.fn("ActionLog.advance")(function* (name: string, position: ActionPosition) {
+const advance = Effect.fn("ActionLog.advance")(function* (
+  name: ActionConsumer,
+  position: ActionPosition,
+) {
   const values = { occurredAt: toDate(position.occurredAt), actionId: position.id }
-  const db = yield* Db
+  const db = yield* TxDb
   yield* db
     .insert(actionLogCursors)
     .values({ name, ...values })
@@ -189,8 +224,9 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .pipe(atDatabase)
 })
 
-const reset = Effect.fn("ActionLog.reset")(function* (name: string) {
-  const db = yield* Db
+const reset = Effect.fn("ActionLog.reset")(function* (name: ActionConsumer) {
+  const db = yield* TxDb
+  yield* db.execute(sql`select pg_advisory_xact_lock(${consumerLockKey(name)})`).pipe(atDatabase)
   const result = yield* db
     .delete(actionLogCursors)
     .where(eq(actionLogCursors.name, name))
@@ -203,10 +239,15 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   batchSize?: number,
 ) {
   const db = yield* Db
+  const consumedThrough = db
+    .select({ id: sql`min(${actionLogCursors.actionId})` })
+    .from(actionLogCursors)
+    .where(inArray(actionLogCursors.name, ACTION_CONSUMER_VALUES))
+    .having(sql`count(*) = ${ACTION_CONSUMER_VALUES.length}`)
   return yield* deleteInBatches(
     db,
     issueActionLog,
-    sql`${eq(issueActionLog.type, "event_counted")} and ${lt(issueActionLog.occurredAt, before)}`,
+    sql`${eq(issueActionLog.type, "event_counted")} and ${lt(issueActionLog.occurredAt, before)} and ${lte(issueActionLog.id, consumedThrough)}`,
     batchSize ?? 1000,
   )
 })
@@ -234,23 +275,25 @@ export class ActionLog extends Context.Service<
   {
     readonly read: (
       options: ReadOptions,
-    ) => Effect.Effect<readonly RecordedAction[], ActionError, Db>
+    ) => Effect.Effect<readonly RecordedAction[], ActionError, TxDb>
     readonly listForIssue: (
       projectId: ProjectId,
       issueId: IssueId,
       limit: number,
       cursor: Option.Option<IssueActivityCursor>,
     ) => Effect.Effect<Page<RecordedAction, IssueActivityCursor>, ActionError, Db>
-    readonly lockConsumer: (name: string) => Effect.Effect<boolean, ActionError, TxDb>
-    readonly cursor: (name: string) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
+    readonly lockConsumer: (name: ActionConsumer) => Effect.Effect<boolean, ActionError, TxDb>
+    readonly cursor: (
+      name: ActionConsumer,
+    ) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
     readonly countOccurrencesBatch: (
       queries: readonly OccurrenceCountQuery[],
     ) => Effect.Effect<readonly number[], ActionError, Db>
     readonly advance: (
-      name: string,
+      name: ActionConsumer,
       position: ActionPosition,
-    ) => Effect.Effect<void, ActionError, Db>
-    readonly reset: (name: string) => Effect.Effect<boolean, ActionError, Db>
+    ) => Effect.Effect<void, ActionError, TxDb>
+    readonly reset: (name: ActionConsumer) => Effect.Effect<boolean, ActionError, TxDb>
     readonly pruneOccurrences: (
       before: Date,
       batchSize?: number,

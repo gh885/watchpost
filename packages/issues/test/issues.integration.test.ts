@@ -8,7 +8,7 @@ import { type Cursor, type IssueId, ProjectIdSchema, type ProjectId } from "@wat
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
+import { ACTION_CONSUMER_VALUES } from "../src/action-log/model.ts"
 import {
   ActionLog,
   IssueStore,
@@ -800,73 +800,61 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
     )
   })
 
-  describe("ActionLog 数据库时钟提交窗口与纯 id 游标", () => {
-    test.effect(
-      "未跨过 COMMIT_WINDOW_SECONDS 前不可见，越过数据库时钟窗口后读出且推进游标不重读",
-      () =>
-        Effect.gen(function* () {
-          const store = yield* IssueStore
-          const log = yield* ActionLog
-          const db = yield* Db
-          const pid = projectId("501")
+  describe("ActionLog 提交顺序与纯 id 游标", () => {
+    test.effect("已提交事实可立即读取，游标推进后不重读，清理不越过最慢消费者", () =>
+      Effect.gen(function* () {
+        const store = yield* IssueStore
+        const log = yield* ActionLog
+        const pid = projectId("501")
 
-          const { issueId } = yield* inTx(
-            store.record(
-              makeRecord({
-                projectId: pid,
-                hash: "action-log-hash",
-                eventId: eventId(501),
-                timestamp: 1_700_005_000,
-              }),
-            ),
-          )
+        const { issueId } = yield* inTx(
+          store.record(
+            makeRecord({
+              projectId: pid,
+              hash: "action-log-hash",
+              eventId: eventId(501),
+              timestamp: 1_700_005_000,
+            }),
+          ),
+        )
 
-          assert.strictEqual((yield* log.read({ cursor: Option.none(), limit: 50 })).length, 0)
+        const firstBatch = yield* inTx(log.read({ cursor: Option.none(), limit: 50 }))
+        assert.deepStrictEqual(
+          firstBatch.map((item) => item.action.type),
+          ["event_counted", "issue_created"],
+        )
 
-          yield* db
-            .execute(
-              sql`UPDATE issue_action_log
-                    SET occurred_at = now() - make_interval(secs => ${COMMIT_WINDOW_SECONDS + 1})
-                    WHERE issue_id = ${issueId}::uuid`,
-            )
-            .pipe(Effect.orDie)
+        const lastPosition = firstBatch.at(-1)?.position
+        assert.isDefined(lastPosition, "未读到事实流位置")
+        const [firstConsumer, secondConsumer] = ACTION_CONSUMER_VALUES
+        yield* inTx(log.advance(firstConsumer, lastPosition))
 
-          const firstBatch: readonly RecordedAction[] = yield* log.read({
-            cursor: Option.none(),
-            limit: 50,
-          })
-          assert.deepStrictEqual(
-            firstBatch.map((item) => item.action.type),
-            ["event_counted", "issue_created"],
-          )
+        const savedCursor = yield* log.cursor(firstConsumer)
+        assert.isTrue(Option.isSome(savedCursor))
+        assert.strictEqual((yield* inTx(log.read({ cursor: savedCursor, limit: 50 }))).length, 0)
 
-          const lastPosition = firstBatch.at(-1)?.position
-          assert.isDefined(lastPosition, "未读到事实流位置")
-          yield* log.advance("test-consumer", lastPosition)
+        const baseSeconds = yield* readPgEpochSeconds()
+        const window = {
+          throughId: lastPosition.id,
+          since: baseSeconds - 10,
+          environment: Option.none<string>(),
+        }
+        assert.deepStrictEqual(
+          yield* log.countOccurrencesBatch([window, { ...window, since: baseSeconds }]),
+          [1, 0],
+        )
 
-          const savedCursor = yield* log.cursor("test-consumer")
-          assert.isTrue(Option.isSome(savedCursor))
-          assert.strictEqual((yield* log.read({ cursor: savedCursor, limit: 50 })).length, 0)
-
-          const baseSeconds = yield* readPgEpochSeconds()
-          const window = {
-            throughId: lastPosition.id,
-            since: baseSeconds - 10,
-            environment: Option.none<string>(),
-          }
-          assert.deepStrictEqual(
-            yield* log.countOccurrencesBatch([window, { ...window, since: baseSeconds }]),
-            [1, 0],
-          )
-
-          assert.strictEqual(yield* log.pruneOccurrences(toDate(baseSeconds)), 1)
-          assert.deepStrictEqual(yield* log.countOccurrencesBatch([window]), [0])
-          const keptActions = yield* readAllActionsForIssue(issueId)
-          assert.deepStrictEqual(
-            keptActions.map((item) => item.type),
-            ["issue_created"],
-          )
-        }),
+        const cutoff = toDate(baseSeconds + 1)
+        assert.strictEqual(yield* log.pruneOccurrences(cutoff), 0)
+        yield* inTx(log.advance(secondConsumer, lastPosition))
+        assert.strictEqual(yield* log.pruneOccurrences(cutoff), 1)
+        assert.deepStrictEqual(yield* log.countOccurrencesBatch([window]), [0])
+        const keptActions = yield* readAllActionsForIssue(issueId)
+        assert.deepStrictEqual(
+          keptActions.map((item) => item.type),
+          ["issue_created"],
+        )
+      }),
     )
   })
 

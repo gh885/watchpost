@@ -74,7 +74,8 @@ export const ActionPositionSchema = Schema.Struct({
 }).annotate({ identifier: "ActionPosition", title: "操作位置", description: "操作日志的分页位置" })
 export type ActionPosition = typeof ActionPositionSchema.Type
 
-export const COMMIT_WINDOW_SECONDS = 5
+export const ACTION_CONSUMER_VALUES = ["worker", "alerts"] as const
+export type ActionConsumer = (typeof ACTION_CONSUMER_VALUES)[number]
 
 export const RecordedActionSchema = Schema.Struct({
   position: ActionPositionSchema,

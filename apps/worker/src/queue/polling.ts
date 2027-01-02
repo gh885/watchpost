@@ -1,4 +1,4 @@
-import type { RecordedAction } from "@watchpost/issues"
+import type { ActionConsumer, RecordedAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
 import {
@@ -104,7 +104,7 @@ const runPollLoop = <E, R>(
   })
 
 export const actionLogConsumer = <A, E, R>(options: {
-  readonly consumerName: string
+  readonly consumerName: ActionConsumer
   readonly span: string
   readonly errorMessage: string
   readonly doneMessage: string

@@ -12,7 +12,9 @@
 
 ## 活动流消费取舍
 
-参考 Sentry `src/sentry/post_process_forwarder/post_process_forwarder.py` 的“先处理后提交 offset”；不沿用 Kafka 分区分配与 Arroyo，改由 PostgreSQL 事务级 advisory lock 协调同名消费者。每批业务写入与游标同事务，空闲等待与日志/指标在提交后执行；同名消费者串行，不承诺增加 Worker 即提高该活动流吞吐。提交窗口假设仍须满足，消费者不得把外部 I/O 或无限批量引入持锁事务。
+参考 Sentry `src/sentry/post_process_forwarder/post_process_forwarder.py` 的“先处理后提交 offset”；不沿用 Kafka 分区分配与 Arroyo，改由 PostgreSQL 事务级 advisory lock 串行化同名消费者的处理与游标重置。每批业务写入与游标同事务，禁止在事务内引入外部 I/O 或无限批量。过期计数事实只清理至所有消费者都已提交的位置；缺少任一游标时暂停清理。
+
+序列取号不代表提交。活动流必须使用 `READ COMMITTED`，只在插入时由默认序列取号（`CACHE 1`，不预取、不回拨）。连续批次直接消费；遇到空洞时用短暂的 `SHARE` 表锁等已取号的写事务结束，回滚到保存点释放锁，再用新快照重读至首读上界。不能把重读范围延伸至新写入，否则又会遇到未经确认的空洞。锁等待超时则整批回滚重试，不凭事实年龄跳过空洞。
 
 ## 删除与审计
 
