@@ -1,5 +1,5 @@
 import { ProjectIdSchema } from "@watchpost/wire"
-import { Schema } from "effect"
+import { Schema, SchemaGetter } from "effect"
 
 export const RAW_EVENT_VERSION = "1"
 
@@ -24,6 +24,16 @@ export const TimestampSchema = Schema.Finite.check(
   Schema.isBetween({ minimum: 0, maximum: 253402300799 }),
 ).annotate({ identifier: "Timestamp", title: "时间戳", description: "Unix 秒级时间戳" })
 export type Timestamp = typeof TimestampSchema.Type
+
+export const TimestampInputSchema = Schema.Union([
+  TimestampSchema,
+  Schema.String.pipe(
+    Schema.decodeTo(TimestampSchema, {
+      decode: SchemaGetter.transform((value: string) => Date.parse(value) / 1000),
+      encode: SchemaGetter.transform((value: Timestamp) => String(value)),
+    }),
+  ),
+])
 
 export const TraceContextSchema = Schema.Struct({
   trace_id: Schema.optionalKey(Schema.String),

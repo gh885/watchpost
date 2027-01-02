@@ -20,6 +20,24 @@ export const computeClockDrift = (sentAt: Option.Option<number>, receivedAt: num
   return Math.abs(drift) >= MINIMUM_CLOCK_DRIFT_SECONDS ? drift : 0
 }
 
+const parseRawTimestampMs = (value: unknown): Option.Option<number> => {
+  if (typeof value === "number")
+    return Number.isFinite(value) ? Option.some(value * 1000) : Option.none()
+  if (typeof value !== "string") return Option.none()
+  const trimmed = value.trim()
+  if (trimmed === "") return Option.none()
+  return Option.map(DateTime.make(trimmed), DateTime.toEpochMillis)
+}
+
+const shiftRawTimestamp = (value: unknown, drift: number): unknown => {
+  const parsed = parseRawTimestampMs(value)
+  if (Option.isNone(parsed)) return value
+  const shiftedMs = parsed.value + drift * 1000
+  if (typeof value === "number") return shiftedMs / 1000
+  const shifted = new Date(shiftedMs)
+  return Number.isFinite(shifted.getTime()) ? shifted.toISOString() : value
+}
+
 const shiftSpan = (span: Span, drift: number): Span => ({
   ...span,
   start_timestamp: span.start_timestamp + drift,
@@ -28,9 +46,8 @@ const shiftSpan = (span: Span, drift: number): Span => ({
 
 const shiftBreadcrumb = (item: unknown, drift: number): unknown => {
   if (!Predicate.isObject(item)) return item
-  const ts = item.timestamp
-  if (typeof ts !== "number" || !Number.isFinite(ts)) return item
-  return { ...item, timestamp: ts + drift }
+  if (Option.isNone(parseRawTimestampMs(item.timestamp))) return item
+  return { ...item, timestamp: shiftRawTimestamp(item.timestamp, drift) }
 }
 
 const shiftRawBreadcrumbs = (raw: RawEvent, drift: number): RawEvent => {
@@ -57,12 +74,12 @@ const shiftRawSpan = (item: unknown, drift: number): unknown => {
   if (!Predicate.isObject(item)) return item
   const start = item.start_timestamp
   const end = item.timestamp
-  const shiftStart = typeof start === "number" && Number.isFinite(start)
-  const shiftEnd = typeof end === "number" && Number.isFinite(end)
+  const shiftStart = Option.isSome(parseRawTimestampMs(start))
+  const shiftEnd = Option.isSome(parseRawTimestampMs(end))
   if (!shiftStart && !shiftEnd) return item
   const shifted = { ...item }
-  if (shiftStart) shifted.start_timestamp = start + drift
-  if (shiftEnd) shifted.timestamp = end + drift
+  if (shiftStart) shifted.start_timestamp = shiftRawTimestamp(start, drift)
+  if (shiftEnd) shifted.timestamp = shiftRawTimestamp(end, drift)
   return shifted
 }
 

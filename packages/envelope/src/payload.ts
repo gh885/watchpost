@@ -2,7 +2,7 @@ import {
   EventIdSchema,
   EventSchema,
   EventTypeSchema,
-  TimestampSchema,
+  TimestampInputSchema,
   type Event,
   type EventId,
   type EventType,
@@ -55,8 +55,8 @@ const traceSchema = Schema.Struct(
 
 const spanPayloadSchema = Schema.Struct({
   span_id: Schema.String,
-  start_timestamp: TimestampSchema,
-  timestamp: TimestampSchema,
+  start_timestamp: TimestampInputSchema,
+  timestamp: TimestampInputSchema,
   trace_id: discardInvalid(Schema.String),
   parent_span_id: discardInvalid(Schema.String),
   op: discardInvalid(Schema.String),
@@ -144,6 +144,8 @@ const payloadSchema = Schema.Struct({
   ...discardInvalidFields(EventSchema.fields),
   type: Schema.optionalKey(payloadType),
   event_id: Schema.optionalKey(EventIdSchema),
+  timestamp: discardInvalid(TimestampInputSchema),
+  start_timestamp: discardInvalid(TimestampInputSchema),
   message: discardInvalid(Schema.Union([Schema.String, messageSchema])),
   logentry: discardInvalid(messageSchema),
   exception: discardInvalid(exceptionSchema),

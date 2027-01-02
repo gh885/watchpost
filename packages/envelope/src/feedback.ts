@@ -4,10 +4,10 @@ import {
   MAX_ENVIRONMENT_LENGTH,
   MAX_FUTURE_SECONDS,
   MAX_RELEASE_VERSION_LENGTH,
-  TimestampSchema,
+  TimestampInputSchema,
   type EventId,
 } from "@watchpost/events"
-import { Clock, Effect, Option, Schema, SchemaGetter } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
@@ -52,18 +52,6 @@ export type DecodedFeedback = {
 }
 
 const decodeEventIdOption = Schema.decodeUnknownOption(EventIdSchema)
-const decodeTimestampOption = Schema.decodeUnknownOption(TimestampSchema)
-
-const TimestampInputSchema = Schema.Union([
-  Schema.Finite,
-  Schema.String.pipe(
-    Schema.decodeTo(Schema.Finite, {
-      decode: SchemaGetter.transform((value: string) => Date.parse(value) / 1000),
-      encode: SchemaGetter.transform((value: number) => String(value)),
-    }),
-    Schema.check(Schema.makeFilter((value: number) => Number.isFinite(value))),
-  ),
-])
 const decodeTimestampInput = Schema.decodeUnknownOption(TimestampInputSchema)
 
 const NonEmptyMessageSchema = Schema.Trim.pipe(Schema.check(Schema.isMinLength(1)))
@@ -99,7 +87,7 @@ const normalizeEventId = (value: unknown): Option.Option<EventId> =>
   Option.flatMap(decodeNormalizedCompactText(value), decodeEventIdOption)
 
 const parseTimestamp = (value: unknown, nowSeconds: number): number => {
-  const decoded = Option.flatMap(decodeTimestampInput(value), decodeTimestampOption)
+  const decoded = decodeTimestampInput(value)
   if (Option.isNone(decoded)) return nowSeconds
   return Math.min(decoded.value, nowSeconds + MAX_FUTURE_SECONDS)
 }

@@ -35,7 +35,10 @@ export const readEvent = Effect.fnUntraced(function* (
     readonly sentAt: Option.Option<number>
   },
 ) {
-  const decoded = yield* decodeEvent(envelope).pipe(
+  const drift = computeClockDrift(options.sentAt, options.receivedAt)
+  const decoded = yield* decodeEvent(envelope, {
+    defaultTimestamp: options.receivedAt - drift,
+  }).pipe(
     Effect.mapError(
       ({ reason }) => new InvalidPayload({ detail: PAYLOAD_ERROR_DETAIL[reason], reason }),
     ),
@@ -44,7 +47,6 @@ export const readEvent = Effect.fnUntraced(function* (
   if (!withinLimit(decoded.value.raw, options.maxEventBytes)) {
     return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: options.maxEventBytes })
   }
-  const drift = computeClockDrift(options.sentAt, options.receivedAt)
   const parsed = parseEvent(decoded.value.event, options.receivedAt, drift)
   if (Result.isFailure(parsed)) {
     return yield* new InvalidPayload({

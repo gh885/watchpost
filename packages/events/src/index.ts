@@ -41,6 +41,7 @@ export {
   SpanSchema,
   StacktraceSchema,
   TRACE_ID_PATTERN,
+  TimestampInputSchema,
   TimestampSchema,
   TraceContextSchema,
   TraceIdSchema,
