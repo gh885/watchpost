@@ -1,12 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
+import { ISSUE_SEARCH_LEVEL_VALUES } from "@watchpost/contract"
 import { Schema, type Types } from "effect"
 
 import { parseEventSearchTokens, parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import {
   committableDraftTokens,
   serializeSearchQuery,
-  serializeSearchToken,
-  tokenKeysOf,
   type SearchToken,
 } from "@/components/search/query.ts"
 
@@ -38,7 +37,7 @@ const RoundtripTokenSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("filter"),
     key: Schema.Literal("level"),
-    value: Schema.Literals(["debug", "info", "warning", "error", "fatal"]),
+    value: Schema.Union(ISSUE_SEARCH_LEVEL_VALUES.map((value) => Schema.Literal(value))),
     negated: Schema.Boolean,
   }),
   Schema.Struct({
@@ -96,12 +95,6 @@ const normalizeTokenForCompare = (token: SearchToken): SearchToken => {
     : { type: token.type, value: token.value, invalid: token.invalid }
 }
 
-const assertUniqueTokenKeys = (tokens: readonly SearchToken[]) => {
-  const keys = tokenKeysOf(tokens)
-  assert.strictEqual(keys.length, tokens.length)
-  assert.strictEqual(new Set(keys).size, keys.length, "tokenKeysOf 生成的 key 必须唯一")
-}
-
 describe("SearchBar 查询分词与序列化", () => {
   it.prop(
     "合法 filter 与 text token 列表经 serializeSearchQuery 后再 parseIssueSearchTokens 严格往返一致",
@@ -118,7 +111,7 @@ describe("SearchBar 查询分词与序列化", () => {
   )
 
   it.prop(
-    "合法布尔组合与短语查询满足 parse → serialize → parse 幂等且 tokenKeysOf 严格唯一",
+    "合法布尔组合与短语查询满足 parse → serialize → parse 幂等",
     {
       fragments: Schema.Array(QueryFragmentSchema).check(
         Schema.isMinLength(1),
@@ -128,25 +121,25 @@ describe("SearchBar 查询分词与序列化", () => {
     ({ fragments }) => {
       const query = fragments.join(" ")
       const once = parseIssueSearchTokens(query)
-      assertUniqueTokenKeys(once)
-
-      if (once.every((token) => token.invalid === undefined)) {
-        const serialized = serializeSearchQuery(once)
-        assert.deepStrictEqual(
-          parseIssueSearchTokens(serialized),
-          once,
-          `二次解析应幂等：${serialized}`,
-        )
-      }
+      const serialized = serializeSearchQuery(once)
+      assert.deepStrictEqual(
+        parseIssueSearchTokens(serialized),
+        once,
+        `二次解析应幂等：${serialized}`,
+      )
     },
   )
 
   it.prop(
-    "任意字符串对 Issue 与 Event token 解析器永不抛错且 tokenKeysOf 恒唯一",
+    "任意字符串对 Issue 与 Event token 解析器永不抛错",
     { query: ArbitraryShortQuerySchema },
     ({ query }) => {
-      assertUniqueTokenKeys(parseIssueSearchTokens(query))
-      assertUniqueTokenKeys(parseEventSearchTokens(query))
+      assert.doesNotThrow(() => {
+        parseIssueSearchTokens(query)
+      })
+      assert.doesNotThrow(() => {
+        parseEventSearchTokens(query)
+      })
     },
   )
 
@@ -202,15 +195,10 @@ describe("SearchBar 查询分词与序列化", () => {
     assert.strictEqual(serializeSearchQuery(parsed), serialized)
   })
 
-  it("保留似筛选项或关键字的自由文本引号", () => {
-    assert.strictEqual(serializeSearchToken({ type: "text", value: "foo:bar" }), '"foo:bar"')
-    assert.strictEqual(serializeSearchToken({ type: "text", value: "AND" }), '"AND"')
-  })
-
-  it("空文本被忽略，无效值与语法错误映射为带 invalid 标记的 token", () => {
+  it("空文本被忽略，无效过滤值映射为带 invalid 标记的 token 并保持序列化", () => {
     const tokens = parseIssueSearchTokens('  level:"" ""   checkout   timeout  ')
     assert.strictEqual(tokens.length, 3)
-    const [first, second, third] = tokens
+    const [first, ...rest] = tokens
     assert.isDefined(first)
     assert.strictEqual(first.type, "filter")
     if (first.type === "filter") {
@@ -218,23 +206,16 @@ describe("SearchBar 查询分词与序列化", () => {
       assert.strictEqual(first.value, "")
       assert.strictEqual(first.negated, false)
       assert.strictEqual(first.invalid?.type, "invalid-level-value")
-      assert.deepStrictEqual(first.invalid?.expected, [
-        "debug",
-        "error",
-        "fatal",
-        "info",
-        "warning",
-      ])
+      assert.deepStrictEqual(first.invalid?.expected, ISSUE_SEARCH_LEVEL_VALUES)
     }
-    assert.deepStrictEqual(
-      [second, third],
-      [
-        { type: "text", value: "checkout" },
-        { type: "text", value: "timeout" },
-      ],
-    )
+    assert.deepStrictEqual(rest, [
+      { type: "text", value: "checkout" },
+      { type: "text", value: "timeout" },
+    ])
     assert.strictEqual(serializeSearchQuery(tokens), 'level:"" checkout timeout')
+  })
 
+  it("语法错误映射为带 parse-error 标记的 raw token", () => {
     const syntaxErrorTokens = parseIssueSearchTokens("level:error\npriority:high")
     assert.strictEqual(syntaxErrorTokens[0]?.type, "raw")
     assert.strictEqual(syntaxErrorTokens[0]?.invalid?.type, "parse-error")

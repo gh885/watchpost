@@ -9,7 +9,7 @@ import {
   makeEventId,
   messagePayload,
 } from "../shared/envelope.ts"
-import { sumUsageBuckets } from "../shared/usage.ts"
+import { sumUsageBuckets, usageTotalsByOutcome } from "../shared/usage.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 withEndToEnd(
@@ -82,11 +82,7 @@ withEndToEnd(
           params: { organizationId: tenant.organizationId },
           query: { groupBy: ["outcome"] },
         })
-        const byOutcome = new Map(
-          organizationUsage.groups.flatMap((group) =>
-            Option.isSome(group.outcome) ? [[group.outcome.value, group.totals] as const] : [],
-          ),
-        )
+        const byOutcome = usageTotalsByOutcome(organizationUsage.groups)
         assert.strictEqual(byOutcome.get("accepted"), 1)
         assert.strictEqual(byOutcome.get("rate_limited"), 1)
         assert.strictEqual(byOutcome.get("client_discard"), 3)

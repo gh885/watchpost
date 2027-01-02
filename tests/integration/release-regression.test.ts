@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest"
 import type { EventId } from "@watchpost/contract"
-import { nowSeconds } from "@watchpost/testing/effect"
+import { expectDefined, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
@@ -87,10 +87,12 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
           params: { projectId: tenant.projectId, issueId: initial.id },
           query: {},
         })
-        const autoRegression = activity.activities.find(
-          (entry) => entry.action.type === "issue_regressed" && Option.isNone(entry.actorId),
+        expectDefined(
+          activity.activities.find(
+            (entry) => entry.action.type === "issue_regressed" && Option.isNone(entry.actorId),
+          ),
+          "活动流应记录 actorId 为空的自动回归条目",
         )
-        assert.isDefined(autoRegression, "活动流应记录 actorId 为空的自动回归条目")
 
         const issueReleases = yield* client.api.releases.listIssueReleases({
           params: { projectId: tenant.projectId, issueId: initial.id },

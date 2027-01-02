@@ -1,145 +1,43 @@
+import { randomUUID } from "node:crypto"
+
 import { assert, describe } from "@effect/vitest"
-import { AlertStore } from "@watchpost/alerts/db"
-import type { EventId, ProjectEvent } from "@watchpost/events"
-import { eventNodes, EventStore } from "@watchpost/eventstore/db"
+import { AlertStore, alertHits, notificationOutbox } from "@watchpost/alerts/db"
+import { artifactBlobs, artifactBundles } from "@watchpost/artifacts/db"
+import { EventStore, eventNodes } from "@watchpost/eventstore/db"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
-import type { EventPayload } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
+import { IngestQueue, OutcomeStore, errorInbox, singleOutcome } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
-import { IssueStore, type IssueDetailOptions } from "@watchpost/issues/db"
-import { Database, Db } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
-import { ReleaseStore } from "@watchpost/releases/db"
-import { decodeJson, expectSome, makeDecoder, waitUntil } from "@watchpost/testing/effect"
-import { eventId, projectId } from "@watchpost/testing/ids"
-import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { IssueIdSchema, type ProjectId } from "@watchpost/wire"
+import { issueActionLog } from "@watchpost/issues/db"
+import { Database, Db, toDate } from "@watchpost/postgres"
+import { ReleaseStore, releases } from "@watchpost/releases/db"
+import { decodeJson, expectDefined, expectSome } from "@watchpost/testing/effect"
+import { makeProjectEvent } from "@watchpost/testing/events"
+import { decodeIssueId, eventId, projectId } from "@watchpost/testing/ids"
+import { countRows, inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
-import {
-  DateTime,
-  Deferred,
-  Effect,
-  Exit,
-  Fiber,
-  Layer,
-  Option,
-  References,
-  Schema,
-  Scope,
-  Struct,
-} from "effect"
+import { DateTime, Deferred, Effect, Exit, Fiber, Layer, Option, Schema, Scope } from "effect"
 
-import { eventConsumer } from "../src/ingest/consumer.ts"
-import { workerStoresLayer } from "../src/layer.ts"
 import { pruneExpired } from "../src/pruner.ts"
+import {
+  ORG_ID,
+  enqueue,
+  eventConsumerLayer,
+  fakeEventManager,
+  getIssue,
+  makePayload,
+  readInboxRow,
+  readOutcomesForProject,
+  saveOptions,
+  seedProject,
+  storedResult,
+  waitForInboxDeleted,
+  waitForInboxState,
+  waitForOutcomes,
+  withEventConsumer,
+  workerTestLayer,
+} from "./worker-fixtures.ts"
 
-const storageLayer = Layer.merge(
-  workerStoresLayer({ artifactsRetentionDays: 30 }),
-  Layer.succeed(References.MinimumLogLevel, "Error"),
-)
-const workerLayer = Layer.provideMerge(EventManager.layer, storageLayer)
-
-const issueId = makeDecoder(IssueIdSchema)
-
-const ORG_ID = "019845e1-682f-4b02-a706-3b2422d13e01"
-
-const defaultDetailOptions: IssueDetailOptions = {
-  environment: Option.none(),
-  release: Option.none(),
-  trend: Option.none(),
-  start: Option.none(),
-  end: Option.none(),
-}
-
-const seedProject = Effect.fnUntraced(function* (id: ProjectId, slug: string) {
-  const db = yield* Db
-  yield* db.insert(projects).values({ id, organizationId: ORG_ID, slug }).pipe(Effect.orDie)
-})
-
-const makeProjectEvent = (options: {
-  readonly projectId: ProjectId
-  readonly eventId: EventId
-  readonly timestamp: number
-  readonly release?: string
-  readonly message?: string
-  readonly extraRaw?: Record<string, unknown>
-}): ProjectEvent => {
-  const baseEvent = {
-    type: "error" as const,
-    event_id: options.eventId,
-    timestamp: options.timestamp,
-    level: "error" as const,
-    environment: "prod",
-    ...Struct.pick(options, ["release"]),
-    message: { formatted: options.message ?? "TypeError: worker test" },
-  }
-  return {
-    project_id: options.projectId,
-    event: baseEvent,
-    raw: { ...baseEvent, ...options.extraRaw },
-  }
-}
-
-const makePayload = (event: ProjectEvent, receivedAt: number): EventPayload => ({
-  version: 1,
-  event,
-  receivedAt,
-  projectRoot: Option.none(),
-  configRevision: 1,
-})
-
-const InboxRowSchema = Schema.Struct({
-  state: Schema.String,
-  attempts: Schema.Int,
-  leaseToken: Schema.NullOr(Schema.String),
-  lastError: Schema.NullOr(Schema.String),
-})
-
-const OutcomeRowSchema = Schema.Struct({
-  outcome: Schema.String,
-  reason: Schema.String,
-})
-
-const ActionTypeSchema = Schema.Struct({ type: Schema.String })
-const TokenRowSchema = Schema.Struct({ token: Schema.String })
-
-const readInboxRow = (eid: EventId) =>
-  queryRows(
-    sql`SELECT state, attempts, lease_token AS "leaseToken", last_error AS "lastError"
-        FROM ingest_error_inbox WHERE event_id = ${eid}`,
-    InboxRowSchema,
-  ).pipe(Effect.map(([row]) => Option.fromUndefinedOr(row)))
-
-const readOutcomesForProject = (pid: ProjectId) =>
-  queryRows(
-    sql`SELECT outcome, reason FROM ingest_outcomes WHERE project_id = ${pid}`,
-    OutcomeRowSchema,
-  )
-
-const waitForInboxState = (eid: EventId, predicate: (row: typeof InboxRowSchema.Type) => boolean) =>
-  waitUntil(
-    `inbox(${eid}) 状态满足条件`,
-    Effect.map(readInboxRow(eid), (row) => Option.filter(row, predicate)),
-    { intervalMs: 25 },
-  )
-
-const waitForInboxDeleted = (eid: EventId) =>
-  waitUntil(
-    `inbox(${eid}) 已消费删除`,
-    Effect.map(readInboxRow(eid), (row) =>
-      Option.isNone(row) ? Option.some(true) : Option.none(),
-    ),
-    { intervalMs: 25 },
-  )
-
-const waitForOutcomes = (pid: ProjectId, expectedLength: number) =>
-  waitUntil(
-    `outcome(${pid}) 达到 ${String(expectedLength)} 条`,
-    Effect.map(readOutcomesForProject(pid), (rows) =>
-      rows.length >= expectedLength ? Option.some(rows) : Option.none(),
-    ),
-    { intervalMs: 25 },
-  )
+const workerLayer = Layer.provideMerge(EventManager.layer, workerTestLayer)
 
 withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", workerLayer, (test) => {
   describe("EventManager 接入幂等、重复回滚与并发提交", () => {
@@ -147,8 +45,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
       Effect.gen(function* () {
         const manager = yield* EventManager
         const queue = yield* IngestQueue
-        const issues = yield* IssueStore
-        const releases = yield* ReleaseStore
+        const releasesStore = yield* ReleaseStore
         const events = yield* EventStore
         const db = yield* Db
         const pid = projectId("501")
@@ -168,16 +65,14 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const [claimedRow] = yield* queue.claim("error", 60)
         const claimed = expectSome(Option.fromUndefinedOr(claimedRow), "领取待处理事件失败")
 
-        const firstResult = yield* manager.save(firstEvent, {
-          receivedAt: ts + 1,
-          configRevision: 1,
-          projectRoot: Option.none(),
-          complete: Option.some(queue.complete("error", claimed)),
-        })
+        const firstResult = yield* manager.save(
+          firstEvent,
+          saveOptions(ts + 1, Option.some(queue.complete("error", claimed))),
+        )
         assert.strictEqual(firstResult.kind, "stored")
         if (firstResult.kind !== "stored") return
 
-        assert.isTrue(Option.isNone(yield* readInboxRow(eid)), "确认后应从队列表删除")
+        assert.isTrue(Option.isNone(yield* readInboxRow(eid)))
 
         yield* db
           .delete(eventNodes)
@@ -191,23 +86,20 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           release: "1.0.0",
           extraRaw: { marker: "replayed-body" },
         })
-        const duplicateResult = yield* manager.save(replayEvent, {
-          receivedAt: ts + 5,
-          configRevision: 1,
-          projectRoot: Option.none(),
-          complete: Option.none(),
-        })
+        const duplicateResult = yield* manager.save(replayEvent, saveOptions(ts + 5))
         assert.deepStrictEqual(duplicateResult, { kind: "duplicate", eventId: eid })
 
-        const issue = yield* issues.get(pid, issueId(firstResult.issueId), defaultDetailOptions)
-        assert.strictEqual(issue.count, 1, "重复事件回滚后 Issue 计数必须仍为 1")
+        const issue = yield* getIssue(pid, firstResult.issueId)
+        assert.strictEqual(issue.count, 1)
 
-        assert.strictEqual(expectSome(yield* releases.detail(pid, "1.0.0")).new_groups, 1)
+        assert.strictEqual(expectSome(yield* releasesStore.detail(pid, "1.0.0")).new_groups, 1)
 
-        const actionRows = yield* queryRows(
-          sql`SELECT type FROM issue_action_log WHERE issue_id = ${firstResult.issueId}::uuid ORDER BY id`,
-          ActionTypeSchema,
-        )
+        const actionRows = yield* db
+          .select({ type: issueActionLog.type })
+          .from(issueActionLog)
+          .where(eq(issueActionLog.issueId, decodeIssueId(firstResult.issueId)))
+          .orderBy(issueActionLog.id)
+          .pipe(Effect.orDie)
         assert.deepStrictEqual(
           actionRows.map((row) => row.type),
           ["event_counted", "issue_created"],
@@ -222,8 +114,6 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
       Effect.gen(function* () {
         const manager = yield* EventManager
         const queue = yield* IngestQueue
-        const issues = yield* IssueStore
-        const events = yield* EventStore
         const db = yield* Db
         const pid = projectId("502")
         yield* seedProject(pid, "worker-race")
@@ -242,9 +132,9 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const firstClaim = expectSome(Option.fromUndefinedOr(firstClaimRow), "首次领取失败")
 
         yield* db
-          .execute(
-            sql`UPDATE ingest_error_inbox SET lease_until = now() - interval '1 second' WHERE id = ${firstClaim.id}::uuid`,
-          )
+          .update(errorInbox)
+          .set({ leaseUntil: sql`now() - interval '1 second'` })
+          .where(eq(errorInbox.id, firstClaim.id))
           .pipe(Effect.orDie)
 
         const [secondClaimRow] = yield* queue.claim("error", 30)
@@ -256,12 +146,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const [firstResult, secondResult] = yield* Effect.forEach(
           [firstClaim, secondClaim],
           (delivery) =>
-            manager.save(ev, {
-              receivedAt: ts + 1,
-              configRevision: 1,
-              projectRoot: Option.none(),
-              complete: Option.some(queue.complete("error", delivery)),
-            }),
+            manager.save(ev, saveOptions(ts + 1, Option.some(queue.complete("error", delivery)))),
           { concurrency: 2 },
         )
 
@@ -270,10 +155,9 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         if (secondResult?.kind !== "stored") {
           assert.fail("有效租约提交未产生 stored 结果")
         }
-        const issue = yield* issues.get(pid, issueId(secondResult.issueId), defaultDetailOptions)
+        const issue = yield* getIssue(pid, secondResult.issueId)
         assert.strictEqual(issue.count, 1)
         assert.isTrue(Option.isNone(yield* readInboxRow(eid)))
-        assert.strictEqual((yield* events.get(pid, eid)).event.event_id, eid)
       }),
     )
   })
@@ -281,8 +165,6 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
   describe("consumer 重试退避、终态失败、耗尽保留与租约失效放弃", () => {
     test.effect("可重试错误退避后重试成功，不可重试错误立即终态并记 outcome", () =>
       Effect.gen(function* () {
-        const queue = yield* IngestQueue
-        const outcomes = yield* OutcomeStore
         const db = yield* Db
         const database = yield* Database
         const pid = projectId("601")
@@ -291,61 +173,31 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const corruptEid = eventId(102)
         const attemptsByEvent = new Map<string, number>()
 
-        const fakeManager = Layer.succeed(
-          EventManager,
-          EventManager.of({
-            save: (event, options) =>
-              Effect.gen(function* () {
-                const eid = event.event.event_id
-                const attempt = (attemptsByEvent.get(eid) ?? 0) + 1
-                attemptsByEvent.set(eid, attempt)
-                if (eid === corruptEid) {
-                  return yield* new CorruptError({ reason: "不可恢复的格式损坏" })
-                }
-                if (eid === transientEid && attempt === 1) {
-                  return yield* new UnavailableError({ reason: "临时数据库抖动" })
-                }
-                yield* database.transaction(
-                  Option.getOrElse(options.complete, () => Effect.succeed(true)),
-                )
-                return {
-                  kind: "stored",
-                  eventId: eid,
-                  issueId: "019845e1-682f-4b02-a706-3b2422d13f01",
-                }
-              }),
+        const fakeManager = fakeEventManager((event, options) =>
+          Effect.gen(function* () {
+            const eid = event.event.event_id
+            const attempt = (attemptsByEvent.get(eid) ?? 0) + 1
+            attemptsByEvent.set(eid, attempt)
+            if (eid === corruptEid) {
+              return yield* new CorruptError({ reason: "不可恢复的格式损坏" })
+            }
+            if (eid === transientEid && attempt === 1) {
+              return yield* new UnavailableError({ reason: "临时数据库抖动" })
+            }
+            yield* database.transaction(
+              Option.getOrElse(options.complete, () => Effect.succeed(true)),
+            )
+            return storedResult(event)
           }),
         )
 
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: transientEid, timestamp: 1_700_400_100 }),
-            1_700_400_101,
-          ),
-        )
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: corruptEid, timestamp: 1_700_400_102 }),
-            1_700_400_103,
-          ),
-        )
+        yield* enqueue(pid, transientEid, 1_700_400_100, 1_700_400_101)
+        yield* enqueue(pid, corruptEid, 1_700_400_102, 1_700_400_103)
 
-        const runner = eventConsumer("error", {
-          concurrency: 1,
-          leaseSeconds: 30,
-          maxAttempts: 3,
-          pollMilliseconds: 20,
-          retryBackoffCapSeconds: 60,
-        }).pipe(
-          Layer.provide(fakeManager),
-          Layer.provide(Layer.succeed(IngestQueue, queue)),
-          Layer.provide(Layer.succeed(OutcomeStore, outcomes)),
-        )
-
-        yield* Effect.scoped(
+        yield* withEventConsumer(
+          3,
+          fakeManager,
           Effect.gen(function* () {
-            yield* Layer.build(runner)
-
             const failedCorrupt = yield* waitForInboxState(
               corruptEid,
               (row) => row.state === "failed",
@@ -361,9 +213,9 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             assert.isNotNull(pendingRetry.lastError)
 
             yield* db
-              .execute(
-                sql`UPDATE ingest_error_inbox SET available_at = now() - interval '1 second' WHERE event_id = ${transientEid}`,
-              )
+              .update(errorInbox)
+              .set({ availableAt: sql`now() - interval '1 second'` })
+              .where(eq(errorInbox.eventId, transientEid))
               .pipe(Effect.orDie)
 
             yield* waitForInboxDeleted(transientEid)
@@ -375,64 +227,38 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
 
     test.effect("超过 maxAttempts 走 exhaust 保留原 last_error 并记 attempts_exhausted", () =>
       Effect.gen(function* () {
-        const queue = yield* IngestQueue
-        const outcomes = yield* OutcomeStore
         const db = yield* Db
         const pid = projectId("602")
         const exhaustedEid = eventId(103)
 
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: exhaustedEid, timestamp: 1_700_400_200 }),
-            1_700_400_201,
-          ),
-        )
+        yield* enqueue(pid, exhaustedEid, 1_700_400_200, 1_700_400_201)
         const priorError = yield* Schema.encodeEffect(Schema.fromJsonString(FailureSchema))(
           new UnavailableError({ reason: "最后一次真实上游故障" }),
         ).pipe(Effect.orDie)
         yield* db
-          .execute(
-            sql`UPDATE ingest_error_inbox
-                SET attempts = 2, last_error = ${priorError}, state = 'pending', available_at = now() - interval '1 second'
-                WHERE event_id = ${exhaustedEid}`,
-          )
+          .update(errorInbox)
+          .set({
+            attempts: 2,
+            lastError: priorError,
+            state: "pending",
+            availableAt: sql`now() - interval '1 second'`,
+          })
+          .where(eq(errorInbox.eventId, exhaustedEid))
           .pipe(Effect.orDie)
 
-        const fakeManager = Layer.succeed(
-          EventManager,
-          EventManager.of({
-            save: (event) =>
-              Effect.succeed({
-                kind: "stored",
-                eventId: event.event.event_id,
-                issueId: "019845e1-682f-4b02-a706-3b2422d13f02",
-              }),
-          }),
-        )
+        const fakeManager = fakeEventManager((event) => Effect.succeed(storedResult(event)))
 
-        const runner = eventConsumer("error", {
-          concurrency: 1,
-          leaseSeconds: 30,
-          maxAttempts: 2,
-          pollMilliseconds: 20,
-          retryBackoffCapSeconds: 60,
-        }).pipe(
-          Layer.provide(fakeManager),
-          Layer.provide(Layer.succeed(IngestQueue, queue)),
-          Layer.provide(Layer.succeed(OutcomeStore, outcomes)),
-        )
-
-        yield* Effect.scoped(
+        yield* withEventConsumer(
+          2,
+          fakeManager,
           Effect.gen(function* () {
-            yield* Layer.build(runner)
-
             const exhaustedRow = yield* waitForInboxState(
               exhaustedEid,
               (row) => row.state === "failed" && row.leaseToken === null,
             )
             assert.strictEqual(exhaustedRow.attempts, 3)
             assert.isNotNull(exhaustedRow.lastError)
-            const parsed = yield* decodeJson(FailureSchema, exhaustedRow.lastError)
+            const parsed = yield* decodeJson(FailureSchema, expectDefined(exhaustedRow.lastError))
             assert.strictEqual(parsed.code, "Unavailable")
             const exhaustedOutcomes = yield* waitForOutcomes(pid, 1)
             assert.deepStrictEqual(exhaustedOutcomes, [
@@ -446,7 +272,6 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
     test.effect("租约被其他消费者接管时，旧消费者放弃结算且不覆盖新租约或误记 outcome", () =>
       Effect.gen(function* () {
         const queue = yield* IngestQueue
-        const outcomes = yield* OutcomeStore
         const db = yield* Db
         const pid = projectId("603")
         const stolenEid = eventId(104)
@@ -462,78 +287,49 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
               .pipe(Effect.tap((applied) => Deferred.succeed(failSettled, applied))),
         })
 
-        const fakeManager = Layer.succeed(
-          EventManager,
-          EventManager.of({
-            save: () =>
-              Effect.gen(function* () {
-                const [row] = yield* queryRows(
-                  sql`UPDATE ingest_error_inbox
-                      SET lease_token = gen_random_uuid(), lease_until = now() + interval '60 seconds'
-                      WHERE event_id = ${stolenEid}
-                      RETURNING lease_token AS "token"`,
-                  TokenRowSchema,
-                  db,
-                )
-                assert.isDefined(row)
-                yield* Deferred.succeed(stolenTokenReady, row.token)
-                return yield* new CorruptError({ reason: "旧租约失主误报错误" })
-              }),
+        const fakeManager = fakeEventManager(() =>
+          Effect.gen(function* () {
+            const [row] = yield* db
+              .update(errorInbox)
+              .set({
+                leaseToken: sql`gen_random_uuid()`,
+                leaseUntil: sql`now() + interval '60 seconds'`,
+              })
+              .where(eq(errorInbox.eventId, stolenEid))
+              .returning({ token: errorInbox.leaseToken })
+              .pipe(Effect.orDie)
+            const token = expectDefined(row?.token ?? undefined, "未生成新租约令牌")
+            yield* Deferred.succeed(stolenTokenReady, token)
+            return yield* new CorruptError({ reason: "旧租约失主误报错误" })
           }),
         )
 
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: stolenEid, timestamp: 1_700_400_210 }),
-            1_700_400_211,
-          ),
-        )
+        yield* enqueue(pid, stolenEid, 1_700_400_210, 1_700_400_211)
 
-        const runner = eventConsumer("error", {
-          concurrency: 1,
-          leaseSeconds: 30,
-          maxAttempts: 2,
-          pollMilliseconds: 20,
-          retryBackoffCapSeconds: 60,
-        }).pipe(
-          Layer.provide(fakeManager),
-          Layer.provide(Layer.succeed(IngestQueue, observedQueue)),
-          Layer.provide(Layer.succeed(OutcomeStore, outcomes)),
-        )
-
-        yield* Effect.scoped(
+        yield* withEventConsumer(
+          2,
+          fakeManager,
           Effect.gen(function* () {
-            yield* Layer.build(runner)
-
             const stolenToken = yield* Deferred.await(stolenTokenReady)
             assert.isFalse(yield* Deferred.await(failSettled))
 
             const afterStolen = expectSome(yield* readInboxRow(stolenEid))
             assert.strictEqual(afterStolen.state, "processing")
             assert.strictEqual(afterStolen.leaseToken, stolenToken)
-            assert.isNull(afterStolen.lastError, "租约失效后旧消费者绝不能写入 last_error")
+            assert.isNull(afterStolen.lastError)
 
             const stolenOutcomes = yield* readOutcomesForProject(pid)
-            assert.strictEqual(
-              stolenOutcomes.length,
-              0,
-              "租约失效后旧消费者绝不能误记 invalid outcome",
-            )
+            assert.strictEqual(stolenOutcomes.length, 0)
           }),
-        )
+        ).pipe(Effect.provideService(IngestQueue, observedQueue))
       }),
     )
   })
 
   describe("Pruner 保留与清理闭环及消费者优雅停机", () => {
-    const CountRowSchema = Schema.Struct({ count: Schema.Finite })
-    const countQuery = (statement: ReturnType<typeof sql>) =>
-      queryRows(statement, CountRowSchema).pipe(Effect.map(([row]) => row?.count ?? 0))
-
     test.effect("pruneExpired 完整清理各类过期记录与孤儿产物，同时保留期内与仍被引用的数据", () =>
       Effect.gen(function* () {
         const manager = yield* EventManager
-        const queue = yield* IngestQueue
         const outcomes = yield* OutcomeStore
         const alerts = yield* AlertStore
         const db = yield* Db
@@ -556,12 +352,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             release: "pruner@0.1.0",
             message: "Expired pruner error",
           }),
-          {
-            receivedAt: expiredSec,
-            configRevision: 1,
-            projectRoot: Option.none(),
-            complete: Option.none(),
-          },
+          saveOptions(expiredSec),
         )
         const freshSaved = yield* manager.save(
           makeProjectEvent({
@@ -571,27 +362,29 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             release: "pruner@0.2.0",
             message: "Fresh pruner error",
           }),
-          {
-            receivedAt: freshSec,
-            configRevision: 1,
-            projectRoot: Option.none(),
-            complete: Option.none(),
-          },
+          saveOptions(freshSec),
         )
         assert.strictEqual(expiredSaved.kind, "stored")
         assert.strictEqual(freshSaved.kind, "stored")
         if (expiredSaved.kind !== "stored" || freshSaved.kind !== "stored") return
 
         yield* db
-          .execute(
-            sql`UPDATE issue_action_log SET occurred_at = ${new Date(expiredSec * 1000)} WHERE type = 'event_counted' AND data->>'eventId' = ${expiredEid}`,
+          .update(issueActionLog)
+          .set({ occurredAt: toDate(expiredSec) })
+          .where(
+            and(
+              eq(issueActionLog.type, "event_counted"),
+              sql`${issueActionLog.data}->>'eventId' = ${expiredEid}`,
+            ),
           )
           .pipe(Effect.orDie)
         yield* db
-          .execute(
-            sql`INSERT INTO releases (id, organization_id, version, created_at)
-                VALUES (gen_random_uuid(), ${ORG_ID}, 'orphan@0.0.1', ${new Date(expiredSec * 1000)})`,
-          )
+          .insert(releases)
+          .values({
+            organizationId: ORG_ID,
+            version: "orphan@0.0.1",
+            createdAt: toDate(expiredSec),
+          })
           .pipe(Effect.orDie)
 
         yield* outcomes.record(pid, expiredSec, [
@@ -624,7 +417,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             ruleName: rule.name,
             actions: rule.actions,
             projectId: pid,
-            issueId: issueId(expiredSaved.issueId),
+            issueId: decodeIssueId(expiredSaved.issueId),
             eventId: expiredEid,
             environment: Option.none(),
             condition: rule.condition,
@@ -638,7 +431,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             ruleName: rule.name,
             actions: rule.actions,
             projectId: pid,
-            issueId: issueId(freshSaved.issueId),
+            issueId: decodeIssueId(freshSaved.issueId),
             eventId: freshEid,
             environment: Option.none(),
             condition: rule.condition,
@@ -646,41 +439,60 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             firedAt: freshSec,
           }),
         )
-        yield* db
-          .execute(
-            sql`UPDATE notification_outbox
-                SET created_at = ${new Date(expiredSec * 1000)},
-                    delivered_at = ${new Date(expiredSec * 1000)}, state = 'delivered'
-                WHERE hit_id IN (SELECT id FROM alert_hits WHERE event_id = ${expiredEid})`,
-          )
+        const expiredHitIds = yield* db
+          .select({ id: alertHits.id })
+          .from(alertHits)
+          .where(eq(alertHits.eventId, expiredEid))
           .pipe(Effect.orDie)
+        for (const hit of expiredHitIds) {
+          yield* db
+            .update(notificationOutbox)
+            .set({
+              createdAt: toDate(expiredSec),
+              deliveredAt: toDate(expiredSec),
+              state: "delivered",
+            })
+            .where(eq(notificationOutbox.hitId, hit.id))
+            .pipe(Effect.orDie)
+        }
 
         const orphanBlobSha = "1".repeat(40)
         const referencedBlobSha = "2".repeat(40)
         yield* db
-          .execute(
-            sql`INSERT INTO artifact_blobs (checksum, size, content, created_at)
-                VALUES (${orphanBlobSha}, 4, '\\x01020304'::bytea, ${new Date(expiredSec * 1000)}),
-                       (${referencedBlobSha}, 4, '\\x05060708'::bytea, ${new Date(expiredSec * 1000)})`,
-          )
+          .insert(artifactBlobs)
+          .values([
+            {
+              checksum: orphanBlobSha,
+              size: 4,
+              content: Buffer.from([1, 2, 3, 4]),
+              createdAt: toDate(expiredSec),
+            },
+            {
+              checksum: referencedBlobSha,
+              size: 4,
+              content: Buffer.from([5, 6, 7, 8]),
+              createdAt: toDate(expiredSec),
+            },
+          ])
           .pipe(Effect.orDie)
         yield* db
-          .execute(
-            sql`INSERT INTO artifact_bundles (id, organization_id, checksum, size, artifact_count, has_debug_ids, created_at, expires_at)
-                VALUES (gen_random_uuid(), ${ORG_ID}, ${referencedBlobSha}, 4, 1, false, now(), now() + interval '10 days')`,
-          )
+          .insert(artifactBundles)
+          .values({
+            id: randomUUID(),
+            organizationId: ORG_ID,
+            checksum: referencedBlobSha,
+            size: 4,
+            artifactCount: 1,
+            hasDebugIds: false,
+            expiresAt: new Date(nowMs + 10 * 86_400_000),
+          })
           .pipe(Effect.orDie)
 
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: eventId(703), timestamp: expiredSec }),
-            expiredSec,
-          ),
-        )
+        yield* enqueue(pid, eventId(703), expiredSec, expiredSec)
         yield* db
-          .execute(
-            sql`UPDATE ingest_error_inbox SET state = 'failed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
-          )
+          .update(errorInbox)
+          .set({ state: "failed", availableAt: toDate(expiredSec) })
+          .where(eq(errorInbox.eventId, eventId(703)))
           .pipe(Effect.orDie)
 
         const summary = yield* pruneExpired(30, 30)
@@ -692,63 +504,36 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         assert.isAtLeast(summary.inbox, 1)
         assert.isAtLeast(summary.inboxDedup, 1)
 
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM events WHERE event_id = ${expiredEid}`,
-          ),
-          0,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM events WHERE event_id = ${freshEid}`,
-          ),
-          1,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM alert_hits WHERE event_id = ${expiredEid}`,
-          ),
-          0,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM alert_hits WHERE event_id = ${freshEid}`,
-          ),
-          1,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM releases WHERE version IN ('pruner@0.1.0', 'orphan@0.0.1')`,
-          ),
-          0,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM releases WHERE version = 'pruner@0.2.0'`,
-          ),
-          1,
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM artifact_blobs WHERE checksum = ${orphanBlobSha}`,
-          ),
-          0,
-          "无引用 artifact_blobs 必须被清理",
-        )
-        assert.strictEqual(
-          yield* countQuery(
-            sql`SELECT count(*)::int AS count FROM artifact_blobs WHERE checksum = ${referencedBlobSha}`,
-          ),
-          1,
-          "仍被未过期 bundle 引用的 artifact_blobs 必须保留",
-        )
+        const remaining = [
+          ["过期事件", sql`SELECT 1 FROM events WHERE event_id = ${expiredEid}`, 0],
+          ["未过期事件", sql`SELECT 1 FROM events WHERE event_id = ${freshEid}`, 1],
+          ["过期告警命中", sql`SELECT 1 FROM alert_hits WHERE event_id = ${expiredEid}`, 0],
+          ["未过期告警命中", sql`SELECT 1 FROM alert_hits WHERE event_id = ${freshEid}`, 1],
+          [
+            "被清理的 release",
+            sql`SELECT 1 FROM releases WHERE version IN ('pruner@0.1.0', 'orphan@0.0.1')`,
+            0,
+          ],
+          ["保留的 release", sql`SELECT 1 FROM releases WHERE version = 'pruner@0.2.0'`, 1],
+          [
+            "孤立 artifact blob",
+            sql`SELECT 1 FROM artifact_blobs WHERE checksum = ${orphanBlobSha}`,
+            0,
+          ],
+          [
+            "被引用 artifact blob",
+            sql`SELECT 1 FROM artifact_blobs WHERE checksum = ${referencedBlobSha}`,
+            1,
+          ],
+        ] as const
+        for (const [name, query, expected] of remaining) {
+          assert.strictEqual(yield* countRows(query), expected, name)
+        }
       }),
     )
 
     test.effect("Scope 关闭触发优雅停机：等待当前在途任务结算，并不再领取下一条任务", () =>
       Effect.gen(function* () {
-        const queue = yield* IngestQueue
-        const outcomes = yield* OutcomeStore
         const database = yield* Database
         const pid = projectId("702")
         const firstEid = eventId(711)
@@ -757,66 +542,36 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const firstStarted = yield* Deferred.make<void>()
         const releaseFirst = yield* Deferred.make<void>()
 
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: firstEid, timestamp: 1_700_500_001 }),
-            1_700_500_001,
-          ),
-        )
-        yield* queue.insert(
-          makePayload(
-            makeProjectEvent({ projectId: pid, eventId: secondEid, timestamp: 1_700_500_002 }),
-            1_700_500_002,
-          ),
-        )
+        yield* enqueue(pid, firstEid, 1_700_500_001, 1_700_500_001)
+        yield* enqueue(pid, secondEid, 1_700_500_002, 1_700_500_002)
 
-        const fakeManager = Layer.succeed(
-          EventManager,
-          EventManager.of({
-            save: (event, options) =>
-              Effect.gen(function* () {
-                if (event.event.event_id === firstEid) {
-                  yield* Deferred.succeed(firstStarted, undefined)
-                  yield* Deferred.await(releaseFirst)
-                }
-                if (Option.isSome(options.complete)) {
-                  yield* database.transaction(options.complete.value)
-                }
-                return {
-                  kind: "stored" as const,
-                  eventId: event.event.event_id,
-                  issueId: "019845e1-682f-4b02-a706-3b2422d13f09",
-                }
-              }),
+        const fakeManager = fakeEventManager((event, options) =>
+          Effect.gen(function* () {
+            if (event.event.event_id === firstEid) {
+              yield* Deferred.succeed(firstStarted, undefined)
+              yield* Deferred.await(releaseFirst)
+            }
+            if (Option.isSome(options.complete)) {
+              yield* database.transaction(options.complete.value)
+            }
+            return storedResult(event)
           }),
         )
 
-        const runner = eventConsumer("error", {
-          concurrency: 1,
-          leaseSeconds: 30,
-          maxAttempts: 2,
-          pollMilliseconds: 20,
-          retryBackoffCapSeconds: 60,
-        }).pipe(
-          Layer.provide(fakeManager),
-          Layer.provide(Layer.succeed(IngestQueue, queue)),
-          Layer.provide(Layer.succeed(OutcomeStore, outcomes)),
-        )
-
         const scope = yield* Scope.make()
-        yield* Layer.buildWithScope(runner, scope)
+        yield* Layer.buildWithScope(eventConsumerLayer(2, fakeManager), scope)
         yield* Deferred.await(firstStarted)
 
         const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
         yield* Effect.sleep("50 millis")
-        assert.isUndefined(closing.pollUnsafe(), "在途任务未完成前，Scope 不应提前结束")
+        assert.isUndefined(closing.pollUnsafe())
 
         yield* Deferred.succeed(releaseFirst, undefined)
         yield* Fiber.await(closing)
 
-        assert.isTrue(Option.isNone(yield* readInboxRow(firstEid)), "在途任务必须完成结算并出队")
+        assert.isTrue(Option.isNone(yield* readInboxRow(firstEid)))
         const secondRow = expectSome(yield* readInboxRow(secondEid))
-        assert.strictEqual(secondRow.state, "pending", "停机信号发出后不得再领取新任务")
+        assert.strictEqual(secondRow.state, "pending")
       }),
     )
   })

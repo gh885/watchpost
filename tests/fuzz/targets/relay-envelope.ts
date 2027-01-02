@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-
 import { decodeEvent, parseEnvelope } from "@watchpost/envelope"
+import { readFixtureBytesSync } from "@watchpost/testing/fixtures"
 import { Cause, Effect, Exit, Result } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { HttpServerRequest } from "effect/http"
@@ -13,10 +11,7 @@ import type { FuzzTarget } from "../engine/target.ts"
 const encoder = new TextEncoder()
 const decoder = new TextDecoder("utf-8", { fatal: false })
 const encode = (value: string): Uint8Array => encoder.encode(value)
-const FIXTURE_DIR = resolve(import.meta.dirname, "../../fixtures/envelope")
-
-const loadFixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(resolve(FIXTURE_DIR, name)))
+const loadFixture = (name: string): Uint8Array => readFixtureBytesSync("envelope", name)
 
 const makeSeeds = (): readonly Uint8Array[] => [
   loadFixture("browser-sdk-multi-item.envelope"),

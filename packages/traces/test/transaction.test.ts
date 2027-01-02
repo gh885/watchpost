@@ -1,19 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
-import {
-  EventIdSchema,
-  type Event,
-  type RawEvent,
-  type Span,
-  type TraceContext,
-} from "@watchpost/events"
+import type { Event, RawEvent, Span, TraceContext } from "@watchpost/events"
+import { expectDefined } from "@watchpost/testing/effect"
+import { decodeEventId } from "@watchpost/testing/ids"
 import { Effect, Option, Schema, type Types } from "effect"
 
 import { SpanIdSchema } from "../src/model.ts"
 import { spansFromTransaction } from "../src/transaction.ts"
 
-const EVENT_ID = Option.getOrThrow(
-  Schema.decodeOption(EventIdSchema)("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
-)
+const EVENT_ID = decodeEventId("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 
 const decodeSpanId = Schema.decodeUnknownOption(SpanIdSchema)
 const TRACE_ID = "abcdef0123456789abcdef0123456789"
@@ -300,15 +294,10 @@ describe("spansFromTransaction 提取不变量", () => {
             .filter((span) => span.span_id.toLowerCase() !== span.parent_span_id?.toLowerCase())
             .flatMap((span) => Option.toArray(decodeSpanId(span.span_id.toLowerCase()))),
         ])
-        assert.deepStrictEqual(
-          new Set(result.spans.map((span) => span.span_id)),
-          expectedIds,
-          "所有合法且无自环的 span 必须保留",
-        )
+        assert.deepStrictEqual(new Set(result.spans.map((span) => span.span_id)), expectedIds)
         assert.strictEqual(result.spans.length, expectedIds.size)
 
-        const root = result.spans[0]
-        assert.isDefined(root)
+        const root = expectDefined(result.spans[0])
         assert.strictEqual(root.span_id, rootSpanIdRaw.toLowerCase())
         assert.strictEqual(root.is_transaction, true)
         assert.isTrue(Option.isNone(root.parent_span_id))
@@ -319,14 +308,14 @@ describe("spansFromTransaction 提取不变量", () => {
         for (const [index, span] of result.spans.entries()) {
           assert.isTrue(Option.isSome(decodeSpanId(span.span_id)))
           assert.strictEqual(span.span_id, span.span_id.toLowerCase())
-          assert.isFalse(seen.has(span.span_id), "输出 span_id 必须严格去重")
+          assert.isFalse(seen.has(span.span_id))
           seen.add(span.span_id)
-          assert.isAtLeast(span.end_timestamp, span.start_timestamp, "结束时间不得早于开始时间")
+          assert.isAtLeast(span.end_timestamp, span.start_timestamp)
           assert.strictEqual(span.transaction_event_id, EVENT_ID)
           assert.deepStrictEqual(span.release, Option.fromUndefinedOr(release))
           assert.deepStrictEqual(span.environment, Option.fromUndefinedOr(environment))
           if (Option.isSome(span.parent_span_id)) {
-            assert.notStrictEqual(span.parent_span_id.value, span.span_id, "不得保留自环 span")
+            assert.notStrictEqual(span.parent_span_id.value, span.span_id)
           }
           if (index > 0) {
             assert.strictEqual(span.is_transaction, false)

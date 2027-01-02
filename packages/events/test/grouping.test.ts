@@ -1,13 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import {
-  EVENT_TYPE_VALUES,
-  EventIdSchema,
-  EventSchema,
-  type Event,
-  type Frame,
-} from "@watchpost/events"
+import { EVENT_TYPE_VALUES, EventSchema, type Event, type Frame } from "@watchpost/events"
 import { readFixtureJson } from "@watchpost/testing/fixtures"
-import { Option, Schema } from "effect"
+import { decodeEventId } from "@watchpost/testing/ids"
+import { Schema } from "effect"
 
 import { getGrouping, GroupingResultSchema } from "../src/index.ts"
 
@@ -21,9 +16,7 @@ const FixtureCasesSchema = Schema.Array(FixtureCaseSchema)
 
 const fixtureCases = readFixtureJson(FixtureCasesSchema, "grouping", "cases.json")
 
-const EVENT_ID = Option.getOrThrow(
-  Schema.decodeOption(EventIdSchema)("22222222222222222222222222222222"),
-)
+const EVENT_ID = decodeEventId("22222222222222222222222222222222")
 
 const makeEvent = (overrides: Partial<Event>): Event => ({
   type: "error",
@@ -182,9 +175,11 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
         },
       })
       const baseGrouping = getGrouping(base)
-      assert.isAbove(baseGrouping.components.length, 0)
+      const paddedGrouping = getGrouping(padded)
       if (frames.length >= 3) {
-        assert.deepStrictEqual(baseGrouping, getGrouping(padded))
+        assert.deepStrictEqual(baseGrouping, paddedGrouping)
+      } else {
+        assert.notDeepEqual(baseGrouping, paddedGrouping)
       }
     },
   )

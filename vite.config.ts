@@ -471,7 +471,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
+        files: ["packages/testing/src/**", "packages/*/test/**", "apps/*/test/**", "tests/**"],
         rules: {
           "effecttsgo/global-date-in-effect": "off",
           "effecttsgo/global-json-in-effect": "off",

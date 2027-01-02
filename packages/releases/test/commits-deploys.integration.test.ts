@@ -1,78 +1,28 @@
 import { assert, describe } from "@effect/vitest"
-import { groupHashes, groupReleases, issues } from "@watchpost/issues/db"
-import { Db, toDate } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
-import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
-import { projectId } from "@watchpost/testing/ids"
+import { IssueStore, groupReleases } from "@watchpost/issues/db"
+import { Db } from "@watchpost/postgres"
+import { expectSome } from "@watchpost/testing/effect"
+import { eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import {
-  type Cursor,
-  OrganizationIdSchema,
-  type OrganizationId,
-  type ProjectId,
-} from "@watchpost/wire"
+import type { ProjectId } from "@watchpost/wire"
 import { eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { ReleaseStore } from "../src/db.ts"
-import type { ReleaseCommitInput, ReleaseStatus } from "../src/index.ts"
+import { RELEASE_COMMIT_IGNORE_MARKER } from "../src/index.ts"
 import { commits } from "../src/schema.ts"
+import {
+  ORG_A,
+  ORG_B,
+  commit,
+  createdRelease,
+  ids,
+  listReleasePages,
+  releasesLayer,
+  seedProject,
+} from "./fixtures.ts"
 
-const orgId = makeDecoder(OrganizationIdSchema)
-
-const ORG_A = orgId("019845e1-682f-4b02-a706-3b2422d13c01")
-const ORG_B = orgId("019845e1-682f-4b02-a706-3b2422d13c02")
-
-const seedProject = Effect.fnUntraced(function* (
-  organization: OrganizationId,
-  id: ProjectId,
-  slug: string,
-) {
-  const db = yield* Db
-  yield* db.insert(projects).values({ id, organizationId: organization, slug }).pipe(Effect.orDie)
-})
-
-const commit = (
-  id: string,
-  timestamp?: number,
-  overrides: Partial<ReleaseCommitInput> = {},
-): ReleaseCommitInput => ({
-  id,
-  repository: "watchpost/app",
-  message: Option.some(`commit ${id}`),
-  authorName: Option.some("Ada"),
-  authorEmail: Option.some("ada@example.com"),
-  committedAt: Option.fromUndefinedOr(timestamp),
-  patchSet: [],
-  ...overrides,
-})
-
-const ids = (deploys: readonly { readonly id: string }[]) => deploys.map((item) => item.id)
-
-const createdRelease = Effect.fnUntraced(function* (options: {
-  readonly organization?: OrganizationId
-  readonly version: string
-  readonly projectIds: readonly ProjectId[]
-  readonly createdAt: number
-  readonly url?: string
-  readonly releasedAt?: number
-  readonly status?: ReleaseStatus
-}) {
-  const store = yield* ReleaseStore
-  return yield* inTx(
-    store.create({
-      organizationId: options.organization ?? ORG_A,
-      version: options.version,
-      projectIds: options.projectIds,
-      url: Option.fromUndefinedOr(options.url),
-      releasedAt: Option.fromUndefinedOr(options.releasedAt),
-      status: Option.fromUndefinedOr(options.status),
-      createdAt: options.createdAt,
-    }),
-  )
-})
-
-withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量", ReleaseStore.layer, (test) => {
+withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量", releasesLayer, (test) => {
   describe("创建、更新与排序", () => {
     test.effect("创建幂等、更新状态与元信息并追加项目关联", () =>
       Effect.gen(function* () {
@@ -143,7 +93,6 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
 
     test.effect("列表按 coalesce(released_at, created_at) 倒序游标分页且跨组织隔离", () =>
       Effect.gen(function* () {
-        const store = yield* ReleaseStore
         const p1 = projectId("5011")
         const pOther = projectId("5021")
         yield* seedProject(ORG_A, p1, "web")
@@ -165,12 +114,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           releasedAt: 1_700_000_950,
         })
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
-          Effect.map(
-            store.list({ projectId: p1, query: Option.none(), cursor, limit: 2 }),
-            (page) => ({ items: page.releases, nextCursor: page.nextCursor }),
-          ),
-        )
+        const paged = yield* listReleasePages(p1, 2)
         assert.deepStrictEqual(
           paged.map((release) => release.version),
           ["v2", "v3", "v1"],
@@ -204,7 +148,9 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
               message: Option.some("fix: crash\n\nbody"),
               patchSet: [{ path: "src/a.ts", type: "D" }],
             }),
-            commit("ignored", 1_700_200_400, { message: Option.some("skip #skipsentry") }),
+            commit("ignored", 1_700_200_400, {
+              message: Option.some(`skip ${RELEASE_COMMIT_IGNORE_MARKER}`),
+            }),
             commit("bbb", 1_700_200_200, { repository: "watchpost/other" }),
             commit("ccc", undefined, { authorName: Option.none(), authorEmail: Option.none() }),
           ]),
@@ -329,7 +275,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
         yield* inTx(store.setCommits(other.release.id, [commit("other", 1_700_400_160)]))
         assert.strictEqual(expectSome(yield* store.previousWithCommits(ORG_A, "v3")).version, "v1")
 
-        const v2 = expectSome(yield* store.organizationRelease(ORG_A, "v2"), "v2 不存在")
+        const v2 = expectSome(yield* store.organizationRelease(ORG_A, "v2"))
         yield* inTx(
           store.update(ORG_A, "v2", {
             url: Option.none(),
@@ -345,6 +291,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
     test.effect("未解决 Issue 关联的 Release 不可删，已解决后可删并清理关联", () =>
       Effect.gen(function* () {
         const store = yield* ReleaseStore
+        const issueStore = yield* IssueStore
         const db = yield* Db
         const p1 = projectId("5401")
         yield* seedProject(ORG_A, p1, "web")
@@ -355,50 +302,42 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
         })
         yield* inTx(store.setCommits(created.release.id, [commit("kept", 1_700_500_010)]))
 
-        const insertedIssues = yield* db
-          .insert(issues)
-          .values({
+        const { issueId, hashId } = yield* inTx(
+          issueStore.record({
             projectId: p1,
             type: "error",
+            hash: "guard",
+            strategy: "message",
+            eventId: eventId(901),
             title: "Error: guard",
-            firstSeen: toDate(1_700_500_000),
-            lastSeen: toDate(1_700_500_000),
-            representativeEventId: "00000000000000000000000000000001",
-          })
-          .returning({ id: issues.id })
-          .pipe(Effect.orDie)
-        const issueId = insertedIssues[0]?.id
-        assert.isDefined(issueId, "Issue 写入失败")
-        const [hash] = yield* db
-          .insert(groupHashes)
-          .values({ issueId, projectId: p1, strategy: "message", hash: "guard" })
-          .returning({ id: groupHashes.id })
-          .pipe(Effect.orDie)
-        assert.isDefined(hash)
-        yield* db
-          .insert(groupReleases)
-          .values({
-            hashId: hash.id,
+            location: Option.none(),
+            level: Option.none(),
+            timestamp: 1_700_500_000,
+            environment: Option.none(),
+            release: Option.some({ createdAt: created.release.createdAt }),
+            userKey: Option.none(),
+          }),
+        )
+        yield* inTx(
+          issueStore.recordRelease({
+            hashId,
             releaseId: created.release.id,
             environment: "production",
-            firstSeen: toDate(1_700_500_000),
-            lastSeen: toDate(1_700_500_000),
-          })
-          .pipe(Effect.orDie)
+            timestamp: 1_700_500_000,
+          }),
+        )
 
         assert.strictEqual(yield* inTx(store.delete(ORG_A, "4.0.0")), "unsafe")
-        yield* db
-          .update(issues)
-          .set({ status: "resolved" })
-          .where(eq(issues.id, issueId))
-          .pipe(Effect.orDie)
+        yield* inTx(
+          issueStore.setStatus(p1, issueId, "resolved", "user-1", Option.none(), Option.none()),
+        )
         assert.strictEqual(yield* inTx(store.delete(ORG_A, "4.0.0")), "deleted")
         assert.strictEqual(yield* inTx(store.delete(ORG_A, "4.0.0")), "missing")
         assert.strictEqual(
           (yield* db
             .select()
             .from(groupReleases)
-            .where(eq(groupReleases.hashId, hash.id))
+            .where(eq(groupReleases.hashId, hashId))
             .pipe(Effect.orDie)).length,
           0,
         )

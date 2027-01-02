@@ -2,7 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
 import { initialTransition, transition } from "xstate"
 
-import { deliveryLifecycleMachine, runDeliveryLifecycle } from "../src/queue/delivery-lifecycle.ts"
+import {
+  deliveryLifecycleMachine,
+  runDeliveryLifecycle,
+  type DeliveryExecution,
+  type DeliveryPolicy,
+} from "../src/queue/delivery-lifecycle.ts"
 
 const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 40 }))
 const extraPositiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))
@@ -10,6 +15,40 @@ const extraNonNegativeInt = Schema.Int.check(Schema.isBetween({ minimum: 0, maxi
 const hugeAttempts = Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 2048 }))
 const capSeconds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3600 }))
 const settledFlag = Schema.Boolean
+
+const recordingLifecycle = <A, F>(input: {
+  readonly policy: DeliveryPolicy
+  readonly execute: DeliveryExecution<A, F>
+  readonly settled: boolean
+  readonly completeLabel?: (value: A) => string
+  readonly failLabel?: (failure: F, retryAfter: Option.Option<number>) => string
+}) => {
+  const calls: string[] = []
+  let retryAfter: Option.Option<number> = Option.some(99)
+  const run = runDeliveryLifecycle({
+    policy: input.policy,
+    execute: Effect.sync(() => {
+      calls.push("execute")
+      return input.execute
+    }),
+    exhaust: Effect.sync(() => {
+      calls.push("exhaust")
+      return input.settled
+    }),
+    complete: (value) =>
+      Effect.sync(() => {
+        calls.push(input.completeLabel?.(value) ?? "complete")
+        return input.settled
+      }),
+    fail: (failure, retry) =>
+      Effect.sync(() => {
+        calls.push(input.failLabel?.(failure, retry) ?? "fail")
+        retryAfter = retry
+        return input.settled
+      }),
+  })
+  return { calls, run, retryAfter: () => retryAfter }
+}
 
 describe("投递生命周期状态机与执行器", () => {
   it.effect.prop(
@@ -22,12 +61,9 @@ describe("投递生命周期状态机与执行器", () => {
     ({ maxAttempts, extra, settled }) =>
       Effect.gen(function* () {
         const attempts = maxAttempts + extra
-        const [initial] = initialTransition(deliveryLifecycleMachine, {
-          attempts,
-          maxAttempts,
-          backoffCapSeconds: 60,
-        })
+        const policy = { attempts, maxAttempts, backoffCapSeconds: 60 }
         const context = `attempts=${attempts} maxAttempts=${maxAttempts}`
+        const [initial] = initialTransition(deliveryLifecycleMachine, policy)
         assert.strictEqual(initial.value, "settlingExhausted", context)
         const [done] = transition(deliveryLifecycleMachine, initial, {
           type: settled ? "SETTLED" : "LEASE_LOST",
@@ -35,30 +71,13 @@ describe("投递生命周期状态机与执行器", () => {
         assert.strictEqual(done.value, settled ? "exhausted" : "leaseLost", context)
         assert.strictEqual(done.status, "done", context)
 
-        const calls: string[] = []
-        const outcome = yield* runDeliveryLifecycle({
-          policy: { attempts, maxAttempts, backoffCapSeconds: 60 },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "succeeded", value: "ok" } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return settled
-          }),
-          complete: () =>
-            Effect.sync(() => {
-              calls.push("complete")
-              return settled
-            }),
-          fail: () =>
-            Effect.sync(() => {
-              calls.push("fail")
-              return settled
-            }),
+        const recorder = recordingLifecycle({
+          policy,
+          execute: { kind: "succeeded", value: "ok" },
+          settled,
         })
-
-        assert.deepStrictEqual(calls, ["exhaust"], context)
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["exhaust"], context)
         assert.deepStrictEqual(
           outcome,
           settled ? { kind: "exhausted" } : { kind: "lease_lost" },
@@ -84,30 +103,15 @@ describe("投递生命周期状态机与执行器", () => {
         const [done] = transition(deliveryLifecycleMachine, settling, { type: "SETTLED" })
         assert.strictEqual(done.value, "completed")
         assert.strictEqual(done.status, "done")
-        const calls: string[] = []
-        const outcome = yield* runDeliveryLifecycle({
-          policy: { attempts, maxAttempts, backoffCapSeconds: 60 },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "succeeded", value: "ok" } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return true
-          }),
-          complete: (value) =>
-            Effect.sync(() => {
-              calls.push(`complete:${value}`)
-              return true
-            }),
-          fail: () =>
-            Effect.sync(() => {
-              calls.push("fail")
-              return true
-            }),
-        })
 
-        assert.deepStrictEqual(calls, ["execute", "complete:ok"])
+        const recorder = recordingLifecycle({
+          policy: { attempts, maxAttempts, backoffCapSeconds: 60 },
+          execute: { kind: "succeeded", value: "ok" },
+          settled: true,
+          completeLabel: (value) => `complete:${value}`,
+        })
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["execute", "complete:ok"])
         assert.deepStrictEqual(outcome, { kind: "completed", value: "ok" })
       }),
   )
@@ -129,30 +133,13 @@ describe("投递生命周期状态机与执行器", () => {
         assert.strictEqual(done.value, "leaseLost")
         assert.strictEqual(done.status, "done")
 
-        const calls: string[] = []
-        const outcome = yield* runDeliveryLifecycle({
+        const recorder = recordingLifecycle({
           policy: { attempts, maxAttempts, backoffCapSeconds: 60 },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "succeeded", value: "ok" } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return false
-          }),
-          complete: () =>
-            Effect.sync(() => {
-              calls.push("complete")
-              return false
-            }),
-          fail: () =>
-            Effect.sync(() => {
-              calls.push("fail")
-              return false
-            }),
+          execute: { kind: "succeeded", value: "ok" },
+          settled: false,
         })
-
-        assert.deepStrictEqual(calls, ["execute", "complete"])
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["execute", "complete"])
         assert.deepStrictEqual(outcome, { kind: "lease_lost" })
       }),
   )
@@ -173,9 +160,6 @@ describe("投递生命周期状态机与执行器", () => {
       })
       assert.strictEqual(settling.value, "settlingRetry")
       const delay = Option.getOrThrow(settling.context.retryAfterSeconds)
-      assert.isTrue(Number.isSafeInteger(delay))
-      assert.isAtLeast(delay, 1)
-      assert.isAtMost(delay, backoffCapSeconds)
       assert.strictEqual(delay, backoffCapSeconds)
       const [done] = transition(deliveryLifecycleMachine, settling, {
         type: settled ? "SETTLED" : "LEASE_LOST",
@@ -196,14 +180,11 @@ describe("投递生命周期状态机与执行器", () => {
     ({ attempts, extra, backoffCapSeconds, settled }) =>
       Effect.gen(function* () {
         const maxAttempts = attempts + extra
+        const policy = { attempts, maxAttempts, backoffCapSeconds }
         const expectedBackoff = Math.min(backoffCapSeconds, 2 ** attempts)
         const context = `attempts=${attempts} maxAttempts=${maxAttempts} cap=${backoffCapSeconds}`
 
-        const [initial] = initialTransition(deliveryLifecycleMachine, {
-          attempts,
-          maxAttempts,
-          backoffCapSeconds,
-        })
+        const [initial] = initialTransition(deliveryLifecycleMachine, policy)
         const [settling] = transition(deliveryLifecycleMachine, initial, {
           type: "FAILED",
           retryable: true,
@@ -220,33 +201,14 @@ describe("投递生命周期状态机与执行器", () => {
         assert.strictEqual(done.value, settled ? "retried" : "leaseLost", context)
         assert.strictEqual(done.status, "done", context)
 
-        const calls: string[] = []
-        let retryAfter: Option.Option<number> = Option.none()
-        const outcome = yield* runDeliveryLifecycle({
-          policy: { attempts, maxAttempts, backoffCapSeconds },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "failed", failure: "http_503", retryable: true } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return settled
-          }),
-          complete: () =>
-            Effect.sync(() => {
-              calls.push("complete")
-              return settled
-            }),
-          fail: (_failure, retry) =>
-            Effect.sync(() => {
-              calls.push("fail")
-              retryAfter = retry
-              return settled
-            }),
+        const recorder = recordingLifecycle({
+          policy,
+          execute: { kind: "failed", failure: "http_503", retryable: true },
+          settled,
         })
-
-        assert.deepStrictEqual(calls, ["execute", "fail"], context)
-        assert.deepStrictEqual(retryAfter, Option.some(expectedBackoff), context)
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["execute", "fail"], context)
+        assert.deepStrictEqual(recorder.retryAfter(), Option.some(expectedBackoff), context)
         const expectedOutcome: typeof outcome = settled
           ? { kind: "retried", failure: "http_503", retryAfterSeconds: expectedBackoff }
           : { kind: "lease_lost" }
@@ -260,13 +222,10 @@ describe("投递生命周期状态机与执行器", () => {
     ({ attempts, extra, settled }) =>
       Effect.gen(function* () {
         const maxAttempts = attempts + extra
+        const policy = { attempts, maxAttempts, backoffCapSeconds: 60 }
         const context = `attempts=${attempts} maxAttempts=${maxAttempts}`
 
-        const [initial] = initialTransition(deliveryLifecycleMachine, {
-          attempts,
-          maxAttempts,
-          backoffCapSeconds: 60,
-        })
+        const [initial] = initialTransition(deliveryLifecycleMachine, policy)
         const [settling] = transition(deliveryLifecycleMachine, initial, {
           type: "FAILED",
           retryable: false,
@@ -279,33 +238,14 @@ describe("投递生命周期状态机与执行器", () => {
         assert.strictEqual(done.value, settled ? "failed" : "leaseLost", context)
         assert.strictEqual(done.status, "done", context)
 
-        const calls: string[] = []
-        let retryAfter: Option.Option<number> = Option.some(99)
-        const outcome = yield* runDeliveryLifecycle({
-          policy: { attempts, maxAttempts, backoffCapSeconds: 60 },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "failed", failure: "http_400", retryable: false } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return settled
-          }),
-          complete: () =>
-            Effect.sync(() => {
-              calls.push("complete")
-              return settled
-            }),
-          fail: (_failure, retry) =>
-            Effect.sync(() => {
-              calls.push("fail")
-              retryAfter = retry
-              return settled
-            }),
+        const recorder = recordingLifecycle({
+          policy,
+          execute: { kind: "failed", failure: "http_400", retryable: false },
+          settled,
         })
-
-        assert.deepStrictEqual(calls, ["execute", "fail"], context)
-        assert.isTrue(Option.isNone(retryAfter), context)
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["execute", "fail"], context)
+        assert.isTrue(Option.isNone(recorder.retryAfter()), context)
         assert.deepStrictEqual(
           outcome,
           settled ? { kind: "failed", failure: "http_400" } : { kind: "lease_lost" },
@@ -319,13 +259,10 @@ describe("投递生命周期状态机与执行器", () => {
     { attempts: positiveInt, settled: settledFlag },
     ({ attempts, settled }) =>
       Effect.gen(function* () {
+        const policy = { attempts, maxAttempts: attempts, backoffCapSeconds: 60 }
         const context = `attempts=${attempts} maxAttempts=${attempts}`
 
-        const [initial] = initialTransition(deliveryLifecycleMachine, {
-          attempts,
-          maxAttempts: attempts,
-          backoffCapSeconds: 60,
-        })
+        const [initial] = initialTransition(deliveryLifecycleMachine, policy)
         const [settling] = transition(deliveryLifecycleMachine, initial, {
           type: "FAILED",
           retryable: true,
@@ -338,30 +275,14 @@ describe("投递生命周期状态机与执行器", () => {
         assert.strictEqual(done.value, settled ? "failed" : "leaseLost", context)
         assert.strictEqual(done.status, "done", context)
 
-        const calls: string[] = []
-        const outcome = yield* runDeliveryLifecycle({
-          policy: { attempts, maxAttempts: attempts, backoffCapSeconds: 60 },
-          execute: Effect.sync(() => {
-            calls.push("execute")
-            return { kind: "failed", failure: "http_503", retryable: true } as const
-          }),
-          exhaust: Effect.sync(() => {
-            calls.push("exhaust")
-            return settled
-          }),
-          complete: () =>
-            Effect.sync(() => {
-              calls.push("complete")
-              return settled
-            }),
-          fail: (_failure, retry) =>
-            Effect.sync(() => {
-              calls.push(`fail:${Option.isNone(retry)}`)
-              return settled
-            }),
+        const recorder = recordingLifecycle({
+          policy,
+          execute: { kind: "failed", failure: "http_503", retryable: true },
+          settled,
+          failLabel: (_failure, retry) => `fail:${Option.isNone(retry)}`,
         })
-
-        assert.deepStrictEqual(calls, ["execute", "fail:true"], context)
+        const outcome = yield* recorder.run
+        assert.deepStrictEqual(recorder.calls, ["execute", "fail:true"], context)
         assert.deepStrictEqual(
           outcome,
           settled ? { kind: "failed", failure: "http_503" } : { kind: "lease_lost" },

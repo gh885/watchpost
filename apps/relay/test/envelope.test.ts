@@ -16,6 +16,13 @@ const quoteAuthValue = (value: string): string =>
 const makeRequest = (url: string, headers: Readonly<Record<string, string>> = {}) =>
   HttpServerRequest.fromWeb(new Request(url, { method: "POST", headers }))
 
+const envelopeOf = (items: Envelope["items"]): Envelope => ({ header: {}, items })
+
+const clientReportItem = (payload: Uint8Array | string): Envelope["items"][number] => ({
+  header: { type: "client_report" },
+  payload: typeof payload === "string" ? encoder.encode(payload) : payload,
+})
+
 const SafeKeySchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{4,24}$/u))
 
 const AuthSpecialValueSchema = Schema.String.check(
@@ -120,28 +127,22 @@ describe("readSentryAuth 协议鉴权解析不变量", () => {
 
 describe("readClientReports 客户端丢弃报告容错与输出不变量", () => {
   it("合法 client_report 按记录映射，未知 category 回退 error，缺省 quantity 为 1", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [
-        {
-          header: { type: "event" },
-          payload: encoder.encode('{"event_id":"11111111111111111111111111111111"}'),
-        },
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode(
-            JSON.stringify({
-              discarded_events: [
-                { reason: "queue_overflow", category: "error", quantity: 3 },
-                { category: "unknown_cat" },
-                { reason: "ratelimit_backoff", category: "transaction", quantity: 2 },
-                { category: "monitor", quantity: 1 },
-              ],
-            }),
-          ),
-        },
-      ],
-    }
+    const envelope = envelopeOf([
+      {
+        header: { type: "event" },
+        payload: encoder.encode('{"event_id":"11111111111111111111111111111111"}'),
+      },
+      clientReportItem(
+        JSON.stringify({
+          discarded_events: [
+            { reason: "queue_overflow", category: "error", quantity: 3 },
+            { category: "unknown_cat" },
+            { reason: "ratelimit_backoff", category: "transaction", quantity: 2 },
+            { category: "monitor", quantity: 1 },
+          ],
+        }),
+      ),
+    ])
 
     assert.deepStrictEqual(readClientReports(envelope), [
       {
@@ -161,89 +162,34 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
     ])
   })
 
-  it("同一报告任一 quantity 非法时，整份报告被忽略", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode('{"discarded_events":[{"quantity":2},{"quantity":0}]}'),
-        },
-      ],
-    }
-
-    assert.deepStrictEqual(readClientReports(envelope), [])
-  })
-
-  it("坏字节载荷被忽略", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [{ header: { type: "client_report" }, payload: Uint8Array.from([0xff, 0x00]) }],
-    }
-
-    assert.deepStrictEqual(readClientReports(envelope), [])
-  })
-
-  it("discarded_events 不是数组时报告被忽略", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode('{"discarded_events":"invalid"}'),
-        },
-      ],
-    }
-
-    assert.deepStrictEqual(readClientReports(envelope), [])
-  })
-
-  it("缺少 discarded_events 不产出记录", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [{ header: { type: "client_report" }, payload: encoder.encode("{}") }],
-    }
-
-    assert.deepStrictEqual(readClientReports(envelope), [])
-  })
-
-  it("非 client_report item 即使包含 discarded_events 也不产出记录", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [
-        {
-          header: { type: "event" },
-          payload: encoder.encode(
-            '{"discarded_events":[{"reason":"queue_overflow","quantity":1}]}',
-          ),
-        },
-      ],
-    }
-
-    assert.deepStrictEqual(readClientReports(envelope), [])
+  it.each([
+    [
+      "同一报告任一 quantity 非法时整份报告被忽略",
+      clientReportItem('{"discarded_events":[{"quantity":2},{"quantity":0}]}'),
+    ],
+    ["坏字节载荷被忽略", clientReportItem(Uint8Array.from([0xff, 0x00]))],
+    ["discarded_events 不是数组时报告被忽略", clientReportItem('{"discarded_events":"invalid"}')],
+    ["缺少 discarded_events 不产出记录", clientReportItem("{}")],
+    [
+      "非 client_report item 即使包含 discarded_events 也不产出记录",
+      {
+        header: { type: "event" },
+        payload: encoder.encode('{"discarded_events":[{"reason":"queue_overflow","quantity":1}]}'),
+      },
+    ],
+  ] as const)("%s", (_name, item) => {
+    assert.deepStrictEqual(readClientReports(envelopeOf([item])), [])
   })
 
   it("坏报告不影响前后的合法报告，合法记录按 item 顺序保留", () => {
-    const envelope: Envelope = {
-      header: {},
-      items: [
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode('{"discarded_events":[{"category":"transaction","quantity":2}]}'),
-        },
-        { header: { type: "client_report" }, payload: Uint8Array.from([0xff, 0x00]) },
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode('{"discarded_events":[{"quantity":2},{"quantity":0}]}'),
-        },
-        {
-          header: { type: "client_report" },
-          payload: encoder.encode(
-            '{"discarded_events":[{"reason":"queue_overflow","category":"error","quantity":3}]}',
-          ),
-        },
-      ],
-    }
+    const envelope = envelopeOf([
+      clientReportItem('{"discarded_events":[{"category":"transaction","quantity":2}]}'),
+      clientReportItem(Uint8Array.from([0xff, 0x00])),
+      clientReportItem('{"discarded_events":[{"quantity":2},{"quantity":0}]}'),
+      clientReportItem(
+        '{"discarded_events":[{"reason":"queue_overflow","category":"error","quantity":3}]}',
+      ),
+    ])
 
     assert.deepStrictEqual(readClientReports(envelope), [
       { category: "transaction", outcome: "client_discard", reason: Option.none(), quantity: 2 },
@@ -263,24 +209,11 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
       garbage: RandomBytesSchema,
     },
     ({ discarded, garbage }) => {
-      const garbageItem = {
-        header: { type: "client_report" },
-        payload: Uint8Array.from(garbage),
-      }
-      const envelope: Envelope = {
-        header: {},
-        items: [
-          garbageItem,
-          {
-            header: { type: "client_report" },
-            payload: encoder.encode(JSON.stringify({ discarded_events: discarded })),
-          },
-          {
-            header: { type: "client_report" },
-            payload: encoder.encode('{"discarded_events":[{"category":"error","quantity":1}]}'),
-          },
-        ],
-      }
+      const envelope = envelopeOf([
+        clientReportItem(Uint8Array.from([0xff, ...garbage])),
+        clientReportItem(JSON.stringify({ discarded_events: discarded })),
+        clientReportItem('{"discarded_events":[{"category":"error","quantity":1}]}'),
+      ])
 
       const expectedDiscarded = discarded.some(
         (record) => record.quantity !== undefined && record.quantity <= 0,
@@ -295,15 +228,9 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
           }))
       const reports = readClientReports(envelope)
       assert.deepStrictEqual(reports, [
-        ...readClientReports({ header: {}, items: [garbageItem] }),
         ...expectedDiscarded,
         { category: "error", outcome: "client_discard", reason: Option.none(), quantity: 1 },
       ])
-      for (const report of reports) {
-        assert.strictEqual(report.outcome, "client_discard")
-        assert.isAbove(report.quantity, 0)
-        assert.isTrue(Number.isSafeInteger(report.quantity))
-      }
     },
   )
 })

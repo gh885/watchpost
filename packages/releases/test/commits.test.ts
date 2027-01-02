@@ -3,24 +3,10 @@ import { Option } from "effect"
 
 import {
   prepareReleaseCommits,
+  RELEASE_COMMIT_IGNORE_MARKER,
   RELEASE_COMMIT_LIMIT,
-  type ReleaseCommitInput,
 } from "../src/index.ts"
-
-const commit = (
-  id: string,
-  timestamp?: number,
-  overrides: Partial<ReleaseCommitInput> = {},
-): ReleaseCommitInput => ({
-  id,
-  repository: "watchpost/app",
-  message: Option.some(`commit ${id}`),
-  authorName: Option.some("Ada"),
-  authorEmail: Option.some("ada@example.com"),
-  committedAt: Option.fromUndefinedOr(timestamp),
-  patchSet: [],
-  ...overrides,
-})
+import { commit } from "./fixtures.ts"
 
 describe("prepareReleaseCommits 提交整理规则", () => {
   it("按提交时间倒序排列，缺失时间排最后", () => {
@@ -40,7 +26,9 @@ describe("prepareReleaseCommits 提交整理规则", () => {
   it("包含 #skipsentry 的提交被过滤，不影响其他提交", () => {
     const prepared = prepareReleaseCommits([
       commit("kept", 100),
-      commit("ignored", 400, { message: Option.some("chore: bump #skipsentry") }),
+      commit("ignored", 400, {
+        message: Option.some(`chore: bump ${RELEASE_COMMIT_IGNORE_MARKER}`),
+      }),
     ])
 
     assert.deepStrictEqual(prepared, [commit("kept", 100)])

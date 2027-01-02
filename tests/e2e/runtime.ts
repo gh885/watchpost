@@ -1,5 +1,5 @@
-import { TestDatabase, testPostgresLayer } from "@watchpost/testing/postgres"
-import { Context, Effect, Exit, Layer, ManagedRuntime, References, Scope } from "effect"
+import { silentLoggingLayer, TestDatabase, testPostgresLayer } from "@watchpost/testing/postgres"
+import { Context, Effect, Exit, Layer, ManagedRuntime, Scope } from "effect"
 
 import { sendEnvelope } from "../shared/envelope.ts"
 import {
@@ -57,7 +57,7 @@ const buildRuntimeLayer = Layer.effect(
 )
 
 const suiteLayer = Layer.provideMerge(buildRuntimeLayer, testPostgresLayer).pipe(
-  Layer.provideMerge(Layer.succeed(References.MinimumLogLevel, "Error")),
+  Layer.provideMerge(silentLoggingLayer),
 )
 
 export const createE2ERuntime = async () => {

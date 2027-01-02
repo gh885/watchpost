@@ -7,6 +7,8 @@
     "./postgres": "./src/test-database.ts",
     "./fixtures": "./src/fixtures.ts",
     "./http": "./src/http.ts",
+    "./envelope": "./src/envelope.ts",
+    "./events": "./src/events.ts",
     "./effect": "./src/effect.ts",
     "./ids": "./src/ids.ts",
     "./simulation": "./src/simulation.ts"

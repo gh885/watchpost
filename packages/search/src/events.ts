@@ -139,6 +139,8 @@ const ISSUE_ONLY_KEYS = new Set(
   ),
 )
 
+export const ISSUE_ONLY_SEARCH_KEYS: readonly string[] = [...ISSUE_ONLY_KEYS]
+
 export const eventSearchFieldForKey = (key: string): EventSearchField | null =>
   EVENT_FIELDS_BY_KEY[key.toLowerCase()] ?? null
 

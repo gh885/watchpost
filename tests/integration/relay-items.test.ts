@@ -3,34 +3,20 @@ import { InvalidPayload, type ProjectId } from "@watchpost/contract"
 import { decodeJson, nowSeconds, waitUntil } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
-import { RelayAckSchema, buildEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
+import { EnvelopeAckSchema } from "../../apps/relay/src/api.ts"
+import {
+  buildEnvelope,
+  encodeEnvelopeBytes,
+  makeEventId,
+  messagePayload,
+} from "../shared/envelope.ts"
+import { hourlyMonitorDraft } from "../shared/monitors.ts"
+import { outcomeQuantity, readOutcomeRows } from "../shared/outcomes.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, type TenantClient, waitForInboxDrained, withEndToEnd } from "./harness.ts"
-import { outcomeQuantity, readOutcomeRows } from "./outcomes.ts"
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-
-const buildEnvelopeBytes = (
-  header: Readonly<Record<string, unknown>>,
-  items: readonly {
-    readonly header: Readonly<Record<string, unknown>>
-    readonly payload: Uint8Array
-  }[],
-): Uint8Array<ArrayBuffer> => {
-  const chunks: Uint8Array[] = [encoder.encode(`${JSON.stringify(header)}\n`)]
-  for (const item of items) {
-    const headerLine = JSON.stringify({ ...item.header, length: item.payload.byteLength })
-    chunks.push(encoder.encode(`${headerLine}\n`), item.payload, encoder.encode("\n"))
-  }
-  const output = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0))
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
 
 const waitForAcceptedCount = (
   client: TenantClient,
@@ -58,37 +44,41 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
       const eventId = makeEventId(0x811)
       const attachmentBytes = encoder.encode("first line\nsecond line")
 
-      const body = buildEnvelopeBytes({ event_id: eventId }, [
-        {
-          header: { type: "event" },
-          payload: encoder.encode(
-            JSON.stringify({
-              event_id: eventId,
-              ...messagePayload({ timestamp: now, formatted: "with attachment and feedback" }),
-            }),
-          ),
-        },
-        {
-          header: {
-            type: "attachment",
-            filename: "crash.log",
-            content_type: "text/plain",
-            attachment_type: "event.attachment",
+      const body = encodeEnvelopeBytes(
+        { event_id: eventId },
+        [
+          {
+            header: { type: "event" },
+            payload: encoder.encode(
+              JSON.stringify({
+                event_id: eventId,
+                ...messagePayload({ timestamp: now, formatted: "with attachment and feedback" }),
+              }),
+            ),
           },
-          payload: attachmentBytes,
-        },
-        {
-          header: { type: "user_report" },
-          payload: encoder.encode(
-            JSON.stringify({
-              event_id: eventId,
-              comments: "checkout broken",
-              name: "Alice",
-              email: "alice@example.com",
-            }),
-          ),
-        },
-      ])
+          {
+            header: {
+              type: "attachment",
+              filename: "crash.log",
+              content_type: "text/plain",
+              attachment_type: "event.attachment",
+            },
+            payload: attachmentBytes,
+          },
+          {
+            header: { type: "user_report" },
+            payload: encoder.encode(
+              JSON.stringify({
+                event_id: eventId,
+                comments: "checkout broken",
+                name: "Alice",
+                email: "alice@example.com",
+              }),
+            ),
+          },
+        ],
+        { autoLength: true },
+      )
 
       yield* client.sendEventOk(body)
       yield* client.waitForEvent(eventId)
@@ -138,18 +128,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
       const { tenant, client } = yield* env.newTenant()
       const monitor = yield* client.api.monitors.createCronMonitor({
         params: { projectId: tenant.projectId },
-        payload: {
-          name: "Nightly Backup",
-          slug: "nightly-backup",
-          config: {
-            schedule: { type: "interval", value: 1, unit: "hour" },
-            timezone: "UTC",
-            checkin_margin: 1,
-            max_runtime: 30,
-            failure_issue_threshold: 1,
-            recovery_threshold: 1,
-          },
-        },
+        payload: hourlyMonitorDraft(),
       })
       const checkInId = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
@@ -166,7 +145,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
           },
         ]),
       )
-      assert.strictEqual((yield* decodeJson(RelayAckSchema, response.text)).id, checkInId)
+      assert.strictEqual((yield* decodeJson(EnvelopeAckSchema, response.text)).id, checkInId)
       yield* waitForAcceptedCount(
         client,
         tenant.projectId,
@@ -194,12 +173,16 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
       const { tenant, client } = yield* env.newTenant()
 
       const response = yield* client.sendEnvelope(
-        buildEnvelopeBytes({}, [
-          {
-            header: { type: "attachment", filename: "orphan.txt" },
-            payload: encoder.encode("orphan"),
-          },
-        ]),
+        encodeEnvelopeBytes(
+          {},
+          [
+            {
+              header: { type: "attachment", filename: "orphan.txt" },
+              payload: encoder.encode("orphan"),
+            },
+          ],
+          { autoLength: true },
+        ),
       )
       assert.strictEqual(response.status, 400)
       const problem = yield* decodeJson(InvalidPayload, response.text)

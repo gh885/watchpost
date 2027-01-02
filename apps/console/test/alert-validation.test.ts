@@ -15,6 +15,7 @@ import {
   alertThrottleSchema,
   alertWindowSchema,
   buildAlertRulePayload,
+  type AlertRuleFormValues,
 } from "#/domains/alerts/validation.ts"
 
 const errorOf = (schema: Schema.ConstraintDecoder<unknown>, value: unknown): string | undefined => {
@@ -91,6 +92,34 @@ describe("告警规则表单字段校验", () => {
   })
 })
 
+const validDraft: AlertRuleFormValues = {
+  name: "Spike",
+  environment: "production",
+  type: "event_frequency",
+  threshold: "10",
+  windowSeconds: "300",
+  throttleSeconds: "60",
+  webhook: "https://hooks.example.com/notify",
+  emails: "oncall@example.com, ops@example.com",
+  enabled: true,
+}
+
+const expectPayloadError = (
+  overrides: Partial<AlertRuleFormValues>,
+  field: string,
+  errorKey: string,
+) => {
+  let thrown: unknown
+  try {
+    buildAlertRulePayload({ ...validDraft, ...overrides })
+  } catch (error) {
+    thrown = error
+  }
+  assert.instanceOf(thrown, Error)
+  assert.include(thrown.message, errorKey)
+  assert.include(thrown.message, `["${field}"]`)
+}
+
 describe("buildAlertRulePayload 载荷构造", () => {
   it("频率规则裁剪文本、转换整数，并按顺序生成 Webhook 与去重邮箱动作", () => {
     assert.deepStrictEqual(
@@ -145,34 +174,24 @@ describe("buildAlertRulePayload 载荷构造", () => {
   })
 
   it("非法 Webhook 导致载荷构造失败", () => {
-    assert.throws(() => {
-      buildAlertRulePayload({
-        name: "Bad hook",
-        environment: "",
-        type: "regression",
-        threshold: "1",
-        windowSeconds: "60",
-        throttleSeconds: "60",
-        webhook: "ftp://hooks.example.com",
-        emails: "",
-        enabled: true,
-      })
-    })
+    expectPayloadError(
+      { name: "Bad hook", type: "regression", webhook: "ftp://hooks.example.com", emails: "" },
+      "webhook",
+      "webhookInvalid",
+    )
   })
 
   it("静默时间超过上限导致载荷构造失败", () => {
-    assert.throws(() => {
-      buildAlertRulePayload({
+    expectPayloadError(
+      {
         name: "Bad throttle",
-        environment: "",
         type: "new_issue",
-        threshold: "1",
-        windowSeconds: "60",
         throttleSeconds: String(MAX_ALERT_THROTTLE_SECONDS + 1),
         webhook: "",
         emails: "",
-        enabled: true,
-      })
-    })
+      },
+      "throttleSeconds",
+      "throttleRange",
+    )
   })
 })

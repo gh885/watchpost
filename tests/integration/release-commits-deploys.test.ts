@@ -2,21 +2,15 @@ import { assert } from "@effect/vitest"
 import { nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option, Schema } from "effect"
 
+import {
+  CommitJsonSchema,
+  DeployJsonSchema,
+  ReleaseJsonSchema,
+} from "../../apps/api/src/sentry/releases-wire.ts"
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
-const ReleaseInfoSchema = Schema.Struct({
-  version: Schema.String,
-  dateReleased: Schema.OptionFromNullOr(Schema.String),
-  projects: Schema.Array(Schema.Struct({ slug: Schema.String })),
-  commitCount: Schema.Int,
-  status: Schema.String,
-  url: Schema.OptionFromNullOr(Schema.String),
-})
-const CommitListSchema = Schema.Array(
-  Schema.Struct({ id: Schema.String, repository: Schema.Struct({ name: Schema.String }) }),
-)
-const DeployInfoSchema = Schema.Struct({ environment: Schema.String, dateFinished: Schema.String })
+const CommitListSchema = Schema.Array(CommitJsonSchema)
 
 const isoFromSeconds = (seconds: number) => new Date(seconds * 1000).toISOString()
 const shaOf = (char: string) => char.repeat(40)
@@ -39,7 +33,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
           [],
         )
 
-        const created = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        const created = yield* client.postJson(ReleaseJsonSchema, cliPath("/releases/"), {
           version: "2.5.0",
           projects: [tenant.projectSlug],
           url: "https://example.com/releases/2.5.0",
@@ -51,7 +45,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
           created.projects.map((project) => project.slug),
           [tenant.projectSlug],
         )
-        assert.deepStrictEqual(created.url, Option.some("https://example.com/releases/2.5.0"))
+        assert.strictEqual(created.url, "https://example.com/releases/2.5.0")
         assert.strictEqual(created.commitCount, 0)
         assert.strictEqual(
           (yield* client.sendJson("POST", cliPath("/releases/"), {
@@ -105,31 +99,31 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
           ],
         )
 
-        yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        yield* client.postJson(ReleaseJsonSchema, cliPath("/releases/"), {
           version: "2.6.0",
           projects: [tenant.projectSlug],
         })
         assert.strictEqual(
           (yield* client.getJson(
-            ReleaseInfoSchema,
+            ReleaseJsonSchema,
             cliPath("/releases/2.6.0/previous-with-commits/"),
           )).version,
           "2.5.0",
         )
 
         const finalizedAt = 1_700_700_000
-        const finalized = yield* client.putJson(ReleaseInfoSchema, cliPath("/releases/2.6.0/"), {
+        const finalized = yield* client.putJson(ReleaseJsonSchema, cliPath("/releases/2.6.0/"), {
           projects: [tenant.projectSlug],
           dateReleased: isoFromSeconds(finalizedAt),
         })
-        assert.deepStrictEqual(finalized.dateReleased, Option.some(isoFromSeconds(finalizedAt)))
+        assert.strictEqual(finalized.dateReleased, isoFromSeconds(finalizedAt))
         assert.deepStrictEqual(
           (yield* releaseSummary("2.6.0")).released_at,
           Option.some(finalizedAt),
         )
 
         const deploy = yield* client.postJson(
-          DeployInfoSchema,
+          DeployJsonSchema,
           cliPath("/releases/2.6.0/deploys/"),
           {
             environment: "production",
@@ -147,7 +141,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
           [["production", 1_700_700_100]],
         )
 
-        const archived = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        const archived = yield* client.postJson(ReleaseJsonSchema, cliPath("/releases/"), {
           version: "2.5.0",
           projects: [],
           status: "archived",

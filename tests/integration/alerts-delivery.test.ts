@@ -1,7 +1,13 @@
 import { assert } from "@effect/vitest"
 import { NotificationPayloadSchema, type DeliveryRecord } from "@watchpost/alerts"
 import type { EventId, ProjectId } from "@watchpost/contract"
-import { decodeJson, expectSome, nowSeconds, waitUntil } from "@watchpost/testing/effect"
+import {
+  decodeJson,
+  expectDefined,
+  expectSome,
+  nowSeconds,
+  waitUntil,
+} from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
 import { buildEventEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
@@ -67,8 +73,7 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
 
         const requests = env.webhook.received()
         assert.strictEqual(requests.length, 1, "Webhook 应准确收到 1 次 POST 请求")
-        const request = requests[0]
-        assert.isDefined(request)
+        const request = expectDefined(requests[0])
         assert.strictEqual(request.method, "POST")
         assert.strictEqual(request.headers["x-watchpost-delivery"], delivered.id)
 

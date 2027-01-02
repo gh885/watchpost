@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest"
 import { ChunkOptionsSchema } from "@watchpost/artifacts"
-import { nowSeconds } from "@watchpost/testing/effect"
+import { expectDefined, nowSeconds } from "@watchpost/testing/effect"
 import { readFixtureBytes } from "@watchpost/testing/fixtures"
 import { Effect } from "effect"
 
@@ -87,8 +87,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
         query: {},
       })
       assert.strictEqual(bundles.bundles.length, 1)
-      const savedBundle = bundles.bundles[0]
-      assert.isDefined(savedBundle)
+      const savedBundle = expectDefined(bundles.bundles[0])
       assert.isTrue(savedBundle.hasDebugIds)
       assert.deepStrictEqual(savedBundle.debugIds, [debugId])
 
@@ -111,9 +110,9 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
       const stored = yield* client.waitForEvent(eventId, "已符号化事件落库并可通过 API 读取")
       const frames = stored.event.exception?.values[0]?.stacktrace?.frames ?? []
       assert.strictEqual(frames.length, 2)
-      const [first, second] = frames
-      assert.isDefined(first)
-      assert.isDefined(second)
+      const [rawFirst, rawSecond] = frames
+      const first = expectDefined(rawFirst)
+      const second = expectDefined(rawSecond)
 
       assert.strictEqual(first.filename, "~/assets/foo/file1.js")
       assert.strictEqual(first.lineno, 1)
@@ -156,8 +155,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
         yield* client.sendEventOk(buildEventEnvelope(eventId, payload))
 
         const stored = yield* client.waitForEvent(eventId, "缺产物事件落库可读")
-        const frame = stored.event.exception?.values[0]?.stacktrace?.frames[0]
-        assert.isDefined(frame)
+        const frame = expectDefined(stored.event.exception?.values[0]?.stacktrace?.frames[0])
         assert.strictEqual(frame.filename, "missing.min.js")
         assert.strictEqual(frame.lineno, 1)
         assert.strictEqual(frame.colno, 5)

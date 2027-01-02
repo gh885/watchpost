@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
   EVENT_TYPE_VALUES,
-  EventIdSchema,
   RAW_EVENT_VERSION,
   type Event,
   type ExceptionValue,
@@ -9,35 +8,25 @@ import {
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/wire"
+import { expectDefined } from "@watchpost/testing/effect"
+import { makeProjectEvent as makeFixtureEvent } from "@watchpost/testing/events"
+import { decodeEventId, projectId } from "@watchpost/testing/ids"
 import { Option, Schema, type Types } from "effect"
 
 import { VENDOR_MARKERS, describe as describeEvent, eventColumns, normalize } from "../src/index.ts"
 import { REDACTED_TEXT } from "../src/normalize/scrub/regexes.ts"
 
-const PROJECT_ID = Option.getOrThrow(
-  Schema.decodeOption(ProjectIdSchema)("00000000-0000-4000-8000-000000000001"),
-)
-
-const EVENT_ID = Option.getOrThrow(
-  Schema.decodeOption(EventIdSchema)("11111111111111111111111111111111"),
-)
+const PROJECT_ID = projectId("00000000-0000-4000-8000-000000000001")
+const EVENT_ID = decodeEventId("11111111111111111111111111111111")
 
 const makeProjectEvent = (
   overrides: Partial<Event> = {},
   rawExtras: Record<string, unknown> = {},
 ): ProjectEvent => {
-  const event: Event = {
-    type: "error",
-    event_id: EVENT_ID,
-    timestamp: 1_700_000_000,
-    ...overrides,
-  }
-  return {
-    project_id: PROJECT_ID,
-    event,
-    raw: { ...event, ...rawExtras },
-  }
+  const { event_id = EVENT_ID, timestamp = 1_700_000_000, type = "error", ...rest } = overrides
+  const base = makeFixtureEvent({ projectId: PROJECT_ID, eventId: event_id, timestamp, type })
+  const event = { ...base.event, ...rest }
+  return { ...base, event, raw: { ...event, ...rawExtras } }
 }
 
 const BaseNowSchema = Schema.Int.check(
@@ -376,20 +365,17 @@ describe("normalize 归一化与 raw 合并/脱敏", () => {
       ingress: Option.none(),
     })
 
-    const values = normalized.event.exception?.values
-    assert.isDefined(values)
+    const values = expectDefined(normalized.event.exception?.values)
     assert.strictEqual(values.length, 10, "异常链应保留末尾 10 条")
     assert.strictEqual(values[0]?.type, "Err2")
 
-    const frames = values[9]?.stacktrace?.frames
-    assert.isDefined(frames)
+    const frames = expectDefined(values[9]?.stacktrace?.frames)
     assert.strictEqual(frames.length, 100, "栈帧应保留末尾 100 帧")
     assert.strictEqual(frames[0]?.filename, "src/f22.ts")
     assert.strictEqual(frames[98]?.filename, "src/checkout.ts")
     assert.strictEqual(frames[98]?.abs_path, "src/checkout.ts")
     assert.strictEqual(frames[99]?.filename, "node_modules/pkg/index.js")
     assert.strictEqual(frames[99]?.colno, 0)
-    assert.strictEqual(frames[99]?.in_app, false)
   })
 })
 

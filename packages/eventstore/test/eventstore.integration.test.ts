@@ -1,18 +1,13 @@
 import { assert, describe } from "@effect/vitest"
-import {
-  GROUPING_STRATEGY,
-  RAW_EVENT_VERSION,
-  type EventId,
-  type ProjectEvent,
-  type User,
-} from "@watchpost/events"
+import { GROUPING_STRATEGY, RAW_EVENT_VERSION } from "@watchpost/events"
 import { Db, toDate } from "@watchpost/postgres"
-import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
-import { eventId, projectId } from "@watchpost/testing/ids"
+import { collectCursorPages, expectSome } from "@watchpost/testing/effect"
+import { makeProjectEvent } from "@watchpost/testing/events"
+import { decodeIssueId, eventId, projectId } from "@watchpost/testing/ids"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { type Cursor, IssueIdSchema, type IssueId, type ProjectId } from "@watchpost/wire"
+import { type Cursor, type IssueId } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
-import { Effect, Option, Struct } from "effect"
+import { Effect, Option } from "effect"
 
 import {
   EventStore,
@@ -23,38 +18,8 @@ import {
   type ListOptions,
 } from "../src/db.ts"
 
-const decodeIssueId = makeDecoder(IssueIdSchema)
-
 const issueId = (suffix: string): IssueId =>
   decodeIssueId(`019845e1-682f-4b02-a706-3b2422d13${suffix}`)
-
-const makeProjectEvent = (options: {
-  readonly projectId?: ProjectId
-  readonly eventId: EventId
-  readonly timestamp: number
-  readonly environment?: string
-  readonly release?: string
-  readonly user?: User
-  readonly extraRaw?: Record<string, unknown>
-}): ProjectEvent => {
-  const pid = options.projectId ?? projectId("301")
-  const baseEvent = {
-    type: "error" as const,
-    event_id: options.eventId,
-    timestamp: options.timestamp,
-    level: "error" as const,
-    ...Struct.pick(options, ["environment", "release", "user"]),
-    message: { formatted: `Error ${options.eventId}` },
-  }
-  return {
-    project_id: pid,
-    event: baseEvent,
-    raw: {
-      ...baseEvent,
-      ...options.extraRaw,
-    },
-  }
-}
 
 const makeMetadata = (options: {
   readonly issueId: IssueId

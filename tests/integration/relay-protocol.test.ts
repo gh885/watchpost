@@ -3,10 +3,11 @@ import {
   InvalidEnvelope,
   InvalidPayload,
   PayloadTooLarge,
+  ProblemDetailsSchema,
   UnsupportedProtocolVersion,
 } from "@watchpost/contract"
-import { decodeJson, nowSeconds } from "@watchpost/testing/effect"
-import { Effect, Option, Schema } from "effect"
+import { decodeJson, expectDefined, nowSeconds } from "@watchpost/testing/effect"
+import { Effect, Schema } from "effect"
 
 import {
   CronPingPayloadSchema,
@@ -18,9 +19,10 @@ import {
   makeEventId,
   messagePayload,
 } from "../shared/envelope.ts"
-import { sumUsageBuckets } from "../shared/usage.ts"
+import { hourlyMonitorDraft } from "../shared/monitors.ts"
+import { outcomeQuantity, readOutcomeRows } from "../shared/outcomes.ts"
+import { sumUsageBuckets, usageTotalsByOutcome } from "../shared/usage.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
-import { outcomeQuantity, readOutcomeRows } from "./outcomes.ts"
 
 const encodeCronPing = Schema.encodeEffect(CronPingPayloadSchema)
 
@@ -106,7 +108,6 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const { tenant, client } = yield* env.newTenant()
-        const problemSchema = Schema.Struct({ type: Schema.String, detail: Schema.String })
 
         const tooMany = buildEnvelope(
           {},
@@ -117,13 +118,13 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
         )
         const tooManyResponse = yield* client.sendEnvelope(tooMany)
         assert.strictEqual(tooManyResponse.status, 400)
-        const tooManyProblem = yield* decodeJson(problemSchema, tooManyResponse.text)
+        const tooManyProblem = yield* decodeJson(ProblemDetailsSchema, tooManyResponse.text)
         assert.include(tooManyProblem.type, "invalid-request")
-        assert.include(tooManyProblem.detail, "item 数量超过 100 上限")
+        assert.include(expectDefined(tooManyProblem.detail), "item 数量超过 100 上限")
 
         const tooLargeResponse = yield* client.sendEnvelope("x".repeat(MAX_BODY_BYTES + 1))
         assert.strictEqual(tooLargeResponse.status, 413)
-        const tooLargeProblem = yield* decodeJson(problemSchema, tooLargeResponse.text)
+        const tooLargeProblem = yield* decodeJson(ProblemDetailsSchema, tooLargeResponse.text)
         assert.include(tooLargeProblem.type, "request-too-large")
 
         const payloadTooLargeResponse = yield* client.sendEnvelope(
@@ -277,18 +278,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
 
         const monitor = yield* client.api.monitors.createCronMonitor({
           params: { projectId: tenant.projectId },
-          payload: {
-            name: "Nightly Backup",
-            slug: "nightly-backup",
-            config: {
-              schedule: { type: "interval", value: 1, unit: "hour" },
-              timezone: "UTC",
-              checkin_margin: 1,
-              max_runtime: 30,
-              failure_issue_threshold: 1,
-              recovery_threshold: 1,
-            },
-          },
+          payload: hourlyMonitorDraft(),
         })
 
         const missing = yield* client.sendCronPing(
@@ -325,11 +315,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
           params: { organizationId: tenant.organizationId },
           query: { groupBy: ["outcome"] },
         })
-        const byOutcome = new Map(
-          usage.groups.flatMap((group) =>
-            Option.isSome(group.outcome) ? [[group.outcome.value, group.totals] as const] : [],
-          ),
-        )
+        const byOutcome = usageTotalsByOutcome(usage.groups)
         assert.strictEqual(byOutcome.get("accepted"), 1)
         assert.strictEqual(byOutcome.get("filtered"), 2)
       }),

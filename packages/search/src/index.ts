@@ -31,6 +31,7 @@ export {
 export {
   EVENT_SEARCH_FIELD_KEYS,
   EVENT_SEARCH_KNOWN_KEYS,
+  ISSUE_ONLY_SEARCH_KEYS,
   eventSearchFieldForKey,
   parseEventSearch,
   parseEventSearchSyntax,
@@ -41,6 +42,7 @@ export {
   type ParsedEventSearch,
 } from "./events.ts"
 export {
+  SEARCH_COMPARISON_OPERATORS,
   buildSearchExpression,
   conditionNode,
   effectiveSearchOperator,

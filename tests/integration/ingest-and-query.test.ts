@@ -3,15 +3,11 @@ import { gzipSync } from "node:zlib"
 import { assert } from "@effect/vitest"
 import * as Sentry from "@sentry/node"
 import { EventIdSchema, type EventId } from "@watchpost/contract"
-import { decodeJson, makeDecoder, nowSeconds } from "@watchpost/testing/effect"
+import { decodeJson, expectDefined, makeDecoder, nowSeconds } from "@watchpost/testing/effect"
 import { Effect } from "effect"
 
-import {
-  RelayAckSchema,
-  buildEventEnvelope,
-  errorPayload,
-  makeEventId,
-} from "../shared/envelope.ts"
+import { EnvelopeAckSchema } from "../../apps/relay/src/api.ts"
+import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 
@@ -54,8 +50,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
 
       const sent = yield* sendWithNodeSdk(tenant.dsn)
       assert.isTrue(sent.flushed, "SDK flush 应成功送达本地 Relay")
-      assert.isDefined(sent.eventId, "SDK 应返回已上报的 event_id")
-      const eventId = decodeEventId(sent.eventId)
+      const eventId = decodeEventId(expectDefined(sent.eventId, "SDK 应返回已上报的 event_id"))
 
       const stored = yield* client.waitForEvent(eventId, "SDK 事件落库并可通过 API 读取")
       assert.strictEqual(stored.event.event_id, eventId)
@@ -79,15 +74,14 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
         params: { projectId: tenant.projectId, eventId },
       })
       assert.deepStrictEqual(raw.extra, expectedExtra)
-      assert.isDefined(raw.sdk, "raw 事件应保留 SDK 原始元数据")
+      expectDefined(raw.sdk, "raw 事件应保留 SDK 原始元数据")
 
       const listed = yield* client.api.issues.listIssues({
         params: { projectId: tenant.projectId },
         query: {},
       })
       assert.strictEqual(listed.issues.length, 1)
-      const issue = listed.issues[0]
-      assert.isDefined(issue)
+      const issue = expectDefined(listed.issues[0])
       assert.strictEqual(issue.id, stored.issue_id)
       assert.strictEqual(issue.count, 1)
       assert.strictEqual(issue.status, "unresolved")
@@ -125,7 +119,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
           gzipSync(Buffer.from(buildEventEnvelope(eventId, payload), "utf8")),
           { "content-encoding": "gzip" },
         )
-        assert.strictEqual((yield* decodeJson(RelayAckSchema, response.text)).id, eventId)
+        assert.strictEqual((yield* decodeJson(EnvelopeAckSchema, response.text)).id, eventId)
       })
 
       const firstId = makeEventId(0x101)

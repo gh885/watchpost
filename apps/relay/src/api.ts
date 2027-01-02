@@ -31,6 +31,8 @@ import {
 import { CronPingPayloadSchema, CronPingResponseSchema, handleCronPing } from "./crons/handler.ts"
 import { handleEnvelope } from "./envelope/handler.ts"
 
+export const EnvelopeAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
+
 const api = HttpApi.make("relay")
   .add(healthGroup)
   .add(
@@ -38,7 +40,7 @@ const api = HttpApi.make("relay")
       .add(
         HttpApiEndpoint.post("envelope", "/api/:projectId/envelope/", {
           params: Schema.Struct({ projectId: ProjectIdSchema }),
-          success: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
+          success: EnvelopeAckSchema,
           error: [
             UnauthenticatedError,
             DeniedError,

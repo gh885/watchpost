@@ -30,28 +30,13 @@ const ValidTimestampSchema = Schema.Int.check(
 )
 
 describe("游标编解码", () => {
-  it("时间戳边界：最大合法值通过，越界被拒绝", () => {
-    assert.isTrue(Option.isNone(decodeCursor(encodeBase64UrlJson({ timestamp: -1, id: VALID_ID }))))
-    assert.isTrue(
-      Option.isNone(
-        decodeCursor(encodeBase64UrlJson({ timestamp: MAX_TIMESTAMP_MILLIS + 1, id: VALID_ID })),
-      ),
-    )
-    assert.isTrue(
-      Option.isSome(
-        decodeCursor(encodeBase64UrlJson({ timestamp: MAX_TIMESTAMP_MILLIS, id: VALID_ID })),
-      ),
-    )
-  })
-
-  it("非整数 count 被拒绝", () => {
-    assert.isTrue(
-      Option.isNone(
-        decodeCursor(
-          encodeBase64UrlJson({ timestamp: 1_700_000_000_000, id: VALID_ID, count: 1.5 }),
-        ),
-      ),
-    )
+  it.each([
+    ["时间戳 -1 被拒绝", { timestamp: -1, id: VALID_ID }, false],
+    ["时间戳超过上限被拒绝", { timestamp: MAX_TIMESTAMP_MILLIS + 1, id: VALID_ID }, false],
+    ["时间戳等于上限通过", { timestamp: MAX_TIMESTAMP_MILLIS, id: VALID_ID }, true],
+    ["非整数 count 被拒绝", { timestamp: 1_700_000_000_000, id: VALID_ID, count: 1.5 }, false],
+  ] as const)("%s", (_name, value, accepted) => {
+    assert.strictEqual(Option.isSome(decodeCursor(encodeBase64UrlJson(value))), accepted)
   })
 })
 

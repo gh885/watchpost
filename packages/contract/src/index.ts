@@ -265,7 +265,11 @@ export {
   type EventId,
   type Level,
 } from "@watchpost/events"
-export { firstSchemaIssueMessage } from "@watchpost/failure"
+export {
+  ProblemDetailsSchema,
+  firstSchemaIssueMessage,
+  type ProblemDetails,
+} from "@watchpost/failure"
 export {
   AttachmentIdSchema,
   CreateUserFeedbackInputSchema,
@@ -322,6 +326,7 @@ export {
   EVENT_SEARCH_FIELD_KEYS,
   EVENT_SEARCH_KNOWN_KEYS,
   ISSUE_SEARCH_INVALID_TYPES,
+  ISSUE_SEARCH_LEVEL_VALUES,
   parseEventSearch,
   parseEventSearchSyntax,
   splitIssueSearchFreeText,

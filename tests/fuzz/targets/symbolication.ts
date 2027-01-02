@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-
 import {
   isSymbolicated,
   SYMBOLICATION_ISSUE_VALUES,
@@ -9,13 +6,13 @@ import {
   type DebugImage,
   type Frame,
 } from "@watchpost/ingest/symbolication"
+import { readFixtureBytesSync } from "@watchpost/testing/fixtures"
 import { Option } from "effect"
 
 import type { FuzzTarget } from "../engine/target.ts"
 
 const encoder = new TextEncoder()
 const encode = (value: string): Uint8Array => encoder.encode(value)
-const FIXTURE_DIR = resolve(import.meta.dirname, "../../fixtures/symbolication")
 const DEBUG_ID = "11111111-2222-3333-4444-555555555555"
 const VALID_ISSUES = new Set<string>(SYMBOLICATION_ISSUE_VALUES)
 
@@ -39,8 +36,7 @@ const packSeed = (
   return out
 }
 
-const loadFixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(resolve(FIXTURE_DIR, name)))
+const loadFixture = (name: string): Uint8Array => readFixtureBytesSync("symbolication", name)
 
 const makeSeeds = (): readonly Uint8Array[] => {
   const standard = loadFixture("standard.js.map")
