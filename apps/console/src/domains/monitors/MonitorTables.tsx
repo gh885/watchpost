@@ -20,6 +20,13 @@ import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
+import {
   Table,
   TableBody,
   TableCell,
@@ -37,6 +44,65 @@ export const monitorHealthVariant = (
   if (status === "error" || status === "failed") return "destructive"
   if (status === "ok") return "secondary"
   return "outline"
+}
+
+export function MonitorFilterSelect<T extends string>({
+  value,
+  onChange,
+  options,
+  labelOf,
+  placeholder,
+  width = "w-40",
+}: {
+  readonly value: T | undefined
+  readonly onChange: (value: T | undefined) => void
+  readonly options: readonly T[]
+  readonly labelOf: (value: T) => string
+  readonly placeholder: string
+  readonly width?: string
+}) {
+  return (
+    <Select<T>
+      value={value ?? null}
+      onValueChange={(next) => {
+        onChange(next ?? undefined)
+      }}
+    >
+      <SelectTrigger className={width}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={null}>{placeholder}</SelectItem>
+        {options.map((item) => (
+          <SelectItem key={item} value={item}>
+            {labelOf(item)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function MonitorTable({
+  headers,
+  children,
+}: {
+  readonly headers: readonly string[]
+  readonly children: ReactNode
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {headers.map((header) => (
+            <TableHead key={header}>{header}</TableHead>
+          ))}
+          <TableHead className="w-28" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
+  )
 }
 
 export type TimelineBar = {

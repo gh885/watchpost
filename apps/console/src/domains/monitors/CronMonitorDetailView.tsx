@@ -16,13 +16,6 @@ import { compact } from "#/shared/object.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
 import {
   Table,
@@ -38,6 +31,7 @@ import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
 import { checkInStatusLabel, cronEnvStatusLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
+  MonitorFilterSelect,
   monitorHealthVariant,
   MonitorHistory,
   MonitorIncidentsTable,
@@ -176,42 +170,21 @@ function CheckInsTab({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={environment ?? null}
-          onValueChange={(value) => {
-            onEnvironmentChange(value ?? undefined)
-          }}
-        >
-          <SelectTrigger className="w-44">
-            <SelectValue placeholder={t("filter.allEnvironments")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={null}>{t("filter.allEnvironments")}</SelectItem>
-            {monitor.environments.map((env) => (
-              <SelectItem key={env.id} value={env.environment}>
-                {env.environment}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select<CheckInStatus>
-          value={status ?? null}
-          onValueChange={(value) => {
-            onStatusChange(value ?? undefined)
-          }}
-        >
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder={t("filter.allStatuses")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={null}>{t("filter.allStatuses")}</SelectItem>
-            {CHECKIN_STATUS_VALUES.map((item) => (
-              <SelectItem key={item} value={item}>
-                {checkInStatusLabel(t, item)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <MonitorFilterSelect
+          value={environment}
+          onChange={onEnvironmentChange}
+          options={monitor.environments.map((env) => env.environment)}
+          labelOf={(env) => env}
+          placeholder={t("filter.allEnvironments")}
+          width="w-44"
+        />
+        <MonitorFilterSelect
+          value={status}
+          onChange={onStatusChange}
+          options={CHECKIN_STATUS_VALUES}
+          labelOf={(item) => checkInStatusLabel(t, item)}
+          placeholder={t("filter.allStatuses")}
+        />
       </div>
 
       <MonitorHistory query={query} emptyTitle={t("empty.checkins")}>
