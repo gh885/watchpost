@@ -47,8 +47,10 @@ export const filterTypeKey = (type: string): string => {
   return Object.hasOwn(typeLabels, type) ? type : "default"
 }
 
-export const typeFilterLabel = (type: string, t: TFunction<"issues">): string =>
-  (typeLabels[type] ?? defaultTypeLabel)(t)
+export const typeFilterLabel = (type: string, t: TFunction<"issues">): string => {
+  const label = Object.hasOwn(typeLabels, type) ? typeLabels[type] : undefined
+  return (label ?? defaultTypeLabel)(t)
+}
 
 const titleCase = (value: string): string =>
   value

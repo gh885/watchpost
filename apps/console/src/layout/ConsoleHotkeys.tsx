@@ -1,4 +1,4 @@
-import { useHotkeys, type HotkeySequence } from "@tanstack/react-hotkeys"
+import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -14,11 +14,7 @@ export function ConsoleHotkeys() {
   const { toggleSidebar } = useSidebar()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
-  const navigationShortcuts: readonly {
-    readonly keys: HotkeySequence
-    readonly to: string
-    readonly name: string
-  }[] = [
+  const navigationShortcuts = [
     { keys: ["G", "I"], to: "/issues", name: t("shortcuts.actions.goIssues") },
     { keys: ["G", "E"], to: "/events", name: t("shortcuts.actions.goEvents") },
     { keys: ["G", "P"], to: "/performance", name: t("shortcuts.actions.goPerformance") },
@@ -29,7 +25,7 @@ export function ConsoleHotkeys() {
       to: "/settings/organization/projects",
       name: t("shortcuts.actions.goSettings"),
     },
-  ]
+  ] as const
 
   useHotkeys([
     {
