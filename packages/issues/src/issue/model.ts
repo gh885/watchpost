@@ -11,7 +11,7 @@ import {
   TraceIdSchema,
   type Location,
 } from "@watchpost/events"
-import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
+import { CursorPositionSchema, IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 const optString = Schema.OptionFromNullOr(Schema.String)
@@ -72,9 +72,33 @@ export const ISSUE_PRIORITY_VALUES = ["high", "medium", "low"] as const
 export const IssuePrioritySchema = Schema.Literals(ISSUE_PRIORITY_VALUES)
 export type IssuePriority = typeof IssuePrioritySchema.Type
 
-export const ISSUE_SORT_VALUES = ["events", "lastSeen", "age", "trends", "users"] as const
+const METRIC_SORT_VALUES = ["events", "trends", "users"] as const
+const TIME_SORT_VALUES = ["lastSeen", "age"] as const
+export const ISSUE_SORT_VALUES = [...METRIC_SORT_VALUES, ...TIME_SORT_VALUES] as const
 export const IssueSortSchema = Schema.Literals(ISSUE_SORT_VALUES)
 export type IssueSort = typeof IssueSortSchema.Type
+
+const listPosition = {
+  ...CursorPositionSchema.fields,
+  start: TimestampSchema,
+  end: TimestampSchema,
+  filterByTime: Schema.Boolean,
+}
+export const IssueListCursorSchema = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(
+    Schema.fromJsonString(
+      Schema.Union([
+        Schema.Struct({ ...listPosition, sort: Schema.Literals(TIME_SORT_VALUES) }),
+        Schema.Struct({
+          ...listPosition,
+          sort: Schema.Literals(METRIC_SORT_VALUES),
+          count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+        }),
+      ]),
+    ),
+  ),
+)
+export type IssueListCursor = typeof IssueListCursorSchema.Type
 
 export const ISSUE_TAG_SORT_VALUES = [
   "count",

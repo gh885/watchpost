@@ -1,5 +1,12 @@
 import { CorruptError } from "@watchpost/failure"
-import { Database, Db, atDatabase, decodeRow, epochBuckets, whenSome } from "@watchpost/postgres"
+import {
+  Db,
+  atDatabase,
+  decodeRow,
+  epochBuckets,
+  readSnapshot,
+  whenSome,
+} from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -56,13 +63,9 @@ export const getTransactionStatsQuery = Effect.fn("TraceStore.getTransactionStat
     ...windowConditions(projectId, query, true),
     whenSome(query.transaction, (name) => sql`${transactionNameSql} = ${name}`),
   )
-  const database = yield* Database
-  const snapshot = yield* database.transaction(
+  const snapshot = yield* readSnapshot(
     Effect.gen(function* () {
       const db = yield* Db
-      yield* db
-        .execute(sql`set transaction isolation level repeatable read read only`)
-        .pipe(atDatabase)
       const [summary] = yield* db
         .select({ ...aggregateColumns, vitals: vitalColumns })
         .from(spans)

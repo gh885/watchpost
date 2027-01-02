@@ -11,6 +11,7 @@ export {
   ISSUE_VIEW_VALUES,
   IssueCategorySchema,
   IssueIgnoreStateSchema,
+  IssueListCursorSchema,
   IssueMergeResultSchema,
   IssueOccurrenceIdSchema,
   IssueOccurrenceSchema,

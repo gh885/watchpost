@@ -15,6 +15,7 @@ import { Effect, Option } from "effect"
 
 import { clearResolution, issueTarget, recordApiAction } from "./audit.ts"
 import { encodeIssueUpdate, issueProjection } from "./codecs.ts"
+import { factScope } from "./fact-scope.ts"
 import { clearedIgnore, emptyIgnoreInput, ignorePatch } from "./ignore.ts"
 import type { IssueDetailOptions, IssueIgnoreInput } from "./issue-store.ts"
 import type { IssuePriority, IssueResolution, IssueStatus } from "./model.ts"
@@ -72,8 +73,7 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
     [{ id: issueId, category: row.issue_category }],
     Option.getOrElse(options.trend, () => "auto" as const),
     window,
-    Option.toArray(options.environment),
-    options.release,
+    factScope(Option.toArray(options.environment), options.release),
   )
   const evidence =
     row.issue_category === "performance"

@@ -28,7 +28,13 @@ import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { dedupePages, hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
+import {
+  dedupePages,
+  hasId,
+  initialCursor,
+  initialListCursor,
+  projectScope,
+} from "#/shared/query/queries.ts"
 
 export type IssueStatusUpdate = SetIssueStatusArgs["payload"]
 
@@ -91,12 +97,12 @@ export const issueQueries = {
   list: (projectId: ProjectId | undefined, filters: IssueListFilters, enabled = true) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.lists(projectId), filters] as const,
-      initialPageParam: initialCursor,
+      initialPageParam: initialListCursor,
       queryFn:
         enabled && hasId(projectId)
           ? ({ pageParam, signal }) => {
               const { range, start, end, ...rest } = filters
-              const window = resolveRangeWindow(range, start, end)
+              const window = pageParam === undefined ? resolveRangeWindow(range, start, end) : {}
               return runApi(
                 (api) =>
                   api.issues.listIssues({

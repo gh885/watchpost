@@ -1,10 +1,12 @@
 import { events } from "@watchpost/eventstore/db"
-import { type Queryable, atDatabase, nowEpochSeconds, toDate, whenSome } from "@watchpost/postgres"
+import { InvalidError } from "@watchpost/failure"
+import { type Queryable, atDatabase, nowEpochSeconds, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, count, countDistinct, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "./codecs.ts"
+import type { FactScope, FactSource } from "./fact-scope.ts"
 import type { RecordOccurrenceInput, TimeWindowOptions } from "./issue-store.ts"
 import type { IssueCategory, IssueTrendRange } from "./model.ts"
 import { issueOccurrences, issues } from "./schema.ts"
@@ -21,9 +23,8 @@ export const resolveWindow = Effect.fnUntraced(function* (
 ) {
   const rawNow = yield* nowEpochSeconds
   const end = Option.getOrElse(options.end, () => (floorNow ? Math.floor(rawNow) : rawNow))
-  const start = Option.getOrElse(options.start, () =>
-    floorNow ? end - DEFAULT_WINDOW_SECONDS : Math.max(0, end - DEFAULT_WINDOW_SECONDS),
-  )
+  const start = Option.getOrElse(options.start, () => Math.max(0, end - DEFAULT_WINDOW_SECONDS))
+  if (start > end) return yield* new InvalidError({ detail: "统计开始时间不能晚于结束时间" })
   return { start, end }
 })
 
@@ -94,27 +95,19 @@ export const withIssueStats = (
     trend_interval: entry?.trendInterval ?? null,
   })
 
-type StatsSource = typeof events | typeof issueOccurrences
-
 const collectSourceStats = Effect.fnUntraced(function* (
   db: Queryable,
-  source: StatsSource,
+  source: FactSource,
   projectId: ProjectId,
   ids: readonly string[],
   bucket: { readonly seconds: number; readonly count: number },
   startSeconds: number,
   window: { readonly start: number; readonly end: number },
-  environments: readonly string[],
-  release: Option.Option<string>,
+  filter: FactScope,
   stats: Map<string, IssueStatEntry>,
 ) {
   const end = toDate(window.end)
-  const scope = and(
-    eq(source.projectId, projectId),
-    inArray(source.issueId, ids),
-    environments.length > 0 ? inArray(source.environment, environments) : undefined,
-    whenSome(release, (value) => eq(source.release, value)),
-  )
+  const scope = and(eq(source.projectId, projectId), inArray(source.issueId, ids), filter(source))
   const period = and(gte(source.timestamp, toDate(window.start)), lt(source.timestamp, end))
   const bucketExpr =
     sql<number>`floor((extract(epoch from ${source.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
@@ -169,8 +162,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   targets: readonly { readonly id: string; readonly category: IssueCategory }[],
   trend: IssueTrendRange,
   window: { readonly start: number; readonly end: number },
-  environments: readonly string[],
-  release: Option.Option<string> = Option.none(),
+  filter: FactScope,
 ) {
   const bucket =
     trend === "auto"
@@ -207,8 +199,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
             bucket,
             startSeconds,
             window,
-            environments,
-            release,
+            filter,
             stats,
           )
         : Effect.void,
@@ -221,8 +212,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
             bucket,
             startSeconds,
             window,
-            environments,
-            release,
+            filter,
             stats,
           )
         : Effect.void,

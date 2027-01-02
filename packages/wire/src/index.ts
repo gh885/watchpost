@@ -20,12 +20,16 @@ const TimestampMillisSchema = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: 253402300799000 }),
 )
 
+export const CursorPositionSchema = Schema.Struct({
+  timestamp: TimestampMillisSchema,
+  id: RowIdSchema,
+})
+
 export const CursorSchema = Schema.StringFromBase64Url.pipe(
   Schema.decodeTo(
     Schema.fromJsonString(
       Schema.Struct({
-        timestamp: TimestampMillisSchema,
-        id: RowIdSchema,
+        ...CursorPositionSchema.fields,
         count: Schema.optionalKey(Schema.Int),
       }),
     ),

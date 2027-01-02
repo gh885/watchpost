@@ -4,7 +4,7 @@ import { events } from "@watchpost/eventstore/db"
 import { Db, toDate } from "@watchpost/postgres"
 import { collectCursorPages, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import { type Cursor, type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
+import { type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
@@ -55,7 +55,7 @@ const defaultDetailOptions: IssueDetailOptions = {
 
 const makeListOptions = (overrides: Partial<ListOptions> = {}): ListOptions => ({
   status: overrides.status ?? Option.none(),
-  releaseId: overrides.releaseId ?? Option.none(),
+  release: overrides.release ?? Option.none(),
   search: overrides.search ?? Option.none(),
   level: overrides.level ?? Option.none(),
   environments: overrides.environments ?? [],
@@ -898,7 +898,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
         assert.strictEqual(full.items.length, 5)
         assert.isTrue(Option.isNone(full.nextCursor))
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
+        const paged = yield* collectCursorPages((cursor: ListOptions["cursor"]) =>
           store.list(pid, makeListOptions({ limit: 2, cursor })),
         )
         assert.deepStrictEqual(
@@ -908,7 +908,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
 
         const onlyReleaseA = yield* store.list(
           pid,
-          makeListOptions({ releaseId: Option.some(releaseA), limit: 50 }),
+          makeListOptions({ release: Option.some({ id: releaseA, version: "v1" }), limit: 50 }),
         )
         assert.strictEqual(onlyReleaseA.items.length, 3)
         assert.deepStrictEqual(
@@ -966,7 +966,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           [4, 3, 3, 2, 1],
         )
 
-        const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
+        const paged = yield* collectCursorPages((cursor: ListOptions["cursor"]) =>
           store.list(
             pid,
             makeListOptions({

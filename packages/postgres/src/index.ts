@@ -1,4 +1,12 @@
-export { Database, Db, TxDb, live, type Connection, type Queryable } from "./client.ts"
+export {
+  Database,
+  Db,
+  TxDb,
+  live,
+  readSnapshot,
+  type Connection,
+  type Queryable,
+} from "./client.ts"
 export {
   epochBuckets,
   epochMillis,

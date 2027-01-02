@@ -29,6 +29,19 @@ export class Database extends Context.Service<
   }
 >()("watchpost/postgres/Database") {}
 
+export const readSnapshot = <A, E>(body: Effect.Effect<A, E, Db>) =>
+  Effect.flatMap(Database, (database) =>
+    database.transaction(
+      Effect.gen(function* () {
+        const db = yield* Db
+        yield* db
+          .execute(sql`set transaction isolation level repeatable read read only`)
+          .pipe(atDatabase)
+        return yield* body
+      }),
+    ),
+  )
+
 export const live = (options: {
   readonly url: Redacted.Redacted
   readonly maxConnections?: number
