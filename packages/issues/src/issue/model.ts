@@ -145,7 +145,7 @@ export const parseRelativeRange = (
 export const relativeRangeStartSeconds = (
   parsed: { readonly count: number; readonly unit: RelativeRangeUnit },
   nowSeconds: number,
-): number => nowSeconds - parsed.count * RELATIVE_RANGE_UNIT_SECONDS[parsed.unit]
+): number => Math.max(0, nowSeconds - parsed.count * RELATIVE_RANGE_UNIT_SECONDS[parsed.unit])
 
 export const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
 export const IssueRangeSchema = Schema.Union([

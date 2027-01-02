@@ -17,6 +17,22 @@ const TREND_BUCKETS = {
   "14d": { seconds: Duration.toSeconds(Duration.days(1)), count: 14 },
 } as const
 
+const trendBuckets = (
+  trend: IssueTrendRange,
+  { start, end }: { readonly start: number; readonly end: number },
+) => {
+  if (trend === "auto") {
+    const points = 28
+    return { start, count: points, seconds: Math.max(1, Math.ceil((end - start) / points)) }
+  }
+  const { count: points, seconds } = TREND_BUCKETS[trend]
+  return {
+    start: Math.max(0, end - seconds * points),
+    count: Math.min(points, Math.ceil(end / seconds)),
+    seconds,
+  }
+}
+
 export const resolveWindow = Effect.fnUntraced(function* (
   options: TimeWindowOptions,
   floorNow: boolean,
@@ -100,8 +116,7 @@ const collectSourceStats = Effect.fnUntraced(function* (
   source: FactSource,
   projectId: ProjectId,
   ids: readonly string[],
-  bucket: { readonly seconds: number; readonly count: number },
-  startSeconds: number,
+  bucket: ReturnType<typeof trendBuckets>,
   window: { readonly start: number; readonly end: number },
   filter: FactScope,
   stats: Map<string, IssueStatEntry>,
@@ -110,7 +125,7 @@ const collectSourceStats = Effect.fnUntraced(function* (
   const scope = and(eq(source.projectId, projectId), inArray(source.issueId, ids), filter(source))
   const period = and(gte(source.timestamp, toDate(window.start)), lt(source.timestamp, end))
   const bucketExpr =
-    sql<number>`floor((extract(epoch from ${source.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
+    sql<number>`floor((extract(epoch from ${source.timestamp}) - ${bucket.start}) / ${bucket.seconds})::int`.as(
       "trend_bucket",
     )
   const [trendRows, periodRows, userRows] = yield* Effect.all(
@@ -118,7 +133,7 @@ const collectSourceStats = Effect.fnUntraced(function* (
       db
         .select({ issueId: source.issueId, bucket: bucketExpr, events: count() })
         .from(source)
-        .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
+        .where(and(scope, gte(source.timestamp, toDate(bucket.start)), lt(source.timestamp, end)))
         .groupBy(source.issueId, bucketExpr),
       db
         .select({
@@ -164,11 +179,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   window: { readonly start: number; readonly end: number },
   filter: FactScope,
 ) {
-  const bucket =
-    trend === "auto"
-      ? { seconds: Math.max(1, Math.ceil((window.end - window.start) / 28)), count: 28 }
-      : TREND_BUCKETS[trend]
-  const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
+  const bucket = trendBuckets(trend, window)
   const stats = new Map<string, IssueStatEntry>(
     targets.map(({ id }) => [
       id,
@@ -177,7 +188,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
         periodEvents: 0,
         periodUsers: 0,
         trend: Array.from({ length: bucket.count }, () => 0),
-        trendStart: startSeconds,
+        trendStart: bucket.start,
         trendInterval: bucket.seconds,
       },
     ]),
@@ -191,17 +202,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   yield* Effect.all(
     [
       errorIds.length > 0
-        ? collectSourceStats(
-            db,
-            events,
-            projectId,
-            errorIds,
-            bucket,
-            startSeconds,
-            window,
-            filter,
-            stats,
-          )
+        ? collectSourceStats(db, events, projectId, errorIds, bucket, window, filter, stats)
         : Effect.void,
       performanceIds.length > 0
         ? collectSourceStats(
@@ -210,7 +211,6 @@ export const issueStats = Effect.fn("issues.stats")(function* (
             projectId,
             performanceIds,
             bucket,
-            startSeconds,
             window,
             filter,
             stats,

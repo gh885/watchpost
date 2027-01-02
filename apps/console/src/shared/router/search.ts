@@ -1,3 +1,4 @@
+import { TimestampSchema } from "@watchpost/contract"
 import { Effect, Schema, SchemaGetter, Struct, type StandardSchema } from "effect"
 
 export type SearchPatch<T> = { readonly [K in keyof T]?: T[K] | undefined }
@@ -20,14 +21,9 @@ export const ProjectIdParamSchema = Schema.Union([
   NumericProjectIdSchema,
 ]).pipe(Schema.brand("ProjectId"))
 
-export const TimestampParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString])
-  .check(Schema.isGreaterThan(0))
-  .pipe(
-    Schema.decode({
-      decode: SchemaGetter.transform(Math.floor),
-      encode: SchemaGetter.transform((value: number) => value),
-    }),
-  )
+export const TimestampParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString]).pipe(
+  Schema.decodeTo(TimestampSchema),
+)
 
 export const BooleanParamSchema = Schema.Union([Schema.Literal(true), Schema.Literal("true")]).pipe(
   Schema.decodeTo(Schema.Boolean, {
