@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { resolveProject, useProjects } from "#/domains/projects/queries.ts"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 
 export const Route = createFileRoute("/_app/_project")({
   beforeLoad: ({ context, search, location }) => {
@@ -28,12 +28,7 @@ function ProjectLayoutRoute() {
   if (projects.project === undefined) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("projects.empty")}</EmptyTitle>
-            <EmptyDescription>{t("projects.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState title={t("projects.empty")} description={t("projects.emptyDescription")} />
       </div>
     )
   }

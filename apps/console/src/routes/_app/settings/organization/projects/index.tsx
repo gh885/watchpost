@@ -9,11 +9,11 @@ import { organizationQueries, useActiveOrganization } from "#/auth/organization.
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import { SettingsCard, SettingsPage } from "@/components/settings-card.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/organization/projects/")({
   head: pageHead("settings:projects.title"),
@@ -52,12 +52,7 @@ function ProjectListRoute() {
         </div>
         <SettingsCard title={t("projects.title")}>
           {visible.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t("projects.empty")}</EmptyTitle>
-                <EmptyDescription>{t("projects.emptyDescription")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState title={t("projects.empty")} description={t("projects.emptyDescription")} />
           ) : (
             <ul className="divide-y">
               {visible.map((project) => {

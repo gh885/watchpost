@@ -15,10 +15,10 @@ import { useTranslation } from "react-i18next"
 
 import { formatRelativeTime, formatTime } from "#/shared/format.ts"
 import { LoadMoreButton, QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Select,
   SelectContent,
@@ -166,11 +166,7 @@ export function MonitorDeliveriesTable({
     <>
       {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
       {items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("empty.deliveries")}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState title={t("empty.deliveries")} />
       ) : (
         <MonitorTable
           headers={[
@@ -351,15 +347,7 @@ export function MonitorHistory({
   return (
     <div className="flex flex-col gap-3">
       {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
-      {query.data.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{emptyTitle}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        children
-      )}
+      {query.data.length === 0 ? <EmptyState title={emptyTitle} /> : children}
       {query.isFetchNextPageError ? (
         <RefetchErrorBanner onRetry={() => query.fetchNextPage()} />
       ) : (

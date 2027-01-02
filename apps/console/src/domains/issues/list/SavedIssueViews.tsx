@@ -8,10 +8,10 @@ import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
 import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 
@@ -30,14 +30,7 @@ export function SavedIssueViews({ projectId }: { readonly projectId: ProjectId }
 
   if (query.data === undefined) return <QueryFallback query={query} />
   if (query.data.views.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("views.empty")}</EmptyTitle>
-          <EmptyDescription>{t("views.privateDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
+    return <EmptyState title={t("views.empty")} description={t("views.privateDescription")} />
   }
 
   return (

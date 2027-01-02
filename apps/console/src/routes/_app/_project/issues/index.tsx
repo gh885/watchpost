@@ -27,10 +27,10 @@ import { issueViewLabel } from "#/layout/nav.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 const VIEW_KIND = {
   feed: "live",
@@ -157,12 +157,7 @@ function IssuesRoute() {
             />
           )}
           {kind === "preview" && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{tn("preview.unavailable")}</EmptyTitle>
-                <EmptyDescription>{tn("preview.description")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState title={tn("preview.unavailable")} description={tn("preview.description")} />
           )}
           {kind === "live" && (
             <IssuesFeedBody

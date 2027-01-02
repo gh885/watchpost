@@ -22,9 +22,9 @@ import {
 } from "#/routes/_app/_project/-trace-shared.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 export const Route = createFileRoute("/_app/_project/performance/summary")({
@@ -88,11 +88,7 @@ function TransactionSummaryRoute() {
       <>
         <PageHeader title={t("summary.title")} />
         <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("summary.missing")}</EmptyTitle>
-              <EmptyDescription>{t("summary.missingDescription")}</EmptyDescription>
-            </EmptyHeader>
+          <EmptyState title={t("summary.missing")} description={t("summary.missingDescription")}>
             <Link
               to="/performance"
               search={{ projectId: project.projectId }}
@@ -102,7 +98,7 @@ function TransactionSummaryRoute() {
             >
               {t("summary.backToOverview")}
             </Link>
-          </Empty>
+          </EmptyState>
         </div>
       </>
     )

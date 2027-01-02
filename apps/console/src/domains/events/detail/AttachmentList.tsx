@@ -9,9 +9,9 @@ import { useTranslation } from "react-i18next"
 import { eventAttachmentDownloadUrl, useDeleteEventAttachment } from "#/domains/events/queries.ts"
 import { formatBytes, formatTime } from "#/shared/format.ts"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
   Table,
   TableBody,
@@ -40,12 +40,7 @@ export function AttachmentList({
 
   if (attachments.length === 0) {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("attachments.empty")}</EmptyTitle>
-          <EmptyDescription>{t("attachments.emptyDescription")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState title={t("attachments.empty")} description={t("attachments.emptyDescription")} />
     )
   }
 

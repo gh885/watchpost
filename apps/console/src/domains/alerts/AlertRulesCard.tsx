@@ -4,10 +4,10 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { SettingsCard } from "@/components/settings-card.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
 
 import { alertActionsSummary, alertConditionSummary, alertDurationLabel } from "./alert-labels.ts"
@@ -43,12 +43,10 @@ export function AlertRulesCard({
       }
     >
       {rules.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("alerts.rules.empty")}</EmptyTitle>
-            <EmptyDescription>{t("alerts.rules.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          title={t("alerts.rules.empty")}
+          description={t("alerts.rules.emptyDescription")}
+        />
       ) : (
         <ul className="divide-y">
           {rules.map((rule) => (

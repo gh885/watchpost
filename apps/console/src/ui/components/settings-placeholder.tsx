@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { PageHeader } from "./page-header.tsx"
 import { SettingsPage } from "./settings-card.tsx"
@@ -14,12 +14,7 @@ export function SettingsPlaceholder({ title }: { readonly title: string }) {
       <SettingsPage>
         <Card>
           <CardContent>
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t("placeholder.description")}</EmptyTitle>
-                <EmptyDescription>{t("placeholder.hint")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState title={t("placeholder.description")} description={t("placeholder.hint")} />
           </CardContent>
         </Card>
       </SettingsPage>

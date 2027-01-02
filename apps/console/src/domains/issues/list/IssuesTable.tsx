@@ -8,8 +8,8 @@ import { useTranslation } from "react-i18next"
 import type { OrganizationMember } from "#/auth/organization.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import { DataTable } from "@/components/data-table/data-table.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import {
   isSelectionModifierClick,
@@ -180,15 +180,11 @@ export function IssuesTable({
           onRowClick={handleRowClick}
         />
         {visibleRows.length === 0 && (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("feed.noResults")}</EmptyTitle>
-              <EmptyDescription>{t("feed.noResultsDescription")}</EmptyDescription>
-            </EmptyHeader>
+          <EmptyState title={t("feed.noResults")} description={t("feed.noResultsDescription")}>
             <Button variant="outline" size="sm" onClick={onReset}>
               {t("feed.reset")}
             </Button>
-          </Empty>
+          </EmptyState>
         )}
       </div>
       <IssuesPagination

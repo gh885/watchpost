@@ -9,7 +9,7 @@ import type { SortDirection } from "@watchpost/contract"
 
 import { RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 
 export const traceTableFeatures = tableFeatures({
   columnSizingFeature,
@@ -67,14 +67,7 @@ export function TraceDataTable<TData extends RowData>({
             </div>
           ) : undefined
         }
-        empty={
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{emptyTitle}</EmptyTitle>
-              <EmptyDescription>{emptyDescription}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        }
+        empty={<EmptyState title={emptyTitle} description={emptyDescription} />}
       />
     </>
   )

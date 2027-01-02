@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next"
 
 import { layoutTrace } from "#/domains/traces/waterfall/layout.ts"
 import { TraceWaterfall } from "#/domains/traces/waterfall/TraceWaterfallPreview.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { SpanDetails } from "./SpanDetails.tsx"
 import { TraceDetailHeader } from "./TraceDetailHeader.tsx"
@@ -43,12 +43,7 @@ export function TraceView({
       />
       {trace.spans.length === 0 && trace.errors.length === 0 ? (
         <div className="rounded-md border bg-card">
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("empty.spans")}</EmptyTitle>
-              <EmptyDescription>{t("detail.emptyDescription")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState title={t("empty.spans")} description={t("detail.emptyDescription")} />
         </div>
       ) : (
         <div className="flex flex-col items-start gap-4 xl:flex-row">

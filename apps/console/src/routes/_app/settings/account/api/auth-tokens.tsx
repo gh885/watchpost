@@ -12,10 +12,10 @@ import { formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { EmptyState } from "@/components/empty-state.tsx"
 import { PageHeader } from "@/components/page-header.tsx"
 import { SettingsPage, SettingsToolbar } from "@/components/settings-card.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/account/api/auth-tokens")({
   loader: ({ context }) => context.queryClient.query(tokenQueries.list()),
@@ -72,12 +72,7 @@ function TokensRoute() {
             <span className="px-4 py-3" />
           </div>
           {tokens.data.tokens.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t("tokens.empty")}</EmptyTitle>
-                <EmptyDescription>{t("tokens.emptyDescription")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState title={t("tokens.empty")} description={t("tokens.emptyDescription")} />
           ) : (
             tokens.data.tokens.map((token) => (
               <div key={token.tokenId} className="console-token-grid border-b last:border-b-0">

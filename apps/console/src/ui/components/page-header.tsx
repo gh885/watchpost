@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { EmptyState } from "@/components/empty-state.tsx"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,7 +9,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export function PageHeader({
   leading,
@@ -59,12 +59,7 @@ export function PlaceholderPage({ title }: { readonly title: string }) {
   return (
     <>
       <PageHeader title={title} />
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{title}</EmptyTitle>
-          <EmptyDescription>{t("preview.unavailable")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState title={title} description={t("preview.unavailable")} />
     </>
   )
 }
