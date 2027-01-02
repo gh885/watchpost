@@ -1,25 +1,18 @@
-import {
-  columnSizingFeature,
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table"
-import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
+import { createColumnHelper } from "@tanstack/react-table"
 import type { AuditLogEntry } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
+import {
+  DataTable,
+  type consoleTableFeatures,
+  useDataTable,
+} from "@/components/data-table/data-table.tsx"
 
 import { auditActionLabel, auditActorLabel } from "./labels.ts"
 
-const features = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
-
-const columnHelper = createColumnHelper<typeof features, AuditLogEntry>()
+const columnHelper = createColumnHelper<typeof consoleTableFeatures, AuditLogEntry>()
 
 export function AuditLogTable({ entries }: { readonly entries: readonly AuditLogEntry[] }) {
   const { t, i18n } = useTranslation("settings")
@@ -47,14 +40,12 @@ export function AuditLogTable({ entries }: { readonly entries: readonly AuditLog
     }),
   ])
 
-  const table = useTable({
+  const table = useDataTable({
     key: "audit-log-table",
-    features,
     columns,
     data: entries,
     getRowId: (entry) => entry.id,
   })
-  useTanStackTableDevtools(table)
 
   return <DataTable table={table} density="compact" virtualize={{ estimateRowHeight: 45 }} />
 }

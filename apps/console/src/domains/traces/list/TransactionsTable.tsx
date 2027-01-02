@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { createColumnHelper, useTable } from "@tanstack/react-table"
-import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
+import { createColumnHelper } from "@tanstack/react-table"
 import type {
   ProjectId,
   SortDirection,
@@ -12,16 +11,12 @@ import { useTranslation } from "react-i18next"
 
 import type { TraceRange } from "#/domains/traces/search.ts"
 import { NUMERIC_COLUMNS, transactionColumnLabel } from "#/domains/traces/transaction-columns.ts"
+import { type consoleTableFeatures, useDataTable } from "@/components/data-table/data-table.tsx"
 
 import { TraceSortHeader } from "./SortHeader.tsx"
-import {
-  toggleSortDirection,
-  TraceDataTable,
-  traceTableFeatures,
-  type TraceTableQuery,
-} from "./TraceDataTable.tsx"
+import { toggleSortDirection, TraceDataTable, type TraceTableQuery } from "./TraceDataTable.tsx"
 
-const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionSummaryItem>()
+const columnHelper = createColumnHelper<typeof consoleTableFeatures, TransactionSummaryItem>()
 
 export type TransactionSummaryLink = (transaction: string) => {
   readonly projectId: ProjectId
@@ -116,14 +111,12 @@ export function TransactionsTable({
     ...numericColumns,
   ])
 
-  const table = useTable({
+  const table = useDataTable({
     key: "transactions-table",
-    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => `${item.transaction}\u0000${Option.getOrElse(item.op, () => "")}`,
   })
-  useTanStackTableDevtools(table)
 
   return (
     <TraceDataTable

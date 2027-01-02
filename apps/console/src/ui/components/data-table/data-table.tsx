@@ -1,6 +1,9 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import {
+  columnSizingFeature,
+  createTableHook,
   metaHelper,
+  tableFeatures,
   type Cell,
   type Column,
   type ReactTable,
@@ -8,7 +11,9 @@ import {
   type RowData,
   type SortDirection,
   type TableFeatures,
+  type TableOptions,
 } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import {
   column_getCanResize,
   column_getCanSort,
@@ -53,6 +58,21 @@ export type DataTableVirtualizeOptions = {
 }
 
 export const dataTableColumnMeta = metaHelper<DataTableColumnMeta>()
+
+export const consoleTableFeatures = tableFeatures({
+  columnSizingFeature,
+  columnMeta: dataTableColumnMeta,
+})
+
+const { useAppTable } = createTableHook({ features: consoleTableFeatures })
+
+export function useDataTable<TData extends RowData>(
+  options: Omit<TableOptions<typeof consoleTableFeatures, TData>, "features">,
+) {
+  const table = useAppTable(options)
+  useTanStackTableDevtools(table)
+  return table
+}
 
 export interface DataTableProps<TFeatures extends TableFeatures, TData extends RowData> {
   readonly table: ReactTable<TFeatures, TData>
